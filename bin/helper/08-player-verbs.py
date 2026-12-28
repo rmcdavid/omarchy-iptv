@@ -2535,6 +2535,12 @@ def player_probe(args: argparse.Namespace) -> int:
             # its own (relay_status, a read). null when nothing answered.
             # A player with no relay reads "older" in `launch` too.
             "relay": None,
+            # Recording (J1010, J1012), additive: the record beside the
+            # socket as it reads when the probe answers, null when there is
+            # none. A read of the record FILE: no record lock, no recording
+            # command, no write of the record or the intent, whatever else
+            # the probe does (record_for_reply).
+            "record": None,
         }
         client = probe_client(sock, args.ipc_timeout) if found else None
         if client is None:
@@ -2545,6 +2551,7 @@ def player_probe(args: argparse.Namespace) -> int:
                 # unlocked-by-nature call site would lengthen the very
                 # exposure being closed.
                 settle_under_lock(sock)
+            payload["record"] = record_for_reply(sock)
             emit(payload)
             return EXIT_OK
         try:
@@ -2598,11 +2605,12 @@ def player_probe(args: argparse.Namespace) -> int:
                     payload["owner"] = claim_reply(claim)
         finally:
             client.close()
+        payload["record"] = record_for_reply(sock)
         emit(payload)
         return EXIT_OK
     except HelperError as error:
         log("player probe: %s" % error.message)
-        emit(error_payload("player.probe", error, running=False))
+        emit(error_payload("player.probe", error, running=False, record=record_for_reply(sock)))
         return EXIT_ERROR
 
 

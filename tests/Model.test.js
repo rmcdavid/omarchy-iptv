@@ -9442,7 +9442,7 @@ checkCall("D-PLY-37: notifyArgv outputFailed -- its own id 74023, a headline nam
     Object.keys(PB.helper).map(k => k + "=" + PB.helper[k]))
   checkCall("D-PLY-35: and the model mirrors nothing the fixture does not hold, so a bound added on one side only is red", () =>
     Object.keys(B).filter(k => !Object.prototype.hasOwnProperty.call(PB.helper, k)), [])
-  checkCall("D-PLY-35: playerWatchdogMs per verb is the fixture's arithmetic -- start, restart, probe -- and \"\" (no verb: the birth edge) keeps its 12 s; the margin is the fixture's", () =>
+  checkCall("D-PLY-35: playerWatchdogMs per verb is the fixture's arithmetic -- start, restart, probe, the control slot's play, the detached stop and the record slot's four -- and \"\" (no verb: the birth edge) keeps its 12 s; the margin is the fixture's", () =>
     [Object.keys(PB.watchdogMs).map(k => JSON.stringify(k) + "=" + (typeof Model.playerWatchdogMs === "function" ? Model.playerWatchdogMs(k) : "none")),
      Model.PLAYER_WATCHDOG_MARGIN_MS, Model.PLAYER_BIRTH_EDGE_MS],
     [Object.keys(PB.watchdogMs).map(k => JSON.stringify(k) + "=" + PB.watchdogMs[k]), PB.marginMs, PB.watchdogMs[""]])
@@ -9454,11 +9454,43 @@ checkCall("D-PLY-37: notifyArgv outputFailed -- its own id 74023, a headline nam
   // trips -- which the helper runs the control slot's verbs inside, and the
   // watchdog adds the margin. Red on 71700f4, where the watchdog was the
   // bound itself (10 s) and nothing ran inside it.
-  checkCall("D-SINK-102, D-PLY-39: the control slot's fixed watchdog before the relay is the fixture's controlMs; play's BOUND is the lookup, its two relay questions and controlIpcMs (what that 8 s left mpv's round trips), and its watchdog that bound and the margin", () =>
+  // Recording (2026-12-27, the design's section 4): and one exchange more,
+  // ipcMs -- a load that meets a live recording says why and sends the stop
+  // message before its first property write. Red on 7d6fe614, whose `play`
+  // bound has no such term (10 s against this row's 12 s).
+  checkCall("D-SINK-102, D-PLY-39, recording: the control slot's fixed watchdog before the relay is the fixture's controlMs; play's BOUND is the lookup, its two relay questions, controlIpcMs (what that 8 s left mpv's round trips) and the one exchange of a load that stops a recording, and its watchdog that bound and the margin", () =>
     [Model.CONTROL_WATCHDOG_MS, (Model.PLAYER_BOUNDS || {}).controlIpcMs,
      typeof Model.playerVerbBoundMs === "function" ? Model.playerVerbBoundMs("play") : "none", Model.playerWatchdogMs("play")],
-    [PB.controlMs, PB.controlMs - PB.helper.lookupMs, PB.helper.lookupMs + 2 * PB.helper.relayIpcMs + PB.helper.controlIpcMs,
-     PB.helper.lookupMs + 2 * PB.helper.relayIpcMs + PB.helper.controlIpcMs + PB.marginMs])
+    [PB.controlMs, PB.controlMs - PB.helper.lookupMs, PB.helper.lookupMs + 2 * PB.helper.relayIpcMs + PB.helper.controlIpcMs + PB.helper.ipcMs,
+     PB.helper.lookupMs + 2 * PB.helper.relayIpcMs + PB.helper.controlIpcMs + PB.helper.ipcMs + PB.marginMs])
+  // Recording (2026-12-27; ARCHITECTURE-RECORDING.md (dev branch), section 4):
+  // the ladder's bound gains ONE exchange under ipcMs from either rung, and
+  // the record slot's four verbs have their own sums. The fixture's
+  // `watchdogMs` holds the totals (the rows above and below); these hold the
+  // TERMS, from the fixture's own `helper` numbers, so a sum that reaches its
+  // total another way is red. Red on 7d6fe614: its stop is 13,250 (no
+  // exchange), a restart is 800 ms SHORTER than a start, and it knows no
+  // record verb.
+  checkCall("recording: a ladder's bound is one exchange (ipcMs) and its rungs -- a stop is the lock, that exchange, the quit rung, SIGTERM's grace, two settles and the settle's connect; a restart is a start less the carry plus its own ladder from term (the exchange, the grace, two settles) and a settle's connect", () => {
+    const v = k => typeof Model.playerVerbBoundMs === "function" ? Model.playerVerbBoundMs(k) : "none"
+    return [v("stop"), v("restart") - v("start")]
+  }, (() => {
+    const h = PB.helper
+    return [h.lockMs + h.lockPollMs + h.ipcMs + Math.max(h.quitGraceMs, 2 * h.ipcMs) + h.killGraceMs + 2 * h.settleMs + h.settleConnectMs,
+            (h.ipcMs + h.killGraceMs + 2 * h.settleMs) + h.settleConnectMs - 2 * h.ipcMs]
+  })())
+  checkCall("recording: the record slot's verbs are their own sums -- start the lock wait, a dead keeper's settle, its connect, its reads, the start window and a final-size step; stop two connects, the lock wait, the wait after the kill, each with a poll, and the settle; toggle the longer; acknowledge the lock wait -- and each watchdog its bound and the margin", () => {
+    const names = ["record-start", "record-stop", "record-toggle", "record-ack"]
+    return [names.map(k => typeof Model.playerVerbBoundMs === "function" ? Model.playerVerbBoundMs(k) : "none"),
+            names.map(k => Model.playerWatchdogMs(k) - Model.PLAYER_WATCHDOG_MARGIN_MS)]
+  }, (() => {
+    const h = PB.helper
+    const lock = h.recordLockWaitMs + h.lockPollMs
+    const start = lock + h.recordConnectMs + h.recordSizeWaitMs + h.recordConnectMs + h.recordChecksMs + h.recordStartWindowMs + h.recordSizeWaitMs
+    const stop = 2 * h.recordConnectMs + h.recordStopWaitMs + h.lockPollMs + h.recordKillWaitMs + h.lockPollMs + h.recordConnectMs + h.recordSizeWaitMs
+    const sums = [start, stop, Math.max(start, stop), lock]
+    return [sums, sums]
+  })())
   checkCall("D-PLY-39: playerVerbBoundMs per verb is the fixture's watchdogMs less marginMs -- the bound the helper runs each verb inside (its player_verb_bound_ms, held to the same numbers in python) -- and null for the birth edge and for any kind that is not a watched verb", () =>
     [Object.keys(PB.watchdogMs).filter(k => k !== "").map(k => k + "=" + (typeof Model.playerVerbBoundMs === "function" ? Model.playerVerbBoundMs(k) : "none")),
      typeof Model.playerVerbBoundMs === "function" ? ["", "strat", null, undefined, 7, "status"].map(k => Model.playerVerbBoundMs(k)) : "none"],
@@ -10066,6 +10098,25 @@ const probeBody = JSON.stringify(probeFixture.reply)
 check("parsePlayerProbe: a live player, from the shared vector",
   (() => { const p = Model.parsePlayerProbe(probeBody); return { valid: p.valid, running: p.running, responsive: p.responsive, pid: p.pid, idle: p.idle, seq: p.seq, stashId: p.stash.id, ownerPid: p.owner.pid, rewind: p.rewind, tls: p.tls, launch: p.launch, relay: p.relay, pending: p.pending } })(),
   probeFixture.parsed)
+// Recording (2026-12-27, J1010): the vector carries `record`, the probe's
+// new field -- pinned in `keys`, which a real probe's reply is held to in
+// python (tests/test_player.py, tests/test_record_verbs.py), and carried in
+// `reply` as a live record's view. Like `claimed` it is emitted and not yet
+// parsed, so `parsed` has none; what is held here is that the field's
+// arrival changes nothing the parser reads today -- the reply with the
+// record, with null and without the key parse alike -- and that the vector
+// names it. Red on 7d6fe614's fixture, whose `keys` and `reply` have no
+// `record`.
+check("parsePlayerProbe: the shared vector names `record` (emitted, not yet parsed), and a reply with a record, with null and without the key parse alike",
+  (() => {
+    const strip = body => { const p = Model.parsePlayerProbe(body); return JSON.stringify({ valid: p.valid, running: p.running, responsive: p.responsive, pid: p.pid, idle: p.idle, seq: p.seq, stashId: p.stash.id, ownerPid: p.owner.pid, rewind: p.rewind, tls: p.tls, launch: p.launch, relay: p.relay, pending: p.pending }) }
+    const without = Object.assign({}, probeFixture.reply); delete without.record
+    const want = JSON.stringify(probeFixture.parsed)
+    return [probeFixture.keys.indexOf("record") !== -1, Object.keys(probeFixture.reply.record || {}).sort(),
+            strip(probeBody) === want, strip(JSON.stringify(Object.assign({}, probeFixture.reply, { record: null }))) === want,
+            strip(JSON.stringify(without)) === want, Object.prototype.hasOwnProperty.call(probeFixture.parsed, "record")]
+  })(),
+  [true, ["age", "bytes", "file", "folder", "keeperAlive", "name", "seconds", "stale", "startedAt", "state", "token"], true, true, true, false])
 // D-SINK-102: the probe's additive `relay` field is true, false or null --
 // null for a helper too old to say, and for anything that is not a boolean.
 check("parsePlayerProbe: `relay` keeps true and false and reads anything else as null",
@@ -26759,6 +26810,10 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // ends it at its bound; "BK-88stuck" below). The user's stop's rows are
     // unchanged: "a stop of this shell's own ends the take-over" holds for the
     // user's stop. Red on 12598a4 and on k2 (the re-arm removed).]
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not.]
     checkCall("D-PLY-83 (L5 (c)): a stop of this shell's own -- the look's stop of what the taken-over stop gave up on, or the user's -- in flight at the confirmations after it, with or without the other shell's later start @9 listed, and this shell's restart on adoption -- no decision rests on a verb of this shell's own, and @9 decides nothing inside this shell's own settle", () =>
       ["the look's stop", "the user's stop"].flatMap(how => [[], [{ verb: "start", seq: 9 }]].map(later => {
         const t = takeOver83()
@@ -26773,7 +26828,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
           h.drain()
         }
         const first = [stops80(h).slice(), h.root.stopInherited === true, h.root.stopSeq]
-        for (let i = 0; i < 25; i++) {
+        for (let i = 0; i < 27; i++) {
           h.elapse(1000)
           if (h.ids.playerProc.running) { exit(h, o.with(OWED80(5, X.id, []), [{ verb: "start", seq: 5 }].concat(later))); reads.push(o.read()) }
         }
@@ -28272,6 +28327,10 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // which gives up on the lock. A play that stopped the timer as well left the
     // stop `asking` false and the player unlooked; the play leaves it running.
     // Green on 6ea092b; red on m3 (`asking` without the timer).
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not.]
     checkCall("D-PLY-87 (a play then a stop inside the window still looks): the play spends the count and leaves the timer running, so a stop pressed after it with nothing attached looks and stops the player that outlived it; when the stop takes, nothing more", () => {
       const rows = []
       for (const zap of ["ok", "not_running", "none"]) for (const world of ["stands", "gone"]) {
@@ -28317,7 +28376,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         rows.push([zap, world, afterPlay, "slot " + slot, atStop, "asking " + asking, trail, "probes " + probes, "stops " + JSON.stringify(stops80(h).slice(s0)), "named " + named28(h), "cards " + JSON.stringify(cards28(h))])
       }
       return rows
-    }, [["ok", "stands", [-1, true, "-", "play"], "slot -", [-1, true, "t:z"], "asking true", ["5250:true", "18500:true"], "probes 2", "stops [10,11]", "named null", "cards []"], ["ok", "gone", [-1, true, "-", "play"], "slot -", [-1, true, "t:z"], "asking true", ["5250:false", "18500:false"], "probes 2", "stops [10]", "named null", "cards []"], ["not_running", "stands", [-1, true, "-", "play"], "slot start", [-1, true, "t:z"], "asking true", ["5250:true", "18500:true"], "probes 2", "stops [10,11]", "named null", "cards []"], ["not_running", "gone", [-1, true, "-", "play"], "slot start", [-1, true, "t:z"], "asking true", ["5250:false", "18500:false"], "probes 2", "stops [10]", "named null", "cards []"], ["none", "stands", [-1, true, "-", "play"], "slot -", [-1, true, "t:z"], "asking true", ["5250:true", "18500:true"], "probes 2", "stops [10,11]", "named null", "cards []"], ["none", "gone", [-1, true, "-", "play"], "slot -", [-1, true, "t:z"], "asking true", ["5250:false", "18500:false"], "probes 2", "stops [10]", "named null", "cards []"]])
+    }, [["ok", "stands", [-1, true, "-", "play"], "slot -", [-1, true, "t:z"], "asking true", ["5250:true", "20500:true"], "probes 2", "stops [10,11]", "named null", "cards []"], ["ok", "gone", [-1, true, "-", "play"], "slot -", [-1, true, "t:z"], "asking true", ["5250:false", "20500:false"], "probes 2", "stops [10]", "named null", "cards []"], ["not_running", "stands", [-1, true, "-", "play"], "slot start", [-1, true, "t:z"], "asking true", ["5250:true", "20500:true"], "probes 2", "stops [10,11]", "named null", "cards []"], ["not_running", "gone", [-1, true, "-", "play"], "slot start", [-1, true, "t:z"], "asking true", ["5250:false", "20500:false"], "probes 2", "stops [10]", "named null", "cards []"], ["none", "stands", [-1, true, "-", "play"], "slot -", [-1, true, "t:z"], "asking true", ["5250:true", "20500:true"], "probes 2", "stops [10,11]", "named null", "cards []"], ["none", "gone", [-1, true, "-", "play"], "slot -", [-1, true, "t:z"], "asking true", ["5250:false", "20500:false"], "probes 2", "stops [10]", "named null", "cards []"]])
 
     // probeOverruled stops the re-read's timer (the lead's call P1). The
     // stopped start's path with the hunt: the re-read armed past 7; at +350 ms a
@@ -28586,6 +28645,10 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // 0 and is 2, `stops` [8] and is [8, 9] (the player Z's start brought up
     // stopped). The in-flight rows are unchanged. Red on 12598a4, on k4 and
     // on k14.]
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not.]
     checkCall("D-PLY-94: a stop with nothing attached right after this shell's own start answered ok, before the observer attached, looks -- 2 probes, and the player that start brought up is stopped when the stop gives up on the lock; a start that answers ok after the stop is looked for", () => {
       const sup = (id, seq) => JSON.stringify({ ok: false, kind: "player.start", error: { code: "superseded", message: "a newer command holds the record" }, id, seq })
       const rows = []
@@ -28631,7 +28694,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         rows.push([setup, reply, world, "zseq " + zseq + " stop " + userStop, afterPlay, atStop, trail, "asking " + asking, "probes " + probes, "stops " + JSON.stringify(stops80(h).slice(s0)), "named " + named28(h), "cards " + JSON.stringify(cards28(h))])
       }
       return rows
-    }, [["S0", "ok", "idle", "zseq 7 stop 8", [false, -1, false, "start"], [false, -1, false, false, true, "t:z"], ["5250:true", "18500:true"], "asking true", "probes 2", "stops [8,9]", "named null", "cards []"], ["S0", "ok", "z", "zseq 7 stop 8", [false, -1, false, "start"], [false, -1, false, false, true, "t:z"], ["5250:true", "18500:true"], "asking true", "probes 2", "stops [8,9]", "named null", "cards []"], ["S0", "inflight-busy", "idle", "zseq 7 stop 8", [false, -1, false, "start"], [false, -1, false, false, true, "t:z"], [], "asking false", "probes 0", "stops [8]", "named null", "cards []"], ["S0", "inflight-ok", "z", "zseq 7 stop 8", [false, -1, false, "start"], [false, -1, false, false, true, "t:z"], ["5300:true", "18550:true"], "asking false", "probes 2", "stops [8,9]", "named null", "cards []"]])
+    }, [["S0", "ok", "idle", "zseq 7 stop 8", [false, -1, false, "start"], [false, -1, false, false, true, "t:z"], ["5250:true", "20500:true"], "asking true", "probes 2", "stops [8,9]", "named null", "cards []"], ["S0", "ok", "z", "zseq 7 stop 8", [false, -1, false, "start"], [false, -1, false, false, true, "t:z"], ["5250:true", "20500:true"], "asking true", "probes 2", "stops [8,9]", "named null", "cards []"], ["S0", "inflight-busy", "idle", "zseq 7 stop 8", [false, -1, false, "start"], [false, -1, false, false, true, "t:z"], [], "asking false", "probes 0", "stops [8]", "named null", "cards []"], ["S0", "inflight-ok", "z", "zseq 7 stop 8", [false, -1, false, "start"], [false, -1, false, false, true, "t:z"], ["5300:true", "20550:true"], "asking false", "probes 2", "stops [8,9]", "named null", "cards []"]])
 
     // ---- the exits that leave a live player unlooked (lane-lookfix, 2026-12-04; the lead's calls V1 to V14 under the owner's standing authority of 2026-11-09) ----
     //
@@ -28654,26 +28717,30 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // owner's standing authority of 2026-11-09), from design-look-delta's
     // dl.js (the design round of 2026-12-03).] The take-over of @6 (its start
     // @5 holding the lock over X); a play of Y at 1 s whose start ends after
-    // the backstop's moment: refused locally at 20 s, stopped by its watchdog
+    // the backstop's moment: refused locally at 22 s, stopped by its watchdog
     // with D-PLY-35's probe finding no player while @7 is listed, or answering
-    // mpv_missing at 20 s. The world after that end: @7 listed until 30 s over
+    // mpv_missing at 22 s. The world after that end: @7 listed until 32 s over
     // X, then Z at record 7. On 12598a4 nothing asks again: 0 probes, nothing
     // named. On the fix the take-over's question is asked once
     // (lookForWithdrawn) and @7 waited out: 10, 2 and 10 probes, Z named. Red
     // on 12598a4 and on k5, k6, k7, p99.
-    checkCall("D-PLY-86 (DL1-3): a play during a take-over's settle whose start fails after that settle -- refused at 20 s, stopped by its watchdog with D-PLY-35's probe finding no player, or answering mpv_missing -- asks the take-over's question once: the other shell's start @7 waited out, then Z adopted and named", () => {
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not.]
+    checkCall("D-PLY-86 (DL1-3): a play during a take-over's settle whose start fails after that settle -- refused at 22 s, stopped by its watchdog with D-PLY-35's probe finding no player, or answering mpv_missing -- asks the take-over's question once: the other shell's start @7 waited out, then Z adopted and named", () => {
       __rows = []
-      for (const how of ["refused at 20 s", "watchdog, D-PLY-35 finds none", "mpv_missing at 20 s"]) {
+      for (const how of ["refused at 22 s", "watchdog, D-PLY-35 finds none", "mpv_missing at 22 s"]) {
         const t = takeOver83()
         const { h, runs, o, t0 } = t
         h.elapse(1000)
         h.root.play(Y.id, true, "")
         h.drain()
         const seq = lastSeq80(runs)
-        const world = () => h.clock - t0 < 30000 ? o.with(OWED80(5, X.id, []), [{ verb: "start", seq: 7 }]) : o.with(OWED80(7, Z.id, []), [])
+        const world = () => h.clock - t0 < 32000 ? o.with(OWED80(5, X.id, []), [{ verb: "start", seq: 7 }]) : o.with(OWED80(7, Z.id, []), [])
         let atEnd = null
-        if (how === "refused at 20 s") { h.elapse(19000); atEnd = [h.root.stopping, h.root.stopInherited]; if (h.ids.playerProc.running) exit(h, refused83(Y.id, seq)) }
-        else if (how === "mpv_missing at 20 s") { h.elapse(19000); atEnd = [h.root.stopping, h.root.stopInherited]; if (h.ids.playerProc.running) exit(h, JSON.stringify({ ok: false, kind: "player.start", error: { code: "mpv_missing", message: "mpv is not installed" }, id: Y.id, seq })) }
+        if (how === "refused at 22 s") { h.elapse(21000); atEnd = [h.root.stopping, h.root.stopInherited]; if (h.ids.playerProc.running) exit(h, refused83(Y.id, seq)) }
+        else if (how === "mpv_missing at 22 s") { h.elapse(21000); atEnd = [h.root.stopping, h.root.stopInherited]; if (h.ids.playerProc.running) exit(h, JSON.stringify({ ok: false, kind: "player.start", error: { code: "mpv_missing", message: "mpv is not installed" }, id: Y.id, seq })) }
         else {
           h.elapse(M.playerWatchdogMs("start") + 10)
           atEnd = [h.root.stopping, h.root.stopInherited]
@@ -28692,18 +28759,22 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         dlRow(["DL " + how, "atEnd " + JSON.stringify(atEnd), "after " + JSON.stringify(after), "probes " + probes, "named " + named28(h), "fh " + JSON.stringify(fh83(h)), "stops " + JSON.stringify(stops80(h)), "cards " + JSON.stringify(cards28(h))])
       }
       return __rows
-    }, [["DL refused at 20 s", "atEnd [false,true]", "after [null,true,true,\"probe\"]", "probes 10", "named t:z", "fh null", "stops []", "cards [\"74021 Could not start playback\"]"], ["DL watchdog, D-PLY-35 finds none", "atEnd [false,true]", "after [null,true,true,\"probe\"]", "probes 2", "named t:z", "fh null", "stops []", "cards [\"74021 Could not start playback\"]"], ["DL mpv_missing at 20 s", "atEnd [false,true]", "after [null,true,true,\"probe\"]", "probes 10", "named t:z", "fh null", "stops []", "cards [\"74015 mpv not found\"]"]])
+    }, [["DL refused at 22 s", "atEnd [false,true]", "after [null,true,true,\"probe\"]", "probes 10", "named t:z", "fh null", "stops []", "cards [\"74021 Could not start playback\"]"], ["DL watchdog, D-PLY-35 finds none", "atEnd [false,true]", "after [null,true,true,\"probe\"]", "probes 2", "named t:z", "fh null", "stops []", "cards [\"74021 Could not start playback\"]"], ["DL mpv_missing at 22 s", "atEnd [false,true]", "after [null,true,true,\"probe\"]", "probes 10", "named t:z", "fh null", "stops []", "cards [\"74015 mpv not found\"]"]])
     // [2026-12-04, lane-lookfix (D-PLY-88; the lead's call V13 under the
     // owner's standing authority of 2026-11-09), from design-look-delta's
     // dl.js (the design round of 2026-12-03).] The look's give-up stop @8, the
     // other shell's later start @9 listed at its backstop; @9 then runs
-    // (record 9, Z playing, nothing listed) at 26 s or 40 s. On 12598a4 the
+    // (record 9, Z playing, nothing listed) at 28 s or 42 s. On 12598a4 the
     // backstop stops X @11 past @9 and nothing is named. On the fix the
     // re-armed take-over waits @9 out and names Z, stops [8]. Red on 12598a4
     // and on k2.
-    checkCall("D-PLY-88 (DL4): the look's give-up stop @8 with the other shell's later start @9 listed at its backstop waits @9 out; @9 runs at 26 s or 40 s and its Z is adopted and named, X never stopped @11", () => {
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not.]
+    checkCall("D-PLY-88 (DL4): the look's give-up stop @8 with the other shell's later start @9 listed at its backstop waits @9 out; @9 runs at 28 s or 42 s and its Z is adopted and named, X never stopped @11", () => {
       __rows = []
-      for (const t9 of [26000, 40000]) {
+      for (const t9 of [28000, 42000]) {
         const t = takeOver83()
         const { h, o, t0 } = t
         h.elapse(h.root.stopLookMs + 10)
@@ -28721,7 +28792,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         dlRow(["DL4 @9 runs at " + t9, "first " + JSON.stringify(first), "reads " + reads.slice(0, 3).join(" ") + " .. " + reads.slice(-1).join(""), "n " + reads.length, "named " + named28(h), "stops " + JSON.stringify(stops80(h)), "cards " + JSON.stringify(cards28(h))])
       }
       return __rows
-    }, [["DL4 @9 runs at 26000", "first [[8],true,true,8]", "reads 24:[\"start\",9,4]:null 25:[\"start\",9,4]:null 26:null:t:z .. 26:null:t:z", "n 3", "named t:z", "stops [8]", "cards []"], ["DL4 @9 runs at 40000", "first [[8],true,true,8]", "reads 24:[\"start\",9,4]:null 25:[\"start\",9,4]:null 26:[\"start\",9,4]:null .. 40:null:t:z", "n 17", "named t:z", "stops [8]", "cards []"]])
+    }, [["DL4 @9 runs at 28000", "first [[8],true,true,8]", "reads 26:[\"start\",9,4]:null 27:[\"start\",9,4]:null 28:null:t:z .. 28:null:t:z", "n 3", "named t:z", "stops [8]", "cards []"], ["DL4 @9 runs at 42000", "first [[8],true,true,8]", "reads 26:[\"start\",9,4]:null 27:[\"start\",9,4]:null 28:[\"start\",9,4]:null .. 42:null:t:z", "n 17", "named t:z", "stops [8]", "cards []"]])
     // [2026-12-04, lane-lookfix (D-PLY-92; the lead's call V13 under the
     // owner's standing authority of 2026-11-09), from design-look-delta's
     // dl.js (the design round of 2026-12-03).] B2's order (the D-PLY-92 check
@@ -28937,6 +29008,10 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // double lists the TERMed start @8 in a probe issued at that instant, the
     // look's included). On 12598a4: 0 probes, nothing named. On the fix 16
     // probes, Z named. Red on 12598a4 and on k6, p99.
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not.]
     checkCall("D-PLY-86 (DL2b): the watchdog's D-PLY-35 probe answered at latency 0 or 100 ms after the TERM with no player, then the take-over's question asked after the settle: the other shell's start waited out, Z named", () => {
       __rows = []
       for (const lat of [0, 100]) {
@@ -28959,7 +29034,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
           if (!h.ids.playerProc.running) continue
           if (h.root.playerKind !== "probe") { exit(h, refused83(Y.id, lastSeq80(runs))); continue }
           probes++
-          exit(h, h.clock - t0 < 75000 ? o.with(OWED80(5, X.id, []), [{ verb: "start", seq: 7 }]) : o.with(OWED80(7, Z.id, []), []))
+          exit(h, h.clock - t0 < 79200 ? o.with(OWED80(5, X.id, []), [{ verb: "start", seq: 7 }]) : o.with(OWED80(7, Z.id, []), []))
         }
         __rows.push(["DL2b lat " + lat, "look " + JSON.stringify(look), "after " + JSON.stringify(after), "probes " + probes, "named " + named28(h), "fh " + JSON.stringify(fh83(h)), "stops " + JSON.stringify(stops80(h)), "cards " + JSON.stringify(cards28(h))])
       }
@@ -29030,12 +29105,16 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // owner's standing authority of 2026-11-09), from design-look-model's
     // dl.js (the design round of 2026-12-03).] A play during a take-over's
     // settle whose start fails after the backstop's moment with no probe in
-    // flight -- refused at 19 s, busy at every try from 19 s, or stopped by
+    // flight -- refused at 21 s, busy at every try from 21 s, or stopped by
     // its watchdog with D-PLY-35's probe answering no player or unreadable --
     // in worlds where X is up, Z is up @7, @7 is listed 5 s, or nothing is
     // left. On 12598a4: 0 probes, nothing named. On the fix: X up, 1 probe,
     // stopped @9; Z up @7, Z named; @7 listed, 6 probes, Z named; nothing
     // left, 1 probe. Red on 12598a4 and on k5, k6, p99.
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not.]
     checkCall("D-PLY-86 (DL-A): a play during a take-over's settle whose start fails after the backstop's moment with no probe in flight -- refused, busy at every try, or stopped by its watchdog with D-PLY-35's probe answering no player or unreadable -- asks the take-over's question once", () => {
       __rows = []
       const worlds = {
@@ -29044,7 +29123,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         "@7 listed 5 s": (h, tf) => h.clock < tf + 5000 ? [OWED80(5, X.id, []), [{ verb: "start", seq: 7 }]] : [OWED80(7, Z.id, []), []],
         "gone": () => [GONE80(6, []), []],
       }
-      for (const how of ["refused at 19 s", "busy from 19 s", "watchdog, no player", "watchdog, unreadable"]) for (const wn of Object.keys(worlds)) {
+      for (const how of ["refused at 21 s", "busy from 21 s", "watchdog, no player", "watchdog, unreadable"]) for (const wn of Object.keys(worlds)) {
         const t = takeOver83()
         const { h, runs, o, t0 } = t
         h.elapse(1000)
@@ -29053,10 +29132,10 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         const seq = lastSeq80(runs)
         let tf = 0
         const W = () => { const w = worlds[wn](h, tf); return o.with(w[0], w[1]) }
-        if (how === "refused at 19 s" || how === "busy from 19 s") {
-          h.elapse(Math.max(0, t0 + 19000 - h.clock))
+        if (how === "refused at 21 s" || how === "busy from 21 s") {
+          h.elapse(Math.max(0, t0 + 21000 - h.clock))
           const atFail = [h.root.stopping, h.root.stopInherited === true]
-          if (how === "refused at 19 s") { tf = h.clock; if (h.ids.playerProc.running) exit(h, refused83(Y.id, seq)) }
+          if (how === "refused at 21 s") { tf = h.clock; if (h.ids.playerProc.running) exit(h, refused83(Y.id, seq)) }
           else {
             for (let i = 0; i < 20 && (h.root.nowPlaying !== null); i++) {
               if (h.ids.playerProc.running && h.root.playerKind === "start") exit(h, busy83(Y.id, lastSeq80(runs)))
@@ -29084,17 +29163,21 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         __rows.push([how, wn, "seq " + seq, afterFail, "probes " + probes, "stops " + JSON.stringify(stops80(h)), "named " + named28(h), "held " + JSON.stringify(fh83(h)), "cards " + JSON.stringify(cards28(h)), "inh " + (h.root.stopInherited === true)])
       }
       return __rows
-    }, [["refused at 19 s", "X up", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops [9]", "named null", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["refused at 19 s", "Z up @7", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops []", "named t:z", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["refused at 19 s", "@7 listed 5 s", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 6", "stops []", "named t:z", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["refused at 19 s", "gone", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops []", "named null", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["busy from 19 s", "X up", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops [9]", "named null", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["busy from 19 s", "Z up @7", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops []", "named t:z", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["busy from 19 s", "@7 listed 5 s", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 6", "stops []", "named t:z", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["busy from 19 s", "gone", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops []", "named null", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["watchdog, no player", "X up", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops [9]", "named null", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["watchdog, no player", "Z up @7", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops []", "named t:z", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["watchdog, no player", "@7 listed 5 s", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 6", "stops []", "named t:z", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["watchdog, no player", "gone", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops []", "named null", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["watchdog, unreadable", "X up", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops [9]", "named null", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["watchdog, unreadable", "Z up @7", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops []", "named t:z", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["watchdog, unreadable", "@7 listed 5 s", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 6", "stops []", "named t:z", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["watchdog, unreadable", "gone", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops []", "named null", "held null", "cards [\"74021 Could not start playback\"]", "inh false"]])
+    }, [["refused at 21 s", "X up", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops [9]", "named null", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["refused at 21 s", "Z up @7", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops []", "named t:z", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["refused at 21 s", "@7 listed 5 s", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 6", "stops []", "named t:z", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["refused at 21 s", "gone", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops []", "named null", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["busy from 21 s", "X up", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops [9]", "named null", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["busy from 21 s", "Z up @7", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops []", "named t:z", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["busy from 21 s", "@7 listed 5 s", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 6", "stops []", "named t:z", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["busy from 21 s", "gone", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops []", "named null", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["watchdog, no player", "X up", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops [9]", "named null", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["watchdog, no player", "Z up @7", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops []", "named t:z", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["watchdog, no player", "@7 listed 5 s", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 6", "stops []", "named t:z", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["watchdog, no player", "gone", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops []", "named null", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["watchdog, unreadable", "X up", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops [9]", "named null", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["watchdog, unreadable", "Z up @7", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops []", "named t:z", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["watchdog, unreadable", "@7 listed 5 s", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 6", "stops []", "named t:z", "held null", "cards [\"74021 Could not start playback\"]", "inh false"], ["watchdog, unreadable", "gone", "seq 8", [false, true, null, ["74021 Could not start playback"]], "probes 1", "stops []", "named null", "held null", "cards [\"74021 Could not start playback\"]", "inh false"]])
     // [2026-12-04, lane-lookfix (D-PLY-88; the lead's call V13 under the
     // owner's standing authority of 2026-11-09), from design-look-model's
     // dl.js (the design round of 2026-12-03).] The look's give-up stop @8, or
     // the user's stop @8, the other shell's start @5 holding the lock over X,
-    // its later start @9 listed from 10 s, which runs at 24 s (record 9, Z) or
+    // its later start @9 listed from 10 s, which runs at 26 s (record 9, Z) or
     // never. The give-up's rows move (12598a4 stopped X @11 past @9); the
     // user's stop keeps its intent, unchanged. Red on 12598a4 and on k2.
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not.]
     checkCall("D-PLY-88 (DL-B): the look's give-up stop @8, or the user's stop @8, with the other shell's later start @9 listed from 10 s: the give-up's backstop waits @9 out and names its Z, or holds while @9 never runs; the user's stop keeps its intent", () => {
       __rows = []
-      for (const how of ["the look's stop", "the user's stop"]) for (const runsAt of [24000, 40000, null]) {
+      for (const how of ["the look's stop", "the user's stop"]) for (const runsAt of [26000, 42000, null]) {
         const t = takeOver83()
         const { h, o, t0 } = t
         if (how === "the look's stop") {
@@ -29111,7 +29194,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         }
         let probes = 0
         const trail = []
-        for (let i = 0; i < 280; i++) {
+        for (let i = 0; i < 288; i++) {
           h.elapse(250)
           if (!h.ids.playerProc.running) continue
           probes++
@@ -29122,7 +29205,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         __rows.push([how, "runs " + runsAt, first, "probes " + probes, "stops " + JSON.stringify(stops80(h)), "named " + named28(h), "held " + JSON.stringify(fh83(h)), "cards " + JSON.stringify(cards28(h)), trail.slice(0, 8).join(" ")])
       }
       return __rows
-    }, [["the look's stop", "runs 24000", [[8], true, 8], "probes 2", "stops [8]", "named t:z", "held null", "cards []", "23.3:5 24.3:9"], ["the look's stop", "runs 40000", [[8], true, 8], "probes 18", "stops [8]", "named t:z", "held null", "cards []", "23.3:5 24.3:5 25.3:5 26.3:5 27.3:5 28.3:5 29.3:5 30.3:5"], ["the look's stop", "runs null", [[8], true, 8], "probes 52", "stops [8]", "named null", "held [\"start\",9,4]", "cards []", "23.3:5 24.3:5 25.3:5 26.3:5 27.3:5 28.3:5 29.3:5 30.3:5"], ["the user's stop", "runs 24000", [[8], false, 8], "probes 2", "stops [8,11]", "named null", "held null", "cards []", "7:5 20.3:5"], ["the user's stop", "runs 40000", [[8], false, 8], "probes 2", "stops [8,11]", "named null", "held null", "cards []", "7:5 20.3:5"], ["the user's stop", "runs null", [[8], false, 8], "probes 2", "stops [8,11]", "named null", "held null", "cards []", "7:5 20.3:5"]])
+    }, [["the look's stop", "runs 26000", [[8], true, 8], "probes 2", "stops [8]", "named t:z", "held null", "cards []", "25.3:5 26.3:9"], ["the look's stop", "runs 42000", [[8], true, 8], "probes 18", "stops [8]", "named t:z", "held null", "cards []", "25.3:5 26.3:5 27.3:5 28.3:5 29.3:5 30.3:5 31.3:5 32.3:5"], ["the look's stop", "runs null", [[8], true, 8], "probes 52", "stops [8]", "named null", "held [\"start\",9,4]", "cards []", "25.3:5 26.3:5 27.3:5 28.3:5 29.3:5 30.3:5 31.3:5 32.3:5"], ["the user's stop", "runs 26000", [[8], false, 8], "probes 2", "stops [8,11]", "named null", "held null", "cards []", "7:5 22.3:5"], ["the user's stop", "runs 42000", [[8], false, 8], "probes 2", "stops [8,11]", "named null", "held null", "cards []", "7:5 22.3:5"], ["the user's stop", "runs null", [[8], false, 8], "probes 2", "stops [8,11]", "named null", "held null", "cards []", "7:5 22.3:5"]])
     // [2026-12-04, lane-lookfix (D-PLY-92; the lead's call V13 under the
     // owner's standing authority of 2026-11-09), from design-look-model's
     // dl.js (the design round of 2026-12-03).] B2's take-over, a play of Y at
@@ -29220,13 +29303,17 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // [2026-12-04, lane-lookfix (D-PLY-86; the lead's call V13 under the
     // owner's standing authority of 2026-11-09), from design-look-model's
     // dl.js (the design round of 2026-12-03).] A play during a take-over, its
-    // start in the slot past the backstop; the user stops at 19 s; the start
+    // start in the slot past the backstop; the user stops at 21 s; the start
     // then answers busy (withdrawn, no look of its own), refused or ok. X
     // lives under record 5. On the fix the stop reads the flag the play left
     // owed as asking: in the busy row 2 probes and stops [9, 10] where 12598a4
     // gave 0 probes and [9]; the refused and ok rows change only `asking`. Red
     // on mD (the flag read only inside the `stopping` gate again). Red on
     // 12598a4 and on mD.
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not.]
     checkCall("D-PLY-86 (DL-E): a user's stop pressed after a take-over's settle, while a play's start that the settle left the take-over owed is in the slot, reads stopInherited as asking and looks", () => {
       __rows = []
       for (const reply of ["busy", "refused", "ok"]) {
@@ -29236,7 +29323,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         h.root.play(Y.id, true, "")
         h.drain()
         const seq = lastSeq80(runs)
-        h.elapse(Math.max(0, t0 + 19000 - h.clock))
+        h.elapse(Math.max(0, t0 + 21000 - h.clock))
         const atStop = [h.root.stopping, h.root.stopInherited === true, h.ids.playerProc.running ? h.root.playerKind : "-"]
         h.root.stop()
         h.drain()
@@ -29472,6 +29559,10 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // ("D-PLY-84 (the intent guard)"; D-PLY-88's ruling, the user's own stop
     // keeps its intent over a later word of the other shell's). The attached
     // and no-stop controls are unchanged. Red on 12598a4 and on k4, k14.
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not.]
     checkCall("D-PLY-94 (H3, the accepted end): the user's stop right after this shell's start answered ok, nothing attached, looks in the hunt window and its intent guard stops the other shell's later start's player ([8, 11])", () => {
       __rows = []
       for (const how of ["hunt window", "probe in flight (base asking)"]) for (const loadAt of [2500, 6000, 30000]) {
@@ -29522,7 +29613,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         bkRow(["H3 " + how + " loadAt " + loadAt, "atStop " + JSON.stringify(atStop), "asking " + asking, "trail " + trail.join(" "), "probes " + probes, "stops " + JSON.stringify(stops80(h)), "named " + named28(h), "fh " + JSON.stringify(fh83(h)), "cards " + JSON.stringify(cards28(h))])
       }
       return __rows
-    }, [["H3 hunt window loadAt 2500", "atStop [\"t:y\",true,false,\"-\"]", "asking true", "trail 5100:9 23350:-", "probes 2", "stops [8,11]", "named null", "fh null", "cards []"], ["H3 hunt window loadAt 6000", "atStop [\"t:y\",true,false,\"-\"]", "asking true", "trail 5100:9 23350:-", "probes 2", "stops [8,11]", "named null", "fh null", "cards []"], ["H3 hunt window loadAt 30000", "atStop [\"t:y\",true,false,\"-\"]", "asking true", "trail 5100:9 23350:-", "probes 2", "stops [8,11]", "named null", "fh null", "cards []"], ["H3 probe in flight (base asking) loadAt 2500", "atStop [\"t:y\",true,false,\"probe\"]", "asking true", "trail 5100:9 23350:-", "probes 2", "stops [8,11]", "named null", "fh null", "cards []"], ["H3 probe in flight (base asking) loadAt 6000", "atStop [\"t:y\",true,false,\"probe\"]", "asking true", "trail 5100:9 23350:-", "probes 2", "stops [8,11]", "named null", "fh null", "cards []"], ["H3 probe in flight (base asking) loadAt 30000", "atStop [\"t:y\",true,false,\"probe\"]", "asking true", "trail 5100:9 23350:-", "probes 2", "stops [8,11]", "named null", "fh null", "cards []"]])
+    }, [["H3 hunt window loadAt 2500", "atStop [\"t:y\",true,false,\"-\"]", "asking true", "trail 5100:9 25350:-", "probes 2", "stops [8,11]", "named null", "fh null", "cards []"], ["H3 hunt window loadAt 6000", "atStop [\"t:y\",true,false,\"-\"]", "asking true", "trail 5100:9 25350:-", "probes 2", "stops [8,11]", "named null", "fh null", "cards []"], ["H3 hunt window loadAt 30000", "atStop [\"t:y\",true,false,\"-\"]", "asking true", "trail 5100:9 25350:-", "probes 2", "stops [8,11]", "named null", "fh null", "cards []"], ["H3 probe in flight (base asking) loadAt 2500", "atStop [\"t:y\",true,false,\"probe\"]", "asking true", "trail 5100:9 25350:-", "probes 2", "stops [8,11]", "named null", "fh null", "cards []"], ["H3 probe in flight (base asking) loadAt 6000", "atStop [\"t:y\",true,false,\"probe\"]", "asking true", "trail 5100:9 25350:-", "probes 2", "stops [8,11]", "named null", "fh null", "cards []"], ["H3 probe in flight (base asking) loadAt 30000", "atStop [\"t:y\",true,false,\"probe\"]", "asking true", "trail 5100:9 25350:-", "probes 2", "stops [8,11]", "named null", "fh null", "cards []"]])
     }
     {
     let __rows = []
@@ -29533,17 +29624,21 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // take-over of @6; its 5 s look gives up and stops X (@8, `stopByShell`).
     // (a) the give-up stop's backstop answer cannot be read, and at 30 s the
     // user plays Y, whose start is refused locally with nothing named; (b) the
-    // user plays Y at 6 s, its start refused locally at 25 s, after the
+    // user plays Y at 6 s, its start refused locally at 27 s, after the
     // give-up's backstop; (c) the take-over proper (no give-up), the same play
-    // refused at 25 s. World: X laddered by @8; the other shell's start @10
+    // refused at 27 s. World: X laddered by @8; the other shell's start @10
     // listed from 9 s to 15 s, then Z playing at record 10. (a) and (b) end as
     // on 12598a4, stops [8] (their state cells move with D-PLY-88's re-arm):
     // the guard (B), red on mB (the look under the give-up's flag too), which
     // stops Z. (c) names Z, the intended end. Red on 12598a4 and on k2, k5,
     // mB.
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not.]
     checkCall("D-PLY-86 and D-PLY-88 (BK-H4, a guard): the give-up stop's re-armed stopInherited drives no D-PLY-86 look after its settle -- a refused play then ends as on 12598a4 -- while the take-over proper's does: Z named", () => {
       __rows = []
-      for (const how of ["(a) unreadable backstop, play at 30 s refused", "(b) play at 6 s refused at 25 s", "(c) take-over proper, play at 6 s refused at 25 s"]) {
+      for (const how of ["(a) unreadable backstop, play at 30 s refused", "(b) play at 6 s refused at 27 s", "(c) take-over proper, play at 6 s refused at 27 s"]) {
         const t = takeOver83()
         const { h, runs, o, t0 } = t
         const world = () => {
@@ -29558,7 +29653,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         if (how.indexOf("(c)") === 0) { if (h.ids.playerProc.running) exit(h, o.with(OWED80(6, X.id, []), [{ verb: "stop", seq: 6 }])) }
         else if (h.ids.playerProc.running) exit(h, o.with(OWED80(5, X.id, []), [{ verb: "start", seq: 5 }]))
         const first = [stops80(h).slice(), h.root.stopInherited, h.root.stopByShell, h.root.stopSeq]
-        let ySeq = null, playAt = how.indexOf("(a)") === 0 ? 30000 : 6000, refuseAt = how.indexOf("(a)") === 0 ? 30100 : 25000
+        let ySeq = null, playAt = how.indexOf("(a)") === 0 ? 30000 : 6000, refuseAt = how.indexOf("(a)") === 0 ? 30100 : 27000
         let atRefuse = null
         const trail = []
         let probes = 0
@@ -29579,7 +29674,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         bk4Row([how, "first " + JSON.stringify(first), "atRefuse " + JSON.stringify(atRefuse), "trail " + trail.join(" "), "probes " + probes, "stops " + JSON.stringify(stops80(h)), "named " + named28(h), "fh " + JSON.stringify(fh83(h)), "cards " + JSON.stringify(cards28(h)), "runs " + runs.join(",")])
       }
       return __rows
-    }, [["(a) unreadable backstop, play at 30 s refused", "first [[8],true,true,8]", "atRefuse [false,true,true,false]", "trail 23.3:garbage:null:null:true", "probes 1", "stops [8]", "named null", "fh null", "cards [\"74021 Could not start playback\"]", "runs probe,probe,probe,start:t:y@9"], ["(b) play at 6 s refused at 25 s", "first [[8],true,true,8]", "atRefuse [false,true,true,false]", "trail ", "probes 0", "stops [8]", "named null", "fh null", "cards [\"74021 Could not start playback\"]", "runs probe,probe,start:t:y@9"], ["(c) take-over proper, play at 6 s refused at 25 s", "first [[],true,false,6]", "atRefuse [false,true,false,false]", "trail 25.3:run:null:t:z:false", "probes 1", "stops []", "named t:z", "fh null", "cards [\"74021 Could not start playback\"]", "runs probe,probe,start:t:y@8,probe"]])
+    }, [["(a) unreadable backstop, play at 30 s refused", "first [[8],true,true,8]", "atRefuse [false,true,true,false]", "trail 25.3:garbage:null:null:true", "probes 1", "stops [8]", "named null", "fh null", "cards [\"74021 Could not start playback\"]", "runs probe,probe,probe,start:t:y@9"], ["(b) play at 6 s refused at 27 s", "first [[8],true,true,8]", "atRefuse [false,true,true,false]", "trail ", "probes 0", "stops [8]", "named null", "fh null", "cards [\"74021 Could not start playback\"]", "runs probe,probe,start:t:y@9"], ["(c) take-over proper, play at 6 s refused at 27 s", "first [[],true,false,6]", "atRefuse [false,true,false,false]", "trail 27.3:run:null:t:z:false", "probes 1", "stops []", "named t:z", "fh null", "cards [\"74021 Could not start playback\"]", "runs probe,probe,start:t:y@8,probe"]])
     }
     {
     let __rows = []
@@ -29707,6 +29802,10 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // the fix the give-up's backstop waits @9 out about 59 s and then adopts
     // and names X (L7's rule, accepted: the lead's call V10), or names @9's Z
     // when @9 runs. Red on 12598a4 and on k2.
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not.]
     checkCall("D-PLY-88 (C1, the accepted end): the give-up stop's backstop waits out a later start @9 listed throughout or giving up, then adopts and names X after the hold (L7's rule); @9 running names its Z", () => {
       __rows = []
       for (const nine of ["@9 listed throughout", "@9 gives up at 30 s", "@9 runs at 30 s"]) {
@@ -29730,7 +29829,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         bkcRow(["C1 " + nine, "trail " + trail.slice(0, 2).join(" ") + " .. " + trail.slice(-2).join(" "), "n " + trail.length, "named " + named28(h), "stops " + JSON.stringify(stops80(h)), "cards " + JSON.stringify(cards28(h))])
       }
       return __rows
-    }, [["C1 @9 listed throughout", "trail 24:[\"start\",9,4]:null 25:[\"start\",9,4]:null .. 82:[\"start\",9,4]:null 83:null:t:x", "n 60", "named t:x", "stops [8]", "cards []"], ["C1 @9 gives up at 30 s", "trail 24:[\"start\",9,4]:null 25:[\"start\",9,4]:null .. 82:[\"start\",9,4]:null 83:null:t:x", "n 60", "named t:x", "stops [8]", "cards []"], ["C1 @9 runs at 30 s", "trail 24:[\"start\",9,4]:null 25:[\"start\",9,4]:null .. 29:[\"start\",9,4]:null 30:null:t:z", "n 7", "named t:z", "stops [8]", "cards []"]])
+    }, [["C1 @9 listed throughout", "trail 26:[\"start\",9,4]:null 27:[\"start\",9,4]:null .. 88:[\"start\",9,4]:null 89:null:t:x", "n 64", "named t:x", "stops [8]", "cards []"], ["C1 @9 gives up at 30 s", "trail 26:[\"start\",9,4]:null 27:[\"start\",9,4]:null .. 88:[\"start\",9,4]:null 89:null:t:x", "n 64", "named t:x", "stops [8]", "cards []"], ["C1 @9 runs at 30 s", "trail 26:[\"start\",9,4]:null 27:[\"start\",9,4]:null .. 29:[\"start\",9,4]:null 30:null:t:z", "n 5", "named t:z", "stops [8]", "cards []"]])
     // [2026-12-04, lane-lookfix (D-PLY-101; the lead's call V13 under the
     // owner's standing authority of 2026-11-09), from break-look-delta's c1.js
     // (the design round of 2026-12-03).] The look's give-up stop @8, X's EOF
@@ -29767,6 +29866,10 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // four tries. The settle runs on past the EOF: where the start fails its
     // look and backstop ask (2 probes, finding nothing); an ok names Y as
     // before. Red on 12598a4 and on k8.
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not.]
     checkCall("D-PLY-92 (C4): the observer's EOF during a take-over, X dead, then a play's start ok or refused: the settle runs on to its look and backstop, Y named on ok", () => {
       __rows = []
       for (const reply of ["ok", "refused", "busy x4"]) {
@@ -29796,7 +29899,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
         bkcRow(["C4 EOF then play " + reply, "trail " + trail.join(" "), "probes " + probes, "named " + named28(h), "stops " + JSON.stringify(stops80(h)), "cards " + JSON.stringify(cards28(h)), "stopping " + h.root.stopping, "inherited " + h.root.stopInherited])
       }
       return __rows
-    }, [["C4 EOF then play ok", "trail 2.3:start:false", "probes 0", "named t:y", "stops []", "cards []", "stopping false", "inherited false"], ["C4 EOF then play refused", "trail 2.3:start:true 5:probe:null 18.3:probe:null", "probes 2", "named null", "stops []", "cards [\"74021 Could not start playback\"]", "stopping false", "inherited false"], ["C4 EOF then play busy x4", "trail 2.3:start:true 2.8:start:true 3.3:start:true 3.8:start:true 5:probe:null 18.3:probe:null", "probes 2", "named null", "stops []", "cards [\"74021 Could not start playback\"]", "stopping false", "inherited false"]])
+    }, [["C4 EOF then play ok", "trail 2.3:start:false", "probes 0", "named t:y", "stops []", "cards []", "stopping false", "inherited false"], ["C4 EOF then play refused", "trail 2.3:start:true 5:probe:null 20.3:probe:null", "probes 2", "named null", "stops []", "cards [\"74021 Could not start playback\"]", "stopping false", "inherited false"], ["C4 EOF then play busy x4", "trail 2.3:start:true 2.8:start:true 3.3:start:true 3.8:start:true 5:probe:null 20.3:probe:null", "probes 2", "named null", "stops []", "cards [\"74021 Could not start playback\"]", "stopping false", "inherited false"]])
     // [2026-12-04, lane-lookfix (D-PLY-86; the lead's call V13 under the
     // owner's standing authority of 2026-11-09), from break-look-delta's c1.js
     // (the design round of 2026-12-03).] mpv_missing inside the take-over's
@@ -29836,17 +29939,21 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // owner's standing authority of 2026-11-09), from break-look-model's
     // bk1.js (the design round of 2026-12-03).] A take-over of stop @6 over X
     // (record 5); a play of Y at 1 s, its start @8 in the slot until `when` (3
-    // s, inside the settle, or 19 s, after it), then refused (local); every
+    // s, inside the settle, or 21 s, after it), then refused (local); every
     // later probe answers `rec`: this shell's own start's record 8 with X up
     // ("rec own 8 X"), record 5 with X, or record 8 with nothing. In "rec own
-    // 8 X" 12598a4 adopted and named X at 3000 ms and asked nothing at 19000
+    // 8 X" 12598a4 adopted and named X at 3000 ms and asked nothing at 21000
     // ms; on the fix the record is read as this shell's own and D3 stops X:
     // stops [10] at both. Red on 12598a4 and on mF (the `sessionSeq` guard
     // removed), which names X at both. Red on 12598a4 and on k5, mF.
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not.]
     checkCall("D-PLY-97 (BK-E1own): a start of this shell's own refused after it took the lock leaves the record at its own number with the survivor up; that record is not read as the other shell's later word, inside the settle or after it -- D3 stops the survivor", () => {
       __rows = []
       const rows = []
-      for (const rec of ["own 8 X", "5 X", "8 gone"]) for (const when of [3000, 19000]) {
+      for (const rec of ["own 8 X", "5 X", "8 gone"]) for (const when of [3000, 21000]) {
         const t = takeOver83()
         const { h, runs, o, t0 } = t
         h.elapse(1000)
@@ -29880,22 +29987,26 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       }
       for (const r of rows) __rows.push(r)
       return __rows
-    }, [["rec own 8 X", "when 3000", "seq 8", "atFail [true,true,\"start\"]", "probes 2", "named null", "stops [10]", "cards [\"3000:74021 Could not start playback\"]", "inh false"], ["rec own 8 X", "when 19000", "seq 8", "atFail [false,true,\"start\"]", "probes 1", "named null", "stops [10]", "cards [\"19000:74021 Could not start playback\"]", "inh false"], ["rec 5 X", "when 3000", "seq 8", "atFail [true,true,\"start\"]", "probes 2", "named null", "stops [9]", "cards [\"3000:74021 Could not start playback\"]", "inh false"], ["rec 5 X", "when 19000", "seq 8", "atFail [false,true,\"start\"]", "probes 1", "named null", "stops [9]", "cards [\"19000:74021 Could not start playback\"]", "inh false"], ["rec 8 gone", "when 3000", "seq 8", "atFail [true,true,\"start\"]", "probes 2", "named null", "stops []", "cards [\"3000:74021 Could not start playback\"]", "inh false"], ["rec 8 gone", "when 19000", "seq 8", "atFail [false,true,\"start\"]", "probes 1", "named null", "stops []", "cards [\"19000:74021 Could not start playback\"]", "inh false"]])
+    }, [["rec own 8 X", "when 3000", "seq 8", "atFail [true,true,\"start\"]", "probes 2", "named null", "stops [10]", "cards [\"3000:74021 Could not start playback\"]", "inh false"], ["rec own 8 X", "when 21000", "seq 8", "atFail [false,true,\"start\"]", "probes 1", "named null", "stops [10]", "cards [\"21000:74021 Could not start playback\"]", "inh false"], ["rec 5 X", "when 3000", "seq 8", "atFail [true,true,\"start\"]", "probes 2", "named null", "stops [9]", "cards [\"3000:74021 Could not start playback\"]", "inh false"], ["rec 5 X", "when 21000", "seq 8", "atFail [false,true,\"start\"]", "probes 1", "named null", "stops [9]", "cards [\"21000:74021 Could not start playback\"]", "inh false"], ["rec 8 gone", "when 3000", "seq 8", "atFail [true,true,\"start\"]", "probes 2", "named null", "stops []", "cards [\"3000:74021 Could not start playback\"]", "inh false"], ["rec 8 gone", "when 21000", "seq 8", "atFail [false,true,\"start\"]", "probes 1", "named null", "stops []", "cards [\"21000:74021 Could not start playback\"]", "inh false"]])
     // [2026-12-04, lane-lookfix (D-PLY-88; the lead's call V13 under the
     // owner's standing authority of 2026-11-09), from break-look-model's
     // bk1.js (the design round of 2026-12-03).] A take-over of stop @6 over X;
     // the look finds @6 gone and stops X itself (@8, gave up); the user plays
-    // Y at 8 s or 21 s, its start @9 refused a second later (local); the world
+    // Y at 8 s or 23 s, its start @9 refused a second later (local); the world
     // then answers this shell's own record 9 with X, record 5 with X, record 9
     // with nothing, or record 9 with X and the other shell's start @10 listed
     // 4 s. The give-up stop's re-armed flag reads the own record as no later
-    // word (the D-PLY-97 guard and `!stopByShell`); with @10 listed at 21 s it
+    // word (the D-PLY-97 guard and `!stopByShell`); with @10 listed at 23 s it
     // waits @10 out and names Z where 12598a4 stopped @12. Red on 12598a4 and
     // on k2, k3.
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not.]
     checkCall("D-PLY-88 (BK-E2own): the give-up stop's backstop reads this shell's own refused start's record as no later word of the other's; a later start of that shell's listed past it is waited out", () => {
       __rows = []
       const rows = []
-      for (const rec of ["own 9 X", "5 X", "9 gone", "own 9 X, @10 start listed 4 s"]) for (const playAt of [8000, 21000]) {
+      for (const rec of ["own 9 X", "5 X", "9 gone", "own 9 X, @10 start listed 4 s"]) for (const playAt of [8000, 23000]) {
         const t = takeOver83()
         const { h, runs, o, t0 } = t
         h.elapse(h.root.stopLookMs + 10)
@@ -29932,7 +30043,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       }
       for (const r of rows) __rows.push(r)
       return __rows
-    }, [["rec own 9 X", "playAt 8000", "first [[8],true,8]", "seq 9", "probes 1", "named null", "stops [8,11]", "cards [\"9010:74021 Could not start playback\"]", "inh false 11"], ["rec own 9 X", "playAt 21000", "first [[8],true,8]", "seq 9", "probes 1", "named null", "stops [8,11]", "cards [\"22010:74021 Could not start playback\"]", "inh false 11"], ["rec 5 X", "playAt 8000", "first [[8],true,8]", "seq 9", "probes 1", "named null", "stops [8,10]", "cards [\"9010:74021 Could not start playback\"]", "inh false 10"], ["rec 5 X", "playAt 21000", "first [[8],true,8]", "seq 9", "probes 1", "named null", "stops [8,10]", "cards [\"22010:74021 Could not start playback\"]", "inh false 10"], ["rec 9 gone", "playAt 8000", "first [[8],true,8]", "seq 9", "probes 1", "named null", "stops [8]", "cards [\"9010:74021 Could not start playback\"]", "inh false 8"], ["rec 9 gone", "playAt 21000", "first [[8],true,8]", "seq 9", "probes 1", "named null", "stops [8]", "cards [\"22010:74021 Could not start playback\"]", "inh false 8"], ["rec own 9 X, @10 start listed 4 s", "playAt 8000", "first [[8],true,8]", "seq 9", "probes 1", "named null", "stops [8,12]", "cards [\"9010:74021 Could not start playback\"]", "inh false 12"], ["rec own 9 X, @10 start listed 4 s", "playAt 21000", "first [[8],true,8]", "seq 9", "probes 4", "named t:z", "stops [8]", "cards [\"22010:74021 Could not start playback\"]", "inh false 8"]])
+    }, [["rec own 9 X", "playAt 8000", "first [[8],true,8]", "seq 9", "probes 1", "named null", "stops [8,11]", "cards [\"9010:74021 Could not start playback\"]", "inh false 11"], ["rec own 9 X", "playAt 23000", "first [[8],true,8]", "seq 9", "probes 1", "named null", "stops [8,11]", "cards [\"24010:74021 Could not start playback\"]", "inh false 11"], ["rec 5 X", "playAt 8000", "first [[8],true,8]", "seq 9", "probes 1", "named null", "stops [8,10]", "cards [\"9010:74021 Could not start playback\"]", "inh false 10"], ["rec 5 X", "playAt 23000", "first [[8],true,8]", "seq 9", "probes 1", "named null", "stops [8,10]", "cards [\"24010:74021 Could not start playback\"]", "inh false 10"], ["rec 9 gone", "playAt 8000", "first [[8],true,8]", "seq 9", "probes 1", "named null", "stops [8]", "cards [\"9010:74021 Could not start playback\"]", "inh false 8"], ["rec 9 gone", "playAt 23000", "first [[8],true,8]", "seq 9", "probes 1", "named null", "stops [8]", "cards [\"24010:74021 Could not start playback\"]", "inh false 8"], ["rec own 9 X, @10 start listed 4 s", "playAt 8000", "first [[8],true,8]", "seq 9", "probes 1", "named null", "stops [8,12]", "cards [\"9010:74021 Could not start playback\"]", "inh false 12"], ["rec own 9 X, @10 start listed 4 s", "playAt 23000", "first [[8],true,8]", "seq 9", "probes 4", "named t:z", "stops [8]", "cards [\"24010:74021 Could not start playback\"]", "inh false 8"]])
     // [2026-12-04, lane-lookfix (D-PLY-94; the lead's call V13 under the
     // owner's standing authority of 2026-11-09), from break-look-model's
     // bk1.js (the design round of 2026-12-03).] A reattach finds no player
@@ -29942,6 +30053,10 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // then W (X's channel) plays under record 9. The stop now looks and its
     // intent guard stops W ([8, 11]), the accepted end (the lead's call V4,
     // H3's); 12598a4 gave [8]. Red on 12598a4 and on k4, k14.
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not.]
     checkCall("D-PLY-94 (BK-E4other, the accepted end): the user's stop after this shell's start answered ok, nothing attached, looks, and its intent guard stops the player the other shell's later start brought up", () => {
       __rows = []
       const rows = []
@@ -29987,7 +30102,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       }
       for (const r of rows) __rows.push(r)
       return __rows
-    }, [["Lm 1000", "stop 250", "attach false", "asking true", "probes 2", "trail [\"5250:9:true\",\"23550:11:false\"]", "stops [8,11]", "named null", "cards []"], ["Lm 1000", "stop 250", "attach true", "asking false", "probes 2", "trail [\"5250:9:true\",\"23550:11:false\"]", "stops [8,11]", "named null", "cards []"], ["Lm 1000", "stop null", "attach false", "asking null", "probes 0", "trail []", "stops []", "named t:z", "cards []"], ["Lm 1000", "stop null", "attach true", "asking null", "probes 0", "trail []", "stops []", "named t:z", "cards []"], ["Lm 4000", "stop 250", "attach false", "asking true", "probes 2", "trail [\"5250:9:true\",\"23550:11:false\"]", "stops [8,11]", "named null", "cards []"], ["Lm 4000", "stop 250", "attach true", "asking false", "probes 2", "trail [\"5250:9:true\",\"23550:11:false\"]", "stops [8,11]", "named null", "cards []"], ["Lm 4000", "stop null", "attach false", "asking null", "probes 0", "trail []", "stops []", "named t:z", "cards []"], ["Lm 4000", "stop null", "attach true", "asking null", "probes 0", "trail []", "stops []", "named t:z", "cards []"], ["Lm 30000", "stop 250", "attach false", "asking true", "probes 2", "trail [\"5250:9:true\",\"23550:11:false\"]", "stops [8,11]", "named null", "cards []"], ["Lm 30000", "stop 250", "attach true", "asking false", "probes 2", "trail [\"5250:9:true\",\"23550:11:false\"]", "stops [8,11]", "named null", "cards []"], ["Lm 30000", "stop null", "attach false", "asking null", "probes 0", "trail []", "stops []", "named t:z", "cards []"], ["Lm 30000", "stop null", "attach true", "asking null", "probes 0", "trail []", "stops []", "named t:z", "cards []"]])
+    }, [["Lm 1000", "stop 250", "attach false", "asking true", "probes 2", "trail [\"5250:9:true\",\"25550:11:false\"]", "stops [8,11]", "named null", "cards []"], ["Lm 1000", "stop 250", "attach true", "asking false", "probes 2", "trail [\"5250:9:true\",\"25550:11:false\"]", "stops [8,11]", "named null", "cards []"], ["Lm 1000", "stop null", "attach false", "asking null", "probes 0", "trail []", "stops []", "named t:z", "cards []"], ["Lm 1000", "stop null", "attach true", "asking null", "probes 0", "trail []", "stops []", "named t:z", "cards []"], ["Lm 4000", "stop 250", "attach false", "asking true", "probes 2", "trail [\"5250:9:true\",\"25550:11:false\"]", "stops [8,11]", "named null", "cards []"], ["Lm 4000", "stop 250", "attach true", "asking false", "probes 2", "trail [\"5250:9:true\",\"25550:11:false\"]", "stops [8,11]", "named null", "cards []"], ["Lm 4000", "stop null", "attach false", "asking null", "probes 0", "trail []", "stops []", "named t:z", "cards []"], ["Lm 4000", "stop null", "attach true", "asking null", "probes 0", "trail []", "stops []", "named t:z", "cards []"], ["Lm 30000", "stop 250", "attach false", "asking true", "probes 2", "trail [\"5250:9:true\",\"25550:11:false\"]", "stops [8,11]", "named null", "cards []"], ["Lm 30000", "stop 250", "attach true", "asking false", "probes 2", "trail [\"5250:9:true\",\"25550:11:false\"]", "stops [8,11]", "named null", "cards []"], ["Lm 30000", "stop null", "attach false", "asking null", "probes 0", "trail []", "stops []", "named t:z", "cards []"], ["Lm 30000", "stop null", "attach true", "asking null", "probes 0", "trail []", "stops []", "named t:z", "cards []"]])
     }
     {
     let __rows = []
@@ -30156,7 +30271,13 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // stop, accepted (the lead's call V10); the take-over proper already ends
     // that way (C7). A stop @9 is taken over, and X stopped @11 at 41.6 s. Red
     // on 12598a4 and on k2.
-    checkCall("D-PLY-88 (BK-88stuck, the accepted end): the give-up stop's backstop waits out a stuck later start of the other shell's about 59 s, then adopts and names X (L7's rule), where 12598a4 stopped it @11 at 23 s", () => {
+    // [2026-12-27, recording: a ladder gained one exchange, so the stop's
+    // settle is 20.25 s (it was 18.25 s) and a start's and a restart's
+    // watchdogs 62.45 s and 63.65 s (58.25 s, 57.45 s). This row's moments
+    // at and after the backstop moved with them; what it holds did not. Here
+    // the wait is about 63 s for a start @9 and 64 s for a restart @9 (64 and
+    // 65 probes), and a stop @9 is taken over and X stopped @11 at 45.6 s.]
+    checkCall("D-PLY-88 (BK-88stuck, the accepted end): the give-up stop's backstop waits out a stuck later start of the other shell's about 63 s, then adopts and names X (L7's rule), where 12598a4 stopped it @11 at 23 s", () => {
       __rows = []
       const rows = []
       for (const later of [[{ verb: "start", seq: 9 }], [{ verb: "restart", seq: 9 }], [{ verb: "stop", seq: 9 }]]) {
@@ -30180,7 +30301,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       }
       for (const r of rows) __rows.push(r)
       return __rows
-    }, [["start@9", "probes 60", "events [\"82310:named t:x\"]", "named t:x", "stops [8]", "fh null", "inh false"], ["restart@9", "probes 59", "events [\"81310:named t:x\"]", "named t:x", "stops [8]", "fh null", "inh false"], ["stop@9", "probes 3", "events [\"41610:stop 11\"]", "named null", "stops [8,11]", "fh null", "inh false"]])
+    }, [["start@9", "probes 64", "events [\"88310:named t:x\"]", "named t:x", "stops [8]", "fh null", "inh false"], ["restart@9", "probes 65", "events [\"89310:named t:x\"]", "named t:x", "stops [8]", "fh null", "inh false"], ["stop@9", "probes 3", "events [\"45610:stop 11\"]", "named null", "stops [8,11]", "fh null", "inh false"]])
     }
 
     // ---- end of D-PLY-80's checks ----

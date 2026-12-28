@@ -120,6 +120,25 @@ var RELAY_GONE_LINE = "omarchy-iptv: the player's relay does not answer, checkin
 //     helper's own and mpv's round trips keep the 5 s the 8 s left them
 //     (the player-bounds walk of `play`, dev branch, holds that; it first
 //     gained one, which left them 4 s, found by the review of 7c281d8)
+//   say (recording, 2026-12-27; ARCHITECTURE-RECORDING.md (dev branch),
+//     section 4): a ladder or a load that meets a live recording says why
+//     and sends the stop message first -- ONE exchange under ipcMs, no lock
+//     wait: the ladder's on a connection of its own, whose connect and
+//     request share that one bound, the load's on the connection it holds.
+//     A player that no longer answers costs the whole of it, from either
+//     rung, so both ladders sum it; a start's and a restart's load and the
+//     control slot's `play` each sum it once more. With no live recording
+//     nothing is sent and none of it is spent.
+//   the recording verbs (the same section): each the sum of every wait its
+//     longest path makes (the helper's record_verb_bound_ms) --
+//     `record-start` the lock wait, the settle of a record whose keeper
+//     died (a connect, the final-size step), its own connect, its reads,
+//     the start window and the final-size step of a start it settles
+//     itself; `record-stop` two connects with the stop message, the wait
+//     for the lock, the stale path's wait after its one kill, each with a
+//     poll, and the settle (a connect, the final-size step);
+//     `record-toggle` whichever of the two it becomes; `record-ack` the
+//     lock wait
 // What is NOT summed is every other request at its bound: a request that
 // reaches its bound raises and ends the verb (MpvIpc.request), so only an mpv
 // answering each of a start's twenty-odd requests just inside 2 s could run a
@@ -155,23 +174,36 @@ var PLAYER_BOUNDS = {
   relayStartMs: 5000,     // RELAY_START_S: a spawn's wait for its relay's status (D-SINK-102)
   relayIpcMs: 1000,       // RELAY_IPC_S: one question to the relay, both ways
   relayStaggerMs: 200,    // RELAY_ATTEMPT_STAGGER_S: a dead answer delays the relay's next by this (not summed)
-  controlIpcMs: 5000      // CONTROL_IPC_S: mpv's round trips in one control-slot verb, together (D-PLY-39)
+  controlIpcMs: 5000,     // CONTROL_IPC_S: mpv's round trips in one control-slot verb, together (D-PLY-39)
+  recordConnectMs: 1000,      // RECORD_CONNECT_S: a recording verb's one connect, or its stop message
+  recordChecksMs: 1000,       // RECORD_CHECKS_S: a start's reads of the player, together
+  recordStartWindowMs: 8000,  // RECORD_START_WINDOW_S: the start's wait for its keeper's first word
+  recordStopWaitMs: 3000,     // RECORD_STOP_WAIT_S: the stop's wait for the lock its keeper holds
+  recordLockWaitMs: 3000,     // RECORD_LOCK_WAIT_S: a start's or an acknowledge's wait for a held lock
+  recordSizeWaitMs: 2000,     // RECORD_SIZE_WAIT_S: the final-size step of a settle
+  recordKillWaitMs: 2000      // RECORD_KILL_WAIT_S: the lock after the stale path's one kill
 }
 // The control slot's watchdog over one `play` or `status` before D-SINK-102,
 // which `play` extended by its two relay questions. [2026-11-18, D-PLY-39:
 // that 10 s is now `play`'s BOUND -- the lookup, the two relay questions and
 // controlIpcMs, the 5 s this 8 s left mpv's round trips after the lookup --
 // which the helper's own deadline holds the control slot's verbs inside, and
-// the watchdog adds the margin, 15 s.]
+// the watchdog adds the margin, 15 s.] [Recording, 2026-12-27: the bound is
+// 12 s with the one exchange of a load that meets a live recording (`say`),
+// and the watchdog 17 s.]
 var CONTROL_WATCHDOG_MS = 8000
 var PLAYER_WATCHDOG_MARGIN_MS = 5000
 var PLAYER_BIRTH_EDGE_MS = 12000
 
 // The stop ladder's longest run from its first rung: "" (quit) or "term".
+// Recording: before its first rung, whichever that is, a ladder that meets a
+// live recording says why and sends the stop message, one exchange under
+// ipcMs (`say`, above).
 function playerLadderMs(fromRung) {
+  var say = PLAYER_BOUNDS.ipcMs
   var tail = STOP_KILL_GRACE_MS + 2 * PLAYER_BOUNDS.settleMs
-  if (str(fromRung) === "term") return tail
-  return Math.max(STOP_QUIT_GRACE_MS, 2 * PLAYER_BOUNDS.ipcMs) + tail
+  if (str(fromRung) === "term") return say + tail
+  return say + Math.max(STOP_QUIT_GRACE_MS, 2 * PLAYER_BOUNDS.ipcMs) + tail
 }
 
 // The shell's watchdog over one run of `kind` on the player slot, in ms:
@@ -193,6 +225,10 @@ function playerLadderMs(fromRung) {
 // build's player meets the same ladder (walked: 13.25 s, the player-bounds
 // walk of `stop`, dev branch). The backstop was 5 s, so a stop still
 // laddering drew the "outlived a stop" probe and a second `player stop`.
+// [Recording, 2026-12-27: 15.25 s with the ladder's one exchange.]
+//
+// Recording: and the record slot's verbs, "record-start", "record-stop",
+// "record-toggle" and "record-ack", each its own sum and the margin.
 function playerWatchdogMs(kind) {
   var k = typeof kind === "string" ? kind : "?"
   if (k === "") return PLAYER_BIRTH_EDGE_MS
@@ -204,9 +240,10 @@ function playerWatchdogMs(kind) {
 // D-PLY-39 (2026-11-18): a watched verb's bound in ms, the watchdog less the
 // margin -- "start", "restart", "probe", "stop", or "play" for the control
 // slot, whose verbs (`play`, `status`, `pause`, `tracks`, `seek`) share its
-// one watchdog -- and null for anything else. The helper's
-// player_verb_bound_ms is the same arithmetic over its own constants, and
-// the shared player-bounds fixture holds both to watchdogMs less marginMs.
+// one watchdog, or one of the record slot's four verbs -- and null for
+// anything else. The helper's player_verb_bound_ms is the same arithmetic
+// over its own constants, and the shared player-bounds fixture holds both to
+// watchdogMs less marginMs.
 function playerVerbBoundMs(kind) {
   var b = PLAYER_BOUNDS
   var k = typeof kind === "string" ? kind : "?"
@@ -221,11 +258,22 @@ function playerVerbBoundMs(kind) {
   // the 38.25 s the bound left without them; lane RA's M9).
   var carry = 2 * b.ipcMs
   var relay = b.relayStartMs + 3 * b.relayIpcMs
-  if (k === "start") return b.lookupMs + lock + 2 * b.ipcMs + carry + playerLadderMs("") + spawn + tail + relay
-  if (k === "restart") return b.lookupMs + lock + playerLadderMs("term") + b.settleConnectMs + 2 * b.ipcMs + playerLadderMs("") + spawn + tail + relay
+  // Recording: a load that meets a live recording says why and sends the
+  // stop message before its first property write, one request whose silence
+  // the load survives.
+  var say = b.ipcMs
+  if (k === "start") return b.lookupMs + lock + 2 * b.ipcMs + carry + playerLadderMs("") + spawn + tail + relay + say
+  if (k === "restart") return b.lookupMs + lock + playerLadderMs("term") + b.settleConnectMs + 2 * b.ipcMs + playerLadderMs("") + spawn + tail + relay + say
   if (k === "probe") return Math.max(3 * b.ipcMs, b.settleLockMs + b.lockPollMs + b.settleConnectMs) + b.relayIpcMs
-  if (k === "play") return b.lookupMs + 2 * b.relayIpcMs + b.controlIpcMs
+  if (k === "play") return b.lookupMs + 2 * b.relayIpcMs + b.controlIpcMs + say
   if (k === "stop") return lock + playerLadderMs("") + b.settleConnectMs
+  var recordLock = b.recordLockWaitMs + b.lockPollMs
+  var recordStart = recordLock + b.recordConnectMs + b.recordSizeWaitMs + b.recordConnectMs + b.recordChecksMs + b.recordStartWindowMs + b.recordSizeWaitMs
+  var recordStop = 2 * b.recordConnectMs + b.recordStopWaitMs + b.lockPollMs + b.recordKillWaitMs + b.lockPollMs + b.recordConnectMs + b.recordSizeWaitMs
+  if (k === "record-start") return recordStart
+  if (k === "record-stop") return recordStop
+  if (k === "record-toggle") return Math.max(recordStart, recordStop)
+  if (k === "record-ack") return recordLock
   return null
 }
 

@@ -2009,7 +2009,13 @@
       "nothing answered. Model.parsePlayerProbe keeps the three words and reads anything else as null, which the",
       "shell treats as a helper too old to say (today's path, unchanged).",
       "D-SINK-102: `relay` is whether the player's relay answered as its own, additive, true or false, and null from a helper too old to say.",
-      "D-PLY-80 (2026-11-28): `pending` is the probe's census, the verbs that take the player lock and had not finished, read off /proc before the player and the record (pendingCensus says which), each its verb word and its --seq; fixed words and integers only. Pinned here like `pid`; `parsed` gains it with Model.parsePlayerProbe's reading."
+      "D-PLY-80 (2026-11-28): `pending` is the probe's census, the verbs that take the player lock and had not finished, read off /proc before the player and the record (pendingCensus says which), each its verb word and its --seq; fixed words and integers only. Pinned here like `pid`; `parsed` gains it with Model.parsePlayerProbe's reading.",
+      "Recording (2026-12-27; ARCHITECTURE-RECORDING.md (dev branch) 2.8, J1010): `record` is the record beside the socket as it",
+      "reads when the probe answers, null when there is none -- a read of the record file, with no record lock and no recording",
+      "command. Pinned here like `pid`. `reply` carries a recording's view with every key a live record has, which",
+      "tests/test_record_verbs.py holds a real probe's reply to, key for key; an ended record has `reason` and `detail` in place of",
+      "`age`, `stale` and `keeperAlive`. Like `claimed` it is emitted and not parsed: `parsed` gains it when",
+      "Model.parsePlayerProbe reads it, which is the model lane's."
     ],
     "reply": {
       "ok": true,
@@ -2064,7 +2070,20 @@
           "verb": "stop",
           "seq": 43
         }
-      ]
+      ],
+      "record": {
+        "state": "recording",
+        "token": "0123456789abcdef0123456789abcdef",
+        "file": "IPTV 2026-12-27 10.15.33 BBC One HD.ts",
+        "folder": "~/Videos/omarchy-iptv",
+        "startedAt": 1798405533,
+        "seconds": 5,
+        "bytes": 1048576,
+        "name": "BBC One HD",
+        "age": 0.4,
+        "stale": false,
+        "keeperAlive": true
+      }
     },
     "keys": [
       "claimed",
@@ -2076,6 +2095,7 @@
       "owner",
       "pending",
       "pid",
+      "record",
       "relay",
       "responsive",
       "rewind",
@@ -2141,7 +2161,9 @@
       "[2026-11-29, the lead's call C4: a case that names no --socket, or an empty one, is judged against `defaultSocket`",
       "as before and listed at seq 0, whatever its --seq says (a person's or a harness's verb, never a shell's); its --seq",
       "still decides whether it is listed at all. tests/Model.test.js reads those cases' entries as a probe's `pending`",
-      "and holds that they decide no word.]"
+      "and holds that they decide no word.]",
+      "[Recording, 2026-12-27 (J1011): `player stop --asked` says that the user asked for the stop. To the census it is a stop",
+      "like any other: the flag is no verb word and carries no number, and the verb's own parse takes it.]"
     ],
     "socket": "/run/user/1000/omarchy-iptv/mpv.sock",
     "defaultSocket": "/run/user/1000/omarchy-iptv/mpv.sock",
@@ -2209,6 +2231,25 @@
             "term"
           ],
           "spawn": false
+        }
+      },
+      {
+        "name": "a stop the user asked for (--asked, recording): listed as any stop",
+        "argv": [
+          "python3",
+          "-I",
+          "/p/bin/omarchy-iptv",
+          "player",
+          "stop",
+          "--socket",
+          "/run/user/1000/omarchy-iptv/mpv.sock",
+          "--seq",
+          "60",
+          "--asked"
+        ],
+        "entry": {
+          "verb": "stop",
+          "seq": 60
         }
       },
       {
@@ -3360,6 +3401,14 @@
       "signal": 0,
       "waitMs": 0
     }
+  ],
+  "_stopLadderComment": [
+    "Recording (2026-12-27; ARCHITECTURE-RECORDING.md (dev branch) 2.5, J1011, J1023): the helper's stop_ladder has a step",
+    "before its first rung, whichever rung that is -- with a live recording it says why and sends the stop message, one",
+    "exchange under the IPC deadline. That step is NOT a row of `stopLadder`: the table is the next rung after the one",
+    "taken (stop_escalation, Model.stopEscalation), and the step sends no signal, arms no grace and belongs to no rung.",
+    "So the table keeps its five rows; tests/test_record_verbs.py holds the step's place by the player's own transcript,",
+    "and tests/fixtures/player-bounds.json holds its time (say)."
   ],
   "endedVerdict": [
     {

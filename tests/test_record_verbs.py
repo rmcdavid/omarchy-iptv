@@ -640,13 +640,52 @@ class RepliesTest(RecordVerbCase):
                                     "player", "record", "keep", "--socket", self.sock],
                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(self.reap_process, process)
-        deadline = time.monotonic() + 5.0
-        while time.monotonic() < deadline and "keep" not in helper.proc_cmdline(process.pid):
-            time.sleep(0.005)
+        # Popen returns once the child has exec'd, so its command line is
+        # the one above by now; nothing is waited for.
+        self.assertIn("keep", helper.proc_cmdline(process.pid))
         return process
 
     def status(self):
         return run("status", "--socket", self.sock, "--ipc-timeout", "1")
+
+    def probe(self):
+        return run("player", "probe", "--socket", self.sock, "--ipc-timeout", "1")
+
+    def test_the_probe_carries_the_record_under_the_keys_the_shared_vector_pins(self):
+        # tests/fixtures/player-argv.json's playerProbe: the reply's key set
+        # with `record` in it, and under `record` every key a live record's
+        # view has. The model's lane reads the same vector, so the names are
+        # a contract on both sides (rule 13).
+        vector = json.loads(test_player.FIXTURE.read_text(encoding="utf-8"))["playerProbe"]
+        server = self.pair()
+        keeper = self.keeper()
+        self.rec(keeper={"pid": keeper.pid, "startTime": helper.proc_start_time(keeper.pid)}, seconds=5, bytes=1048576)
+        code, payload, _, stderr = self.probe()
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(sorted(payload), sorted(vector["keys"]))
+        self.assertIn("record", vector["keys"])
+        record = payload["record"]
+        self.assertEqual(sorted(record), sorted(vector["reply"]["record"]))
+        self.assertEqual((record["state"], record["token"], record["keeperAlive"], record["stale"], record["bytes"]),
+                         ("recording", TOKEN, True, False, 1048576))
+        # A read: the probe sends no stop message and leaves no intent, and
+        # the record lock's stand-ins (RecordVerbCase) were never touched.
+        self.assertNotIn(STOP, server.commands)
+        self.assertIsNone(self.intent())
+        # An ended record: its word and detail in place of the keeper's.
+        self.rec("ended", reason="channel_changed", detail="", seconds=61, bytes=7654321)
+        record = self.probe()[1]["record"]
+        self.assertEqual((record["state"], record["reason"], record["seconds"], record["bytes"], record["token"]),
+                         ("ended", "channel_changed", 61, 7654321, TOKEN))
+        self.assertEqual([key for key in ("age", "stale", "keeperAlive") if key in record], [])
+        self.no_record()
+        self.assertIsNone(self.probe()[1]["record"])
+
+    def test_a_probe_that_finds_no_player_still_carries_the_record(self):
+        self.rec("ended", reason="player_stopped", seconds=5, bytes=99)
+        code, payload, _, stderr = self.probe()
+        self.assertEqual((code, payload["ok"], payload["running"]), (0, True, False), stderr)
+        self.assertEqual((payload["record"]["state"], payload["record"]["reason"]), ("ended", "player_stopped"))
 
     def test_status_carries_a_record_that_is_not_ended_with_whether_its_keeper_is_alive(self):
         self.pair()

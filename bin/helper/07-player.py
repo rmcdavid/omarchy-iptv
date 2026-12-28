@@ -2904,13 +2904,20 @@ def _bound_ms(seconds: float) -> int:
     return int(round(seconds * 1000))
 
 
-def player_ladder_ms(from_rung: str) -> int:
+def player_ladder_ms(from_rung: str, said: bool = True) -> int:
     """Model.playerLadderMs: the stop ladder's longest run from its first
-    rung, "" (quit) or "term"."""
+    rung, "" (quit) or "term". Recording (section 4): a ladder that meets a
+    live record says why first, and its stop message, with the connection
+    it travels on, is ONE exchange under the IPC deadline
+    (record_order_client), from either rung. `said` False is the ladder
+    less that exchange: what is left of it once the verb's mpv deadline
+    has passed, where the exchange is refused unsent
+    (player_verb_reserve_ms)."""
+    say = _bound_ms(DEFAULT_IPC_TIMEOUT) if said else 0
     tail = STOP_KILL_GRACE_MS + 2 * STOP_SETTLE_MS
     if from_rung == "term":
-        return tail
-    return max(STOP_QUIT_GRACE_MS, 2 * _bound_ms(DEFAULT_IPC_TIMEOUT)) + tail
+        return say + tail
+    return say + max(STOP_QUIT_GRACE_MS, 2 * _bound_ms(DEFAULT_IPC_TIMEOUT)) + tail
 
 
 def player_verb_bound_ms(verb: str) -> int:
@@ -2927,17 +2934,22 @@ def player_verb_bound_ms(verb: str) -> int:
     tail = max(player_ladder_ms("term") + settle_connect, ipc + _bound_ms(DEFAULT_FIRST_LOAD_TIMEOUT))
     carry = 2 * ipc
     relay = _bound_ms(RELAY_START_S) + 3 * relay_ipc
+    # Recording (section 4): a load that meets a live record says why and
+    # sends the stop message before its first property write (apply_channel),
+    # one request whose silence the load survives, so it is summed: once for
+    # a start's or a restart's load, once for the control slot's `play`.
+    say = ipc
     if verb == "start":
-        return lookup + lock + 2 * ipc + carry + player_ladder_ms("") + spawn + tail + relay
+        return lookup + lock + 2 * ipc + carry + player_ladder_ms("") + spawn + tail + relay + say
     if verb == "restart":
         return (lookup + lock + player_ladder_ms("term") + settle_connect + 2 * ipc + player_ladder_ms("")
-                + spawn + tail + relay)
+                + spawn + tail + relay + say)
     if verb == "probe":
         return max(3 * ipc, _bound_ms(SETTLE_LOCK_TIMEOUT) + _bound_ms(LOCK_POLL_S) + settle_connect) + relay_ipc
     if verb == "stop":
         return lock + player_ladder_ms("") + settle_connect
     if verb in CONTROL_SLOT_VERBS:
-        return lookup + 2 * relay_ipc + _bound_ms(CONTROL_IPC_S)
+        return lookup + 2 * relay_ipc + _bound_ms(CONTROL_IPC_S) + say
     recording = record_verb_bound_ms(verb)
     if recording is not None:
         return recording
@@ -2985,7 +2997,7 @@ def player_verb_reserve_ms(verb: str) -> int:
     mpv waits end, and their refusals only print."""
     if verb in ("start", "restart"):
         return max(_bound_ms(DEFAULT_FIRST_LOAD_TIMEOUT) + _bound_ms(RELAY_IPC_S),
-                   player_ladder_ms("term") + _bound_ms(SETTLE_CONNECT_TIMEOUT))
+                   player_ladder_ms("term", said=False) + _bound_ms(SETTLE_CONNECT_TIMEOUT))
     if verb == "status":
         return _bound_ms(RELAY_IPC_S)
     return 0

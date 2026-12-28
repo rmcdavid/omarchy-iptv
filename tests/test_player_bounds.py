@@ -191,7 +191,7 @@ _REAL_IPC = helper.MpvIpc
 
 def walk_player_verb(verb, survivor_answers=0, lock_at=None, bind_after=None, older=False, spawned_slow=0,
                      vanish_at=None, slow=False, mpv_args=None, unsafe=False, slow_load=False, land_at=None,
-                     spawn_seen=False, newer=None):
+                     spawn_seen=False, newer=None, record=False):
     """Run `player <verb>` through the shipping code, every wait on the path
     at its bound. `survivor_answers`: how many requests the found player
     answers (just inside the bound) before it goes quiet. `lock_at` /
@@ -237,7 +237,14 @@ def walk_player_verb(verb, survivor_answers=0, lock_at=None, bind_after=None, ol
     sees the player the spawn launched, as `slow` makes it, so a start that
     stops what it spawned really ladders it. `newer`: what
     applied_by_another_client reads off the spawned player (the stand-down,
-    D-PLY-11), and the start then carries an owner claim to write."""
+    D-PLY-11), and the start then carries an owner claim to write.
+
+    Recording (2026-12-27): `record` -- a record beside the socket reads
+    `recording` throughout, as one whose keeper has not settled it yet, so
+    every ladder and every load on the path says why and sends the stop
+    message (record_say_why), and a player that answers at once answers
+    THAT message just inside the bound the code hands it. A found player
+    that answers nothing never answers it either."""
     clock = _Clock()
     state = {"phase": "play" if verb == "play" else "found", "bind_at": None, "pipes": 0}
     learned = {"lock_last": None, "bind_last": None}
@@ -248,6 +255,13 @@ def walk_player_verb(verb, survivor_answers=0, lock_at=None, bind_after=None, ol
     folder = tempfile.mkdtemp(prefix="ply35-walk-")
     os.chmod(folder, 0o700)
     sock = os.path.join(folder, "mpv.sock")
+    if record:
+        token = "0123456789abcdef" * 2
+        helper.record_write(sock, {
+            "schema": helper.RECORD_SCHEMA, "build": helper.player_build(), "token": token, "state": "recording",
+            "entryId": 1, "file": "IPTV 2026-12-27 10.15.33 X.ts", "folder": "~/Videos/" + helper.RECORD_SUBDIR,
+            "startedAt": 1798405533.0, "tickAt": 1798405533.0, "tickMono": 0.0, "seconds": 0, "bytes": 0,
+            "channel": {"name": "X", "hash": helper.record_channel_hash(token, "t:other")}})
 
     def flock(fd, op):
         learned["lock_last"] = clock.t
@@ -430,7 +444,7 @@ def walk_player_verb(verb, survivor_answers=0, lock_at=None, bind_after=None, ol
                 self.loaded = True
                 if slow_load:
                     clock.t += self.timeout - _JUST_INSIDE
-            if self.slow_all:
+            if self.slow_all or (record and command[0] == "dump-cache"):
                 clock.t += self.timeout - _JUST_INSIDE
             if command[0] == "loadfile":
                 learned["loaded_at"] = clock.t
@@ -443,11 +457,13 @@ def walk_player_verb(verb, survivor_answers=0, lock_at=None, bind_after=None, ol
     class Ipc(_REAL_IPC):
         reached = "?"
 
-        def request(self, command, allow_close=False):
+        def request(self, command, allow_close=False, is_async=False):
             state["requests"] = state.get("requests", 0) + 1
             learned.setdefault("asked", []).append((self.reached, " ".join(str(part) for part in command[:2])))
             if land_at is not None and state["requests"] == land_at and helper.IPC_DEADLINE[0] is not None:
                 helper.IPC_DEADLINE[0] = clock.t + helper.DEFAULT_IPC_TIMEOUT / 2
+            if is_async:        # the recording's stop message; a tree before it never passes the flag
+                return super().request(command, allow_close, is_async)
             return super().request(command, allow_close)
 
         def connect(self):
@@ -561,7 +577,7 @@ def walk_long_path(verb, **more):
     return walk_player_verb(verb, lock_at=lock_at, bind_after=learned["bind_last"], **more)
 
 
-def walk_stop_long_path():
+def walk_stop_long_path(**more):
     """D-PLY-40: the stop's three walks. The first is refused the lock
     throughout and learns its last poll; the second is granted it then and
     meets a player that accepts the quit rung's connect just inside the bound,
@@ -571,12 +587,12 @@ def walk_stop_long_path():
     makes its one connect too, at its bound. That is the longest path through
     player_stop: a player that stays is answered at once (the finder sees
     it), and one gone earlier is settled inside the rung that saw it go."""
-    _, refused, _, learned = walk_player_verb("stop")
+    _, refused, _, learned = walk_player_verb("stop", **more)
     assert (refused or {}).get("error", {}).get("code") == "busy", refused
     lock_at = learned["lock_last"]
-    _, stayed, signals, learned = walk_player_verb("stop", lock_at=lock_at)
+    _, stayed, signals, learned = walk_player_verb("stop", lock_at=lock_at, **more)
     assert stayed and stayed.get("ok") and stayed.get("running") is True and signals == [15, 9], (stayed, signals)
-    return walk_player_verb("stop", lock_at=lock_at, vanish_at=learned["ladder_end"])
+    return walk_player_verb("stop", lock_at=lock_at, vanish_at=learned["ladder_end"], **more)
 
 
 class PlayerWorstPathWalkTest(unittest.TestCase):
@@ -658,11 +674,15 @@ class PlayerWorstPathWalkTest(unittest.TestCase):
         `stop`) before it reads the stop as one that did not take. Walked
         through the shipping player_stop: 13.25 s -- the lock's 6.05, the
         ladder's 7 and the settle's one connect -- inside 18.25 s less the
-        margin, and past the 5 s the backstop was, which is the row."""
+        margin, and past the 5 s the backstop was, which is the row.
+        [Recording, 2026-12-27: the bound is 15.25 s and the backstop 20.25 s
+        with the one exchange of a ladder that stops a recording; with no
+        record, as here, the walk is the 13.25 s it was.]"""
         spent, reply, signals, _ = walk_stop_long_path()
         self.assertTrue(reply and reply.get("ok") and reply.get("running") is False, reply)
         self.assertEqual(signals, [15, 9])            # one ladder, from quit
         self.assertGreater(spent, 13.2)               # the long path really was walked
+        self.assertLess(spent, 13.3)                  # and with no record it spends no exchange more
         self.assertGreater(spent, 5.0)                # past the old backstop
         self.assert_inside_its_watchdog("stop", spent)
 
@@ -713,7 +733,12 @@ def walk_locked(verb, **more):
 class VerbBoundJoinTest(unittest.TestCase):
 
     def test_each_watched_verbs_bound_is_the_fixtures_watchdog_less_the_margin(self):
-        for verb in ("start", "restart", "probe", "play", "stop"):
+        # Recording (2026-12-27): every verb the fixture holds, the record
+        # slot's four among them, and no shorter list written here.
+        verbs = sorted(verb for verb in BOUNDS["watchdogMs"] if verb)
+        self.assertEqual(verbs, sorted(["start", "restart", "probe", "play", "stop", "record-start", "record-stop",
+                                        "record-toggle", "record-ack"]))
+        for verb in verbs:
             with self.subTest(verb=verb):
                 self.assertEqual(helper.player_verb_bound_ms(verb), BOUNDS["watchdogMs"][verb] - BOUNDS["marginMs"])
 
@@ -852,7 +877,11 @@ class VerbDeadlineWalkTest(unittest.TestCase):
 # put the start's load across its mpv deadline on the wedged path -- begun
 # with its whole bound left, answered with less than a request's left -- held
 # by the companion below, which fails if the number stops landing it there.
-LANDS_AFTER_THE_LOAD = 2
+# [Recording, 2026-12-27: 4, from 2. The start's bound gained 4.2 s -- its
+# ladder's and its load's exchange with a recording and the 0.2 s of the
+# longer tail -- and this walk, which has no record, spends none of it, so
+# its deadline lands two slow requests later.]
+LANDS_AFTER_THE_LOAD = 4
 
 
 class DeadlineLandingTest(unittest.TestCase):
@@ -960,6 +989,130 @@ class DeadlineAtEveryRequestTest(unittest.TestCase):
         self.assertEqual(reply.get("playing"), {"id": "t:y", "name": "Y"})
         self.assertNotIn("set_property " + helper.USER_DATA_OWNER, got.get("sent", []))
         self.assertEqual(signals, base_signals)
+
+
+# ---- Recording (2026-12-27): the one exchange of a ladder or a load that stops a recording ----
+#
+# ARCHITECTURE-RECORDING.md (dev branch), section 4: the control slot's and
+# the ladder's bounds each gain ONE exchange under the IPC deadline, the stop
+# message and its reply, and no lock wait; a ladder from `term` against a
+# player that no longer answers spends one IPC timeout there. The fixture's
+# sums hold the totals (VerbBoundJoinTest). These walk the shipping verbs
+# with a record that reads `recording` throughout -- one its keeper has not
+# settled yet, so every ladder and every load on the path meets it -- against
+# the same players as the walks above, and hold what each costs: the walk
+# without a record plus one IPC timeout for each stop message, and inside the
+# verb's bound. Red on 7d6fe614's helper, whose ladder gives its own
+# connection a whole IPC timeout and its stop message another only by the
+# mutant that takes record_order_client's shared bound away; and red on its
+# fixture, which has no room for the exchange (a stop's 13.25 s).
+class RecordingWalkTest(unittest.TestCase):
+
+    IPC = helper.DEFAULT_IPC_TIMEOUT
+
+    @staticmethod
+    def said(learned):
+        """Where on the path a stop message was sent: indexes into `sent`."""
+        return [i for i, sent in enumerate(learned.get("sent", [])) if sent.startswith("dump-cache")]
+
+    def assert_costs(self, verb, with_record, without, exchanges):
+        self.assertAlmostEqual(with_record - without, exchanges * self.IPC, delta=0.05,
+                               msg="%s with a live record walked %.3f s against %.3f s without one: not the %d "
+                               "exchange(s) of one IPC timeout each" % (verb, with_record, without, exchanges))
+        self.assertLessEqual(with_record, _bound_s(verb), "%s walked %.3f s with a live record, past its own "
+                             "%.3f s" % (verb, with_record, _bound_s(verb)))
+
+    def test_a_stop_whose_ladder_stops_a_recording_spends_one_ipc_timeout_more(self):
+        """The ladder from quit, a player that accepts and never answers:
+        the stop message's connection and request share one IPC timeout, the
+        quit rung keeps its own two, and the stop ends inside its bound with
+        nothing to spare past the fixture's sum."""
+        without, _, _, _ = walk_stop_long_path()
+        spent, reply, signals, learned = walk_stop_long_path(record=True)
+        self.assertTrue(reply and reply.get("ok") and reply.get("running") is False, reply)
+        self.assertEqual(signals, [15, 9])
+        self.assertEqual(learned.get("sent"), ["dump-cache 0", "quit"])     # the stop message, then the quit rung
+        self.assertIn("mpv.sock.rec.intent", learned.get("leftover"))       # why, on disk, before it
+        self.assertEqual((reply.get("record") or {}).get("state"), "recording")
+        self.assert_costs("stop", spent, without, 1)
+        self.assertGreater(spent, _bound_s("stop") - 0.01)                  # the sum is this path, at its bounds
+
+    def test_a_restart_spends_one_for_each_ladder_and_one_for_its_load(self):
+        """Its own ladder starts at `term` and never reaches the quit rung:
+        the stop message is the first thing the path sends, before any
+        signal's grace, and costs that ladder one IPC timeout. The ladder
+        adopt_or_spawn then runs from quit costs another, and the load on the
+        new player, which answers the message just inside its bound, a
+        third."""
+        without, _, _, _ = walk_long_path("restart")
+        spent, reply, signals, learned = walk_long_path("restart", record=True)
+        self.assertTrue(reply and reply.get("ok"), reply)
+        self.assertEqual(signals, [15, 9, 15, 9])
+        said = self.said(learned)
+        self.assertEqual(len(said), 3, learned.get("sent"))
+        self.assertEqual(said[0], 0)                  # the ladder from term said it before anything else was sent
+        loads = [i for i, name in enumerate(learned["sent"]) if name.startswith("loadfile")]
+        self.assertEqual(len(loads), 1, learned["sent"])
+        self.assertLess(said[2], loads[0])            # the third is the load's own, before its loadfile
+        self.assert_costs("restart", spent, without, 3)
+
+    def test_a_start_spends_one_for_its_ladder_and_one_for_its_load(self):
+        for name, knobs in (("a wedged player", {}),
+                            ("another build's player", {"survivor_answers": 10 ** 6, "older": True, "spawned_slow": 3})):
+            with self.subTest(found=name):
+                without, _, _, _ = walk_long_path("start", **knobs)
+                spent, reply, signals, learned = walk_long_path("start", record=True, **knobs)
+                self.assertTrue(reply and reply.get("ok"), reply)
+                self.assertEqual(signals, [15, 9])
+                self.assertEqual(len(self.said(learned)), 2, learned.get("sent"))
+                self.assert_costs("start", spent, without, 2)
+
+    def test_a_play_spends_one_and_leaves_mpvs_other_round_trips_their_share(self):
+        """The load's stop message answered just inside its bound, the
+        lookup and both relay questions at theirs: what is left of `play`'s
+        bound is still the 5 s the control slot's 8 s left mpv's round trips
+        (controlIpcMs), so the bound gained the exchange and gave up
+        nothing for it."""
+        without, _, _, _ = walk_player_verb("play")
+        spent, reply, signals, learned = walk_player_verb("play", record=True)
+        self.assertTrue(reply and reply.get("ok"), reply)
+        self.assertEqual(signals, [])
+        sent = learned["sent"]
+        said = self.said(learned)
+        self.assertEqual(len(said), 1, sent)
+        first_write = [i for i, name in enumerate(sent) if name.startswith("set_property pause")][0]
+        self.assertLess(said[0], first_write)         # before the load's first property write
+        self.assert_costs("play", spent, without, 1)
+        self.assertGreaterEqual(_bound_s("play") - spent, BOUNDS["helper"]["controlIpcMs"] / 1000.0)
+
+    def test_a_player_that_answers_everything_slowly_is_still_refused_inside_the_bound(self):
+        """The deadline's rule with the recording on the path: every wait on
+        mpv, the stop message's among them, has its whole bound or is refused
+        unsent, and the verb ends inside its bound."""
+        for verb, kind in (("start", "player.start"), ("restart", "player.restart")):
+            with self.subTest(verb=verb):
+                spent, reply, signals, learned = walk_long_path(verb, slow=True, record=True)
+                self.assertFalse(reply.get("ok"), reply)
+                self.assertEqual((reply.get("kind"), reply["error"]["code"], reply["error"]["message"]),
+                                 (kind, "ipc_error", helper.IPC_DEADLINE_REFUSAL))
+                self.assertNotIn("loadfile", " ".join(learned.get("sent", [])))
+                self.assertGreaterEqual(len(self.said(learned)), 1)
+                self.assertLessEqual(spent, _bound_s(verb))
+        spent, reply, _, _ = walk_player_verb("play", slow=True, record=True)
+        self.assertEqual(reply["error"]["code"], "ipc_error")
+        self.assertLessEqual(spent, _bound_s("play"))
+
+    def test_with_no_record_no_walk_sends_the_message_or_leaves_a_file(self):
+        """The same walks with no record: no stop message on any path and
+        nothing of the recording's beside the socket."""
+        walks = (("stop", walk_stop_long_path()), ("start", walk_long_path("start")),
+                 ("restart", walk_long_path("restart")), ("play", walk_player_verb("play")))
+        for verb, (_, reply, _, learned) in walks:
+            with self.subTest(verb=verb):
+                self.assertEqual(self.said(learned), [])
+                self.assertEqual([name for name in learned.get("leftover") if ".rec" in name], [])
+                self.assertIn("record", reply)
+                self.assertIsNone(reply["record"])
 
 
 class IpcDeadlineRuleTest(unittest.TestCase):
