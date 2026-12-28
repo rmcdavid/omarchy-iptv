@@ -632,6 +632,47 @@ class OneExchangeTest(RecordVerbCase):
         self.assertEqual((asked, spent), ([], 2.0))                     # no connection: nothing sent, the act goes on
 
 
+LOGIN = "http://qqqqqq:zzzzzz@h.test/x"
+
+
+class ForeignRecordTest(RecordVerbCase):
+    """J1030 (RR-4): a record read from disk is printed only in its own
+    forms, by every player verb that carries `record`, its `file`,
+    `folder` and channel name through the readings REPLY_READINGS names."""
+
+    def foreign(self, token=LOGIN):
+        record = self.rec("ended", token=token, reason=LOGIN, detail="qqqqqq", seconds=-5, bytes="12",
+                          startedAt=-1.0, gap="yes", waiting=1, noData=0, unanswered="no", unsettled=True,
+                          file="IPTV " + LOGIN + ".ts", folder="~/" + LOGIN + "/omarchy-iptv")
+        record["channel"] = {"name": LOGIN + " qqqqqq:zzzzzz@h.test", "hash": "x"}
+        helper.record_write(self.sock, record)
+
+    def assert_own_forms(self, verb, out, record):
+        self.assertNotIn("qqqqqq", out, verb)
+        self.assertNotIn("zzzzzz", out, verb)
+        self.assertEqual(sorted(record), ["file", "folder", "name", "reason", "state", "unsettled"], verb)
+        self.assertEqual((record["state"], record["reason"], record["unsettled"]), ("ended", "ended", True), verb)
+        for key in ("file", "folder", "name"):
+            self.assertEqual(record[key], helper.shown_text(record[key]), (verb, key))
+
+    def test_every_player_verb_prints_a_foreign_record_in_its_own_forms(self):
+        verbs = (("status",), ("player", "probe"), ("player", "stop", "--seq", self.seq()),
+                 ("play", "--id", ESPN, "--cache-dir", self.cache))
+        for running in (False, True):
+            if running:
+                self.pair()
+            for verb in verbs:
+                with self.subTest(verb=verb, running=running):
+                    self.foreign()
+                    _code, payload, out, _err = run(*(verb + ("--socket", self.sock, "--ipc-timeout", "1")))
+                    self.assert_own_forms(verb, out, payload["record"])
+
+    def test_a_token_in_its_own_form_is_printed(self):
+        self.foreign(token=TOKEN)
+        _code, payload, out, _err = run("player", "probe", "--socket", self.sock, "--ipc-timeout", "1")
+        self.assertEqual(payload["record"]["token"], TOKEN)
+
+
 class RepliesTest(RecordVerbCase):
     """J1010: every player verb's reply and `status` carry the record as
     it reads when the verb answers."""
@@ -709,13 +750,15 @@ class RepliesTest(RecordVerbCase):
 
     def test_status_carries_an_ended_record_with_its_word_detail_numbers_and_token(self):
         self.pair()
-        ended = self.rec("ended", reason="stopped_partial", detail="no_space", seconds=61, bytes=7654321)
+        # Words of the tables (J1030: a word outside them prints as `ended`,
+        # a detail outside them not at all; ForeignRecordTest holds that).
+        ended = self.rec("ended", reason="start_failed", detail="no_bytes", seconds=61, bytes=7654321)
         code, payload, _, stderr = self.status()
         self.assertEqual(code, 0, stderr)
         self.assertEqual(payload["record"], {"state": "ended", "token": TOKEN, "file": FILE_NAME,
-                                             "folder": ended["folder"], "startedAt": ended["startedAt"],
-                                             "seconds": 61, "bytes": 7654321, "reason": "stopped_partial",
-                                             "detail": "no_space", "name": "BBC One HD"})
+                                             "folder": ended["folder"], "startedAt": int(ended["startedAt"]),
+                                             "seconds": 61, "bytes": 7654321, "reason": "start_failed",
+                                             "detail": "no_bytes", "name": "BBC One HD"})
 
     def test_status_with_no_player_left_still_carries_the_record(self):
         # After a stop no player answers, and that is when a ladder's

@@ -874,6 +874,77 @@ class LockAndRecordTest(unittest.TestCase):
         self.assertIsNone(helper.record_live_name(rig.sock))
 
 
+LOGIN = "http://qqqqqq:zzzzzz@h.test/x"
+
+
+def emitted(reply):
+    """The reply as the verb prints it (emit: the readings and escapes)."""
+    import contextlib
+    import io
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        helper.emit(reply)
+    return out.getvalue()
+
+
+class ForeignRecordViewTest(unittest.TestCase):
+    """J1030 (RR-4): each field of a record read from disk, in its own form
+    or left out."""
+
+    def test_each_field_in_its_own_form(self):
+        value = helper.record_view_value
+        for key, given, shown in (
+                ("token", "a" * 32, "a" * 32), ("token", LOGIN, None), ("token", "A" * 32, None), ("token", 7, None),
+                ("file", "x.ts", "x.ts"), ("file", 7, None), ("folder", ["x"], None),
+                ("seconds", 5, 5), ("seconds", 5.9, 5), ("seconds", -1, None), ("seconds", True, None),
+                ("bytes", "12", None), ("bytes", float("nan"), None), ("bytes", float("inf"), None),
+                ("startedAt", 1798405533.25, 1798405533), ("startedAt", -0.5, None),
+                ("gap", True, True), ("gap", "yes", None), ("waiting", 1, None), ("unsettled", False, False),
+                ("reason", "stopped", "stopped"), ("reason", LOGIN, "ended"), ("reason", 7, "ended"),
+                ("reason", None, None), ("detail", "no_bytes", "no_bytes"), ("detail", "qqqqqq", None),
+                ("detail", "", None), ("state", "ended", "ended"), ("state", "x", None), ("other", 1, None)):
+            with self.subTest(key=key, given=given):
+                self.assertEqual(value(key, given), shown)
+
+    def foreign(self, rig, token=LOGIN):
+        write_record(rig, "ended", token=token, reason=LOGIN, detail="qqqqqq", seconds=-5, bytes="12",
+                     startedAt=-1.0, gap="yes", waiting=1, unsettled=True, file="IPTV " + LOGIN + ".ts",
+                     folder="~/" + LOGIN + "/omarchy-iptv",
+                     channel={"name": LOGIN + " qqqqqq:zzzzzz@h.test", "hash": "x"})
+
+    def assert_own_forms(self, test, view, printed):
+        test.assertNotIn("qqqqqq", printed)
+        test.assertNotIn("zzzzzz", printed)
+        test.assertEqual((view["state"], view["reason"], view.get("detail"), view.get("seconds")),
+                         ("ended", "ended", None, None))
+        test.assertEqual([key for key in ("bytes", "startedAt", "gap", "waiting") if key in view], [])
+        shown = json.loads(printed)
+        for where in ("record", "previous"):
+            for key in ("file", "folder", "name"):
+                if isinstance(shown.get(where), dict) and key in shown[where]:
+                    test.assertEqual(shown[where][key], helper.shown_text(shown[where][key]), (where, key))
+
+    def test_the_record_verbs_print_a_foreign_record_in_its_own_forms(self):
+        for verb in ("stop", "ack", "start", "toggle"):
+            with self.subTest(verb):
+                rig = Rig(self)
+                token = "a" * 32 if verb == "ack" else LOGIN       # ack names the token it acks
+                self.foreign(rig, token)
+                if verb == "stop":
+                    reply = rig.stop()
+                    view = reply["record"]
+                elif verb == "ack":
+                    reply = helper.record_ack(rig.args(token=token), rig.env)
+                    view = reply["record"]
+                else:
+                    reply = (rig.start() if verb == "start"
+                             else helper.record_toggle(rig.args(record_action="toggle"), rig.env))
+                    view = reply["previous"]
+                    self.assertEqual(reply["state"], "recording")
+                self.assert_own_forms(self, view, emitted(reply))
+                self.assertNotIn("token", view) if token == LOGIN else self.assertEqual(view["token"], token)
+
+
 class StashIdentityTest(unittest.TestCase):
     """U14: the start is for the channel the player's own record names."""
 

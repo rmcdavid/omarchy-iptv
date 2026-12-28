@@ -1236,6 +1236,40 @@ RECORD_VIEW_FIELDS = ("state", "token", "file", "folder", "startedAt", "seconds"
                       "waiting", "noData", "gap", "unanswered", "reason", "detail")
 
 
+RECORD_VIEW_NUMBERS = ("startedAt", "seconds", "bytes")
+RECORD_VIEW_MARKS = ("unsettled", "waiting", "noData", "gap", "unanswered")
+
+
+def record_view_value(key: str, value: Any) -> Any:
+    """One field of a record read from disk, in its own form or None, which
+    leaves it out (J1030): the state as record_read admitted it; the token
+    only in the start verb's form; `file` and `folder` only as text, which
+    the reply's readings then read (REPLY_READINGS); a number only as a
+    non-negative integer; a mark only as a boolean; `reason` only when the
+    reason table has it, else `ended`; `detail` only when the detail table
+    has it. The record file is this account's alone; this is the reader's
+    own hygiene."""
+    if value is None:
+        return None
+    if key == "state":
+        return value if value in RECORD_STATES else None
+    if key == "token":
+        return value if record_token_ok(value) else None
+    if key in ("file", "folder"):
+        return value if isinstance(value, str) else None
+    if key in RECORD_VIEW_NUMBERS:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not value >= 0 or value == float("inf"):
+            return None
+        return int(value)
+    if key in RECORD_VIEW_MARKS:
+        return value if isinstance(value, bool) else None
+    if key == "reason":
+        return value if isinstance(value, str) and value in RECORD_REASONS else RECORD_REASON_UNKNOWN
+    if key == "detail":
+        return value if isinstance(value, str) and value in RECORD_DETAILS else None
+    return None
+
+
 def record_view(sock_path: str, record: dict[str, Any] | None, env: Any = None) -> dict[str, Any] | None:
     """The record as a reply carries it (2.4, 2.6): its state, its token,
     the file's name and the folder as shown, the channel's name, the
@@ -1248,9 +1282,14 @@ def record_view(sock_path: str, record: dict[str, Any] | None, env: Any = None) 
     if record_state(record) not in RECORD_STATES:
         return {"state": RECORD_OTHER}
     env = env or RecordEnv()
-    view = {key: record[key] for key in RECORD_VIEW_FIELDS if record.get(key) is not None}
+    view = {}
+    for key in RECORD_VIEW_FIELDS:
+        shown = record_view_value(key, record.get(key))
+        if shown is not None:
+            view[key] = shown
     channel = record.get("channel")
-    view["name"] = str(channel.get("name") or "") if isinstance(channel, dict) else ""
+    name = channel.get("name") if isinstance(channel, dict) else None
+    view["name"] = name if isinstance(name, str) else ""
     if record_state(record) != "ended":
         age = record_stamp_age(record, env)
         view["age"] = round(age, 1)
