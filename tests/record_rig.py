@@ -4912,7 +4912,9 @@ def row_K34(rig, S):
     # folder private again, ensure_private_dir, so the intent IS written);
     # (b) a folder standing at the intent's own name, so the writer's link
     # finds the name taken ("found") and the keeper reads no intent there.
-    for corner in ("mode-0500", "name-taken"):
+    # (c) the folder made 0500 before a zap by `play`, the shell's own zap
+    # verb, which is not `player start`.
+    for corner in ("mode-0500", "mode-0500-play", "name-taken"):
         if not ensure_playing(S):
             continue
         ctl, proc = held_job(rig, S, "hls-path", rbase, hold="keeper:over")
@@ -4925,12 +4927,15 @@ def row_K34(rig, S):
         time.sleep(3)
         rdir = os.path.join(S.runtime, "omarchy-iptv")
         squat = h.record_intent_path(S.sock, rec.get("token"))
-        if corner == "mode-0500":
+        if corner.startswith("mode-0500"):
             os.chmod(rdir, 0o500)
         else:
             os.mkdir(squat, 0o700)
         try:
-            zap = S.start("hls-b")
+            if corner == "mode-0500-play":
+                zap = S.helper_run(["play", "--socket", S.sock], ["--id", S.ids["hls-b"], "--cache-dir", S.cache])[1]
+            else:
+                zap = S.start("hls-b")
             mode_after = oct(os.stat(rdir).st_mode & 0o777)
             reached = held_reached(ctl, None, 15)
             written = [os.path.basename(x) for x in intents(S)]
@@ -4951,6 +4956,9 @@ def row_K34(rig, S):
         if corner == "mode-0500":
             S.check("mode-0500: the zap made the folder private again (0o700) and wrote its intent",
                     mode_after == "0o700" and len(written) == 1, "%s %s" % (mode_after, written))
+        elif corner == "mode-0500-play":
+            S.check("mode-0500-play: the folder stayed 0500 and no intent could be written",
+                    mode_after == "0o500" and not written, "%s %s" % (mode_after, written))
         else:
             S.check("name-taken: no intent can be read under the name", readable is None, str(readable))
         S.check("%s: channel_changed" % corner, rec2.get("reason") == "channel_changed", str(rec2.get("reason")))
