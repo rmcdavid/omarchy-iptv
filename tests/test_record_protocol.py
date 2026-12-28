@@ -441,7 +441,7 @@ class Rig(object):
         return self.record()
 
 
-def write_record(rig, state, token="t" * 32, **more):
+def write_record(rig, state, token="a" * 32, **more):
     """A record on disk as a keeper or a start verb would have left it."""
     record = {"schema": helper.RECORD_SCHEMA, "build": helper.player_build(), "token": token, "state": state,
               "entryId": 1, "file": "IPTV 2026-12-27 15.05.53 News One.ts", "folder": "~/Videos/" + helper.RECORD_SUBDIR,
@@ -452,8 +452,17 @@ def write_record(rig, state, token="t" * 32, **more):
     return record
 
 
-def intent_of(rig):
-    return helper.record_intent_read(rig.sock)
+def intent_names(rig):
+    """Every name in the runtime folder that begins with the intent's base."""
+    base = os.path.basename(helper.record_intent_base(rig.sock))
+    return sorted(name for name in os.listdir(rig.root) if name.startswith(base))
+
+
+def intent_of(rig, token=None):
+    """The intent of the record's start (J1028: one name per start)."""
+    if token is None:
+        token = (rig.record() or {}).get("token") or "a" * 32
+    return helper.record_intent_read(rig.sock, token)
 
 
 def refusal(test, call):
@@ -888,7 +897,7 @@ class IntentWritersTest(unittest.TestCase):
                 clients = rig.stub.clients
                 said = helper.record_say_why(rig.sock, "player_stopped", ipc_timeout=1.0, env=rig.env)
                 self.assertEqual(said["live"], live)
-                self.assertEqual(intent_of(rig), ("t" * 32, "player_stopped") if live else None)
+                self.assertEqual(intent_of(rig), ("a" * 32, "player_stopped") if live else None)
                 self.assertEqual(("command", "dump-cache") in rig.stub.seen, live)
                 self.assertEqual(rig.stub.clients > clients, live)
                 self.assertEqual(rig.record() and rig.record()["state"], state)   # it never writes the record
@@ -905,7 +914,7 @@ class IntentWritersTest(unittest.TestCase):
                 write_record(rig, "recording")
                 said = helper.record_say_why(rig.sock, ipc_timeout=1.0, env=rig.env, **more)
                 self.assertEqual((said["word"], said["intent"], said["stopped"]), (word, "written", True))
-                self.assertEqual(intent_of(rig), ("t" * 32, word))
+                self.assertEqual(intent_of(rig), ("a" * 32, word))
 
     def test_the_stop_verb_writes_over_an_ending_record_too_and_the_first_intent_stands(self):
         for state in ("recording", "ending"):
@@ -916,27 +925,66 @@ class IntentWritersTest(unittest.TestCase):
                     held = helper.record_lock_grab(rig.sock)      # a keeper's stand-in holds the lock
                     self.addCleanup(os.close, held)
                     reply = rig.stop(reason=reason)
-                    self.assertEqual(intent_of(rig), ("t" * 32, word))
+                    self.assertEqual(intent_of(rig), ("a" * 32, word))
                     self.assertEqual((reply["state"], reply["order"]["intent"], reply["order"]["stopped"]),
                                      (state, "written", True))
                     again = helper.record_say_why(rig.sock, "player_quit", ipc_timeout=1.0, env=rig.env)
                     if state == "recording":
                         self.assertEqual((again["intent"], again["stopped"]), ("found", True))
-                    self.assertEqual(intent_of(rig), ("t" * 32, word))   # the first stands; none is removed
+                    self.assertEqual(intent_of(rig), ("a" * 32, word))   # the first stands; none is removed
 
-    def test_an_intent_file_already_there_is_left_whatever_its_token(self):
+    def test_another_start_s_intent_is_another_name_and_is_left_as_it_is(self):
+        # J1028: a writer writes, and a reader reads, only the name of the
+        # token it holds; another start's intent neither blocks the word nor
+        # is read as one.
         rig = Rig(self)
         write_record(rig, "recording")
-        self.assertEqual(helper.record_intent_write(rig.sock, "o" * 32, "channel_changed"), "written")
-        before = os.stat(helper.record_intent_path(rig.sock)).st_ino
+        self.assertEqual(helper.record_intent_write(rig.sock, "b" * 32, "channel_changed"), "written")
+        other = helper.record_intent_path(rig.sock, "b" * 32)
+        before = os.stat(other).st_ino
+        self.assertEqual(helper.record_intent_for(rig.sock, "a" * 32), "")    # another token's name is not read
         rig.stub.seen.clear()
         said = helper.record_say_why(rig.sock, "player_stopped", ipc_timeout=1.0, env=rig.env)
-        self.assertEqual((said["intent"], said["stopped"]), ("found", True))
+        self.assertEqual((said["intent"], said["stopped"]), ("written", True))
         self.assertIn(("command", "dump-cache"), rig.stub.seen)
-        self.assertEqual(intent_of(rig), ("o" * 32, "channel_changed"))
-        self.assertEqual(os.stat(helper.record_intent_path(rig.sock)).st_ino, before)
-        self.assertEqual(helper.record_intent_for(rig.sock, "t" * 32), "")    # another token: no intent
-        self.assertEqual([name for name in os.listdir(rig.root) if ".intent." in name], [])
+        self.assertEqual(intent_of(rig), ("a" * 32, "player_stopped"))
+        self.assertEqual(intent_of(rig, "b" * 32), ("b" * 32, "channel_changed"))
+        self.assertEqual(os.stat(other).st_ino, before)
+        self.assertEqual(intent_names(rig), sorted(os.path.basename(helper.record_intent_path(rig.sock, t))
+                                                   for t in ("a" * 32, "b" * 32)))
+
+    def test_a_keeper_never_reads_another_token_s_name(self):
+        # The file under another start's name carries THIS start's token
+        # inside: still not this start's intent (only its own name is read).
+        rig = Rig(self)
+        write_record(rig, "recording")
+        with open(helper.record_intent_path(rig.sock, "b" * 32), "w") as out:
+            out.write("{\"token\":\"%s\",\"reason\":\"stopped\"}" % ("a" * 32))
+        self.assertEqual((helper.record_intent_for(rig.sock, "a" * 32), intent_of(rig)), ("", None))
+        self.assertIsNone(intent_of(rig, "b" * 32))                 # the token inside is not its name's
+
+    def test_a_token_not_in_form_writes_nothing_and_reads_nothing(self):
+        rig = Rig(self, playing=False)
+        for token in ("", "t" * 32, "A" * 32, "a" * 31, "a" * 33, "../" + "a" * 29, "a" * 30 + "/x", None, 7):
+            with self.subTest(token=token):
+                self.assertFalse(helper.record_token_ok(token))
+                self.assertIsNone(helper.record_intent_path(rig.sock, token))
+                self.assertEqual(helper.record_intent_write(rig.sock, token, "stopped"), "failed")
+                self.assertIsNone(helper.record_intent_read(rig.sock, token))
+                self.assertEqual(helper.record_intent_for(rig.sock, token), "")
+                helper.record_intent_remove(rig.sock, token)
+                self.assertEqual(intent_names(rig), [])
+        with open(helper.record_intent_base(rig.sock), "w") as out:   # the plain base is no start's name
+            out.write("{\"token\":\"\",\"reason\":\"stopped\"}")
+        self.assertIsNone(helper.record_intent_read(rig.sock, ""))
+        self.assertTrue(helper.record_token_ok(helper.record_new_token()))
+
+    def test_the_ender_removes_only_its_own_intent(self):
+        rig = Rig(self, playing=False)
+        for token in ("a" * 32, "b" * 32):
+            self.assertEqual(helper.record_intent_write(rig.sock, token, "stopped"), "written")
+        helper.record_intent_remove(rig.sock, "a" * 32)
+        self.assertEqual(intent_names(rig), [os.path.basename(helper.record_intent_path(rig.sock, "b" * 32))])
 
     def test_a_writer_that_cannot_write_goes_on(self):
         rig = Rig(self)
@@ -950,27 +998,31 @@ class IntentWritersTest(unittest.TestCase):
 
     def test_an_intent_holds_a_token_and_a_word_of_the_table(self):
         rig = Rig(self, playing=False)
-        path = helper.record_intent_path(rig.sock)
-        for text in ("{\"token\":\"t\",\"reason\":\"not_a_word\"}", "[]", "x", "{\"token\":7,\"reason\":\"stopped\"}",
-                     "{\"token\":\"t\",\"reason\":\"stopped\"}" + " " * 600):
+        token = "a" * 32
+        path = helper.record_intent_path(rig.sock, token)
+        for text in ("{\"token\":\"%s\",\"reason\":\"not_a_word\"}" % token, "[]", "x",
+                     "{\"token\":7,\"reason\":\"stopped\"}", "{\"token\":\"%s\",\"reason\":\"stopped\"}" % ("b" * 32),
+                     "{\"token\":\"%s\",\"reason\":\"stopped\"}" % token + " " * 600):
             with open(path, "w") as out:
                 out.write(text)
-            self.assertIsNone(intent_of(rig), text[:40])
+            self.assertIsNone(intent_of(rig, token), text[:40])
         os.unlink(path)
-        self.assertEqual(helper.record_intent_write(rig.sock, "t", "stopped"), "written")
-        self.assertEqual((intent_of(rig), stat.S_IMODE(os.stat(path).st_mode)), (("t", "stopped"), 0o600))
+        self.assertEqual(helper.record_intent_write(rig.sock, token, "stopped"), "written")
+        self.assertEqual((intent_of(rig, token), stat.S_IMODE(os.stat(path).st_mode)), ((token, "stopped"), 0o600))
 
     def test_a_start_removes_a_leftover_intent_and_its_temporary_names_before_creating(self):
         rig = Rig(self)
-        path = helper.record_intent_path(rig.sock)
-        for name in (path, path + ".123.abcd", path + ".9.ffff"):
+        base = helper.record_intent_base(rig.sock)
+        for name in (base, helper.record_intent_path(rig.sock, "b" * 32), base + ".tmp.123.abcd", base + ".9.ffff",
+                     base + "x"):
             with open(name, "w") as out:
-                out.write("{\"token\":\"old\",\"reason\":\"stopped\"}")
+                out.write("{\"token\":\"%s\",\"reason\":\"stopped\"}" % ("b" * 32))
+        os.mkdir(rig.root + "/keep.rec.intent")                     # begins elsewhere: not the sweep's
         seen = {}
-        rig.env.script["start:creating"] = lambda: seen.update(
-            left=[name for name in os.listdir(rig.root) if ".intent" in name])
+        rig.env.script["start:creating"] = lambda: seen.update(left=intent_names(rig))
         rig.recording()
         self.assertEqual(seen["left"], [])
+        self.assertTrue(os.path.isdir(rig.root + "/keep.rec.intent"))
 
 
 def token_of(rig):
@@ -1177,19 +1229,39 @@ class KeeperIntentTest(unittest.TestCase):
         rig.lever("eof")
         self.assertEqual(rig.finish()["reason"], "stream_ended")
         self.assertIsNone(intent_of(rig))
-        self.assertFalse(os.path.exists(helper.record_intent_path(rig.sock)))
+        self.assertEqual(intent_names(rig), [])
+
+    def test_rs1_a_late_intent_for_an_ended_recording_never_takes_the_users_stop_of_the_next(self):
+        # RS-1 (J1028): a slow verb read the FIRST recording and writes its
+        # intent after the next start's sweep. The user's own stop of the
+        # new recording then writes its own intent and ends it `stopped`.
+        rig = Rig(self)
+        rig.recording()
+        first = token_of(rig)
+        self.assertEqual(rig.stop()["record"]["reason"], "stopped")
+        late = {}
+        rig.env.script["start:creating"] = lambda: late.update(
+            word=helper.record_intent_write(rig.sock, first, "channel_changed"))
+        rig.recording()
+        self.assertNotEqual(token_of(rig), first)
+        self.assertEqual(late["word"], "written")
+        reply = rig.stop()
+        self.assertEqual(reply["order"], {"intent": "written", "stopped": True, "word": "stopped"})
+        self.assertEqual((reply["state"], reply["record"]["reason"]), ("ended", "stopped"))
 
     def test_the_intent_is_removed_after_ended_is_written_and_before_the_lock_is_released(self):
         rig = Rig(self)
         rig.recording()
-        plant_intent(rig, "stopped", "o" * 32)                    # another token: no intent, and still removed
+        own = helper.record_intent_path(rig.sock, token_of(rig))
+        plant_intent(rig, "stopped", "b" * 32)                    # another start's: no intent, and left (J1028)
+        rig.env.script["keeper:ending"] = lambda: plant_intent(rig, "stopped")   # its own, after the look
         seen = {}
         rig.env.script["keeper:before-unlock"] = lambda: seen.update(
-            state=rig.record()["state"], intent=os.path.exists(helper.record_intent_path(rig.sock)),
+            state=rig.record()["state"], own=os.path.exists(own), names=len(intent_names(rig)),
             lock=helper.record_lock_grab(rig.sock))
         rig.lever("eof")
         self.assertEqual(rig.finish()["reason"], "stream_ended")
-        self.assertEqual(seen, {"state": "ended", "intent": False, "lock": None})
+        self.assertEqual(seen, {"state": "ended", "own": False, "names": 1, "lock": None})
 
     def test_an_intent_and_a_bound_in_one_tick(self):
         for step, reason in (("keeper:tick", "stopped"), ("keeper:ending", "limit_time")):
@@ -1298,21 +1370,21 @@ class AckTest(unittest.TestCase):
         view = helper.record_reading(rig.sock, rig.env)
         self.assertEqual({key: view[key] for key in ("state", "reason", "detail", "seconds", "bytes", "token")},
                          {"state": "ended", "reason": "start_failed", "detail": "no_range", "seconds": 7, "bytes": 9,
-                          "token": "t" * 32})
+                          "token": "a" * 32})
         self.assertNotIn("keeperAlive", view)
 
     def test_ack_removes_by_token_and_answers_none_the_second_time(self):
         rig = Rig(self, playing=False)
         write_record(rig, "ended", reason="stream_ended")
-        wrong = helper.record_ack(rig.args(token="o" * 32), rig.env)
+        wrong = helper.record_ack(rig.args(token="b" * 32), rig.env)
         self.assertEqual((wrong["state"], wrong["acked"], rig.record()["state"]), ("none", False, "ended"))
-        first = helper.record_ack(rig.args(token="t" * 32), rig.env)
+        first = helper.record_ack(rig.args(token="a" * 32), rig.env)
         self.assertEqual((first["state"], first["acked"], first["record"]["reason"]), ("ended", True, "stream_ended"))
         self.assertIsNone(rig.record())
-        second = helper.record_ack(rig.args(token="t" * 32), rig.env)
+        second = helper.record_ack(rig.args(token="a" * 32), rig.env)
         self.assertEqual((second["state"], second["acked"], second["record"]), ("none", False, None))
         write_record(rig, "recording")
-        self.assertEqual(helper.record_ack(rig.args(token="t" * 32), rig.env)["acked"], False)
+        self.assertEqual(helper.record_ack(rig.args(token="a" * 32), rig.env)["acked"], False)
         self.assertEqual(rig.record()["state"], "recording")
 
     def test_ack_over_a_held_lock_is_busy_and_removes_nothing(self):
@@ -1321,7 +1393,7 @@ class AckTest(unittest.TestCase):
         held = helper.record_lock_grab(rig.sock)
         self.addCleanup(os.close, held)
         began = rig.clock.now
-        failure = refusal(self, lambda: helper.record_ack(rig.args(token="t" * 32), rig.env))
+        failure = refusal(self, lambda: helper.record_ack(rig.args(token="a" * 32), rig.env))
         self.assertEqual((failure.code, str(failure)), ("busy", ""))
         self.assertTrue(helper.RECORD_LOCK_WAIT_S <= rig.clock.now - began <= helper.RECORD_LOCK_WAIT_S + 0.2)
         self.assertEqual(rig.record()["state"], "ended")
@@ -1347,8 +1419,8 @@ class AckTest(unittest.TestCase):
         write_record(rig, "recording")
         reply = rig.start()
         self.assertEqual((reply["state"], reply["previous"]["state"], reply["previous"]["reason"],
-                          reply["previous"]["token"]), ("recording", "ended", "keeper_lost", "t" * 32))
-        self.assertNotEqual(token_of(rig), "t" * 32)
+                          reply["previous"]["token"]), ("recording", "ended", "keeper_lost", "a" * 32))
+        self.assertNotEqual(token_of(rig), "a" * 32)
 
     def test_a_start_refused_after_its_settle_leaves_the_settled_record(self):
         rig = Rig(self, playing=False)
@@ -1358,7 +1430,7 @@ class AckTest(unittest.TestCase):
         self.assertEqual((failure.code, failure.extra["previous"]["reason"], failure.extra["previous"]["detail"]),
                          ("changed", "start_failed", "no_keeper"))
         record = rig.record()
-        self.assertEqual((record["state"], record["reason"], record["token"]), ("ended", "start_failed", "t" * 32))
+        self.assertEqual((record["state"], record["reason"], record["token"]), ("ended", "start_failed", "a" * 32))
 
 
 class KeeperPidTest(unittest.TestCase):
@@ -1413,11 +1485,11 @@ class KeeperPidTest(unittest.TestCase):
         rig = Rig(self)
 
         def replaced():
-            write_record(rig, "recording", token="o" * 32)
+            write_record(rig, "recording", token="b" * 32)
             die()
         rig.env.script["keeper:handed"] = replaced
         reply = rig.start()
-        self.assertEqual((reply["state"], rig.record()["token"]), ("recording", "o" * 32))
+        self.assertEqual((reply["state"], rig.record()["token"]), ("recording", "b" * 32))
         self.assertNotIn("settle:ended", rig.env.seen)
 
     def test_the_real_descriptor_reading(self):
@@ -1483,7 +1555,7 @@ class FailedStartTest(unittest.TestCase):
         rig.env.script["start:file"] = lambda: plant_intent(rig)
         reply = rig.start()
         self.assertEqual((reply["record"]["reason"], reply["record"]["detail"]), ("start_failed", "no_keeper"))
-        self.assertFalse(os.path.exists(helper.record_intent_path(rig.sock)))
+        self.assertEqual(intent_names(rig), [])
 
     def test_a_failed_spawn_is_a_refusal_and_leaves_no_file(self):
         rig = Rig(self)
@@ -1655,10 +1727,11 @@ class SettleTest(unittest.TestCase):
                         rig = Rig(self)
                         write_record(rig, state, **more)
                         if intent:
-                            helper.record_intent_write(rig.sock, "t" * 32 if intent == "own" else "o" * 32, "reloaded")
+                            helper.record_intent_write(rig.sock, "a" * 32 if intent == "own" else "b" * 32, "reloaded")
                         seen = {}
                         rig.env.script["settle:ended"] = lambda: seen.update(
-                            intent=os.path.exists(helper.record_intent_path(rig.sock)),
+                            intent=os.path.exists(helper.record_intent_path(rig.sock, "a" * 32)),
+                            other=os.path.exists(helper.record_intent_path(rig.sock, "b" * 32)),
                             lock=helper.record_lock_grab(rig.sock))
                         if settler == "stop":
                             rig.env.script["order:intent"] = lambda: None
@@ -1666,10 +1739,11 @@ class SettleTest(unittest.TestCase):
                         else:
                             ended = rig.start()["previous"]
                         self.assertEqual((ended["state"], ended["reason"], ended.get("detail")), ("ended",) + want)
-                        self.assertEqual(seen, {"intent": False, "lock": None})    # removed while the lock is held
+                        # its own removed while the lock is held; another start's left (J1028)
+                        self.assertEqual(seen, {"intent": False, "other": intent == "other", "lock": None})
 
     def test_a_keeper_whose_record_is_ended_or_another_s_stops_its_dump_and_writes_nothing(self):
-        for change in (dict(state="ended", reason="keeper_lost"), dict(token="o" * 32)):
+        for change in (dict(state="ended", reason="keeper_lost"), dict(token="b" * 32)):
             with self.subTest(sorted(change)):
                 rig = Rig(self)
                 rig.recording()
@@ -1725,7 +1799,7 @@ class StartRefusalsTest(unittest.TestCase):
                 failure = refusal(self, rig.start)
                 self.assertEqual((failure.code, str(failure)), (code, helper.record_refusal_sentence(code)))
                 self.assertEqual((rig.record(), rig.files(), rig.spawned), (None, [], []))
-                self.assertFalse(os.path.exists(helper.record_intent_path(rig.sock)))
+                self.assertEqual(intent_names(rig), [])
 
     def test_another_build_s_player_is_refused_with_no_command_sent(self):
         rig = Rig(self)

@@ -626,6 +626,9 @@ RECORD_CHECKS_S = 1
 RECORD_POLL_S = 0.5
 RECORD_FILE_BYTES = 16384
 RECORD_INTENT_BYTES = 512
+# A recording's token is RECORD_TOKEN_BYTES random bytes, written as hex;
+# only a token of that form goes into an intent's name (J1028).
+RECORD_TOKEN_BYTES = 16
 EPG_NOW_FILE = "epg-now.json"
 EPG_STATUS_FILE = "epg-status.json"
 # Helper-private programme window (not a QML contract). Line 1 is a JSON

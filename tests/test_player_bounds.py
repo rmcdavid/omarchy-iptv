@@ -1032,7 +1032,9 @@ class RecordingWalkTest(unittest.TestCase):
         self.assertTrue(reply and reply.get("ok") and reply.get("running") is False, reply)
         self.assertEqual(signals, [15, 9])
         self.assertEqual(learned.get("sent"), ["dump-cache 0", "quit"])     # the stop message, then the quit rung
-        self.assertIn("mpv.sock.rec.intent", learned.get("leftover"))       # why, on disk, before it
+        # why, on disk, before it: under the name its start's token carries (J1028)
+        self.assertIn(os.path.basename(helper.record_intent_path("mpv.sock", "0123456789abcdef" * 2)),
+                      learned.get("leftover"))
         self.assertEqual((reply.get("record") or {}).get("state"), "recording")
         self.assert_costs("stop", spent, without, 1)
         self.assertGreater(spent, _bound_s("stop") - 0.01)                  # the sum is this path, at its bounds

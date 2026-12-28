@@ -42,7 +42,7 @@ from test_player import hold_launch, run, wait_gone
 helper = test_player.helper
 
 STOP = ["dump-cache", "0", "no", ""]
-TOKEN = "r" * 32
+TOKEN = "c" * 32
 BBC = "t:bbc1.uk"      # the channel PlayerTestCase.player_start loads
 ESPN = "t:espn.us"     # the channel GateTestCase.play loads
 FILE_NAME = "IPTV 2026-12-27 15.05.53 BBC One HD.ts"
@@ -132,10 +132,13 @@ class RecordVerbCase(test_player.GateTestCase):
 
     def no_record(self):
         helper.record_remove(self.sock)
-        helper.record_intent_remove(self.sock)
+        helper.record_intent_sweep(self.sock)
 
-    def intent(self):
-        return helper.record_intent_read(self.sock)
+    def intent(self, token=None):
+        """The intent of the record's start (J1028: one name per start)."""
+        if token is None:
+            token = (helper.record_read(self.sock) or {}).get("token") or TOKEN
+        return helper.record_intent_read(self.sock, token)
 
     def recording_files(self):
         """Every name beside the socket that is the recording's."""
@@ -485,7 +488,7 @@ class WordsTest(RecordVerbCase):
                 self.assertIn(STOP, server.commands[mark:])
                 # The intent holds a token and a word, and the reply's record
                 # no id and no hash of the channel.
-                with open(helper.record_intent_path(self.sock), encoding="ascii") as handle:
+                with open(helper.record_intent_path(self.sock, "a1" * 16), encoding="ascii") as handle:
                     self.assertEqual(sorted(json.load(handle)), ["reason", "token"])
                 self.assertNotIn(record["channel"]["hash"], out)
                 self.assertEqual(sorted(set(payload["record"]) - set(helper.RECORD_VIEW_FIELDS)),

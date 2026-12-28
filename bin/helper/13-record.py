@@ -989,8 +989,26 @@ def record_file_path(sock_path: str) -> str:
     return sock_path + ".rec.json"
 
 
-def record_intent_path(sock_path: str) -> str:
+def record_intent_base(sock_path: str) -> str:
+    """The base every intent name begins with: the sweep's prefix."""
     return sock_path + ".rec.intent"
+
+
+def record_token_ok(token: Any) -> bool:
+    """Whether `token` has the start verb's own form, what
+    record_new_token makes: 32 lowercase hex digits. Only such a token
+    goes into a name (J1028)."""
+    return (isinstance(token, str) and len(token) == 2 * RECORD_TOKEN_BYTES
+            and all(ch in "0123456789abcdef" for ch in token))
+
+
+def record_intent_path(sock_path: str, token: Any) -> str | None:
+    """The intent's name for ONE start: the base and the start's token
+    (J1028), or None for a token that is not in form -- no intent is
+    written or read under it. Nothing else builds a name from a token."""
+    if not record_token_ok(token):
+        return None
+    return "%s.%s" % (record_intent_base(sock_path), token)
 
 
 class RecordEnv:
@@ -1323,15 +1341,20 @@ def record_lock_wait(sock_path: str, env: Any, seconds: float, give_up: Any = No
 # ---- the intent (J996, J1007, J1021)
 
 def record_intent_write(sock_path: str, token: str, word: str) -> str:
-    """Put an intent in place: the recording's token and one reason word,
-    written whole under a temporary name that begins with the intent
-    file's own and linked into place, which fails when the name exists.
-    -> "written"; "found" when an intent file is already there, WHATEVER
-    its token, which is left as it is (the first intent stands, and
-    nothing is ever renamed over one); "failed" when it cannot be written.
+    """Put an intent in place for ONE start: its token and one reason
+    word, under the name that carries the token (J1028), written whole
+    under a temporary name and linked into place, which fails when the
+    name exists. The temporary name begins with the intent's base, so the
+    sweep finds it, and with `.tmp.` after it, so it never reads as an
+    intent. -> "written"; "found" when this start's intent is already
+    there, which is left as it is (the first intent for a start stands,
+    and nothing is ever renamed over one); "failed" when it cannot be
+    written, a token that is not in form included (nothing is written).
     The caller goes on with its act in all three."""
-    path = record_intent_path(sock_path)
-    temp = "%s.%d.%s" % (path, os.getpid(), os.urandom(4).hex())
+    path = record_intent_path(sock_path, token)
+    if path is None:
+        return "failed"
+    temp = "%s.tmp.%d.%s" % (record_intent_base(sock_path), os.getpid(), os.urandom(4).hex())
     try:
         fd = os.open(temp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
     except OSError:
@@ -1355,10 +1378,15 @@ def record_intent_write(sock_path: str, token: str, word: str) -> str:
             pass
 
 
-def record_intent_read(sock_path: str) -> tuple[str, str] | None:
-    """The intent on disk -> (token, word), or None when there is none or
-    it is not one: the word must be in the fixed table (section 6)."""
-    data = record_read_small(record_intent_path(sock_path), RECORD_INTENT_BYTES)
+def record_intent_read(sock_path: str, token: str) -> tuple[str, str] | None:
+    """The intent of the start `token` names -> (token, word), or None
+    when there is none or it is not one: only that start's name is read,
+    the token inside must be the same, and the word must be in the fixed
+    table (section 6). A token not in form reads nothing (J1028)."""
+    path = record_intent_path(sock_path, token)
+    if path is None:
+        return None
+    data = record_read_small(path, RECORD_INTENT_BYTES)
     if data is None:
         return None
     try:
@@ -1367,39 +1395,43 @@ def record_intent_read(sock_path: str) -> tuple[str, str] | None:
         return None
     if not isinstance(found, dict):
         return None
-    token, word = found.get("token"), found.get("reason")
-    if not isinstance(token, str) or not isinstance(word, str) or word not in RECORD_REASONS:
+    inside, word = found.get("token"), found.get("reason")
+    if inside != token or not isinstance(word, str) or word not in RECORD_REASONS:
         return None
     return token, word
 
 
 def record_intent_for(sock_path: str, token: str) -> str:
-    """The word of an intent that carries `token`, or "": a file with
-    another token is no intent to this recording (J1021)."""
-    found = record_intent_read(sock_path)
-    return found[1] if found is not None and found[0] == token else ""
+    """The word of this recording's intent, or "": another start's intent
+    is another name, never read here (J1021, J1028)."""
+    found = record_intent_read(sock_path, token)
+    return found[1] if found is not None else ""
 
 
-def record_intent_remove(sock_path: str) -> None:
-    """Whoever writes an ended record removes the intent file, whatever its
-    token, while it still holds the lock (J1021)."""
+def record_intent_remove(sock_path: str, token: str) -> None:
+    """Whoever writes an ended record removes that start's intent, and no
+    other name, while it still holds the lock (J1021, J1028)."""
+    path = record_intent_path(sock_path, token)
+    if path is None:
+        return
     try:
-        os.unlink(record_intent_path(sock_path))
+        os.unlink(path)
     except OSError:
         pass
 
 
 def record_intent_sweep(sock_path: str) -> None:
     """The start verb's, under the lock, before a new record's `creating`:
-    the intent file and every temporary name of one, which a writer that
-    died before its link left (J1021)."""
-    folder, name = os.path.split(record_intent_path(sock_path))
+    every name that begins with the intent's base -- the plain base, every
+    start's intent and every temporary name, which a writer that died
+    before its link left (J1021, J1028)."""
+    folder, name = os.path.split(record_intent_base(sock_path))
     try:
         names = os.listdir(folder or ".")
     except OSError:
         names = [name]
     for found in names:
-        if found == name or found.startswith(name + "."):
+        if found.startswith(name):
             try:
                 os.unlink(os.path.join(folder, found))
             except OSError:
@@ -1627,7 +1659,7 @@ def record_settle(sock_path: str, record: dict[str, Any], env: Any, player: tupl
     fixed; `recording` is `keeper_lost`; `creating` and `starting` are
     `start_failed`, detail `no_keeper`. The final size by the bounded
     rule, the one removal for a start that never recorded, the ended
-    record written, the intent removed, whatever its token (J1021).
+    record written, the record's own intent removed (J1021, J1028).
     -> the ended record."""
     state = record_state(record)
     ended = dict(record)
@@ -1649,7 +1681,7 @@ def record_settle(sock_path: str, record: dict[str, Any], env: Any, player: tupl
     ended["unsettled"] = not settled
     ended["state"] = "ended"
     record_write(sock_path, ended)
-    record_intent_remove(sock_path)
+    record_intent_remove(sock_path, str(record.get("token") or ""))
     env.hook("settle:ended", reason=ended["reason"])
     return ended
 
@@ -2030,7 +2062,7 @@ class RecordKeeper:
         if not self.recorded and settled and released and final == 0:
             record_remove_empty(self.folder_fd, self.name, self.ident)
         self.write(state="ended", bytes=final, unsettled=not settled)
-        record_intent_remove(self.sock_path)
+        record_intent_remove(self.sock_path, self.token)
         self.say(word, detail)
         self.env.hook("keeper:before-unlock", word=word)
         record_unlock(self.lock_fd)
@@ -2349,7 +2381,7 @@ def record_refused(code: str, verb: str = "", **extra: Any) -> HelperError:
 
 def record_new_token() -> str:
     """A recording's token: random, and this recording's alone."""
-    return os.urandom(16).hex()
+    return os.urandom(RECORD_TOKEN_BYTES).hex()
 
 
 def record_folder_setting(shown: Any) -> str | None:
