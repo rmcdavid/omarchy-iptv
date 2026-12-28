@@ -23043,7 +23043,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       return h
     }
 
-    checkCall("D-PLY-40: the stop's backstop is armed with the stop's own bound (the fixture's `stop`, 18.25 s), not 5 s -- a stop with nothing to answer it holds `stopping` past 5 s and releases it at that bound, not a millisecond before", () => {
+    checkCall("D-PLY-40: the stop's backstop is armed with the stop's own bound (the fixture's `stop`, 20.25 s), not 5 s -- a stop with nothing to answer it holds `stopping` past 5 s and releases it at that bound, not a millisecond before", () => {
       const h = bootPlayer()
       const t = h.driveTimer("stopSettleTimer")
       h.root.stop()
@@ -23212,7 +23212,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // read from its own block by the harness -- it TERMs a control helper
     // that outlives the helper's own deadline and the margin, not one that
     // runs past the old 10 s. Red on 7bcbfb4 (10 s).
-    checkCall("D-PLY-39: the control slot's watchdog is play's bound and the margin (the fixture's `play`, 15 s): a control helper still running at 10 s is not terminated, one at 15 s is", () => {
+    checkCall("D-PLY-39: the control slot's watchdog is play's bound and the margin (the fixture's `play`, 17 s): a control helper still running at 10 s is not terminated, one at 15 s is", () => {
       const h = bootPlayer()
       const t = h.driveTimer("controlWatchdog")
       h.root.runControl("status", ["status", "--socket", h.root.socketPath])
@@ -23357,7 +23357,7 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
       return [stopsIssued(h).length - before, h.root.nowPlaying, toasts(h)]
     }, [0, null, []])
 
-    checkCall("9d604cf review (F-PLY-3, PLY-STOP-07): a stop the lock record superseded is looked at 5 s, not at the 18.25 s backstop -- the probe reads a record past the stop's sequence and the player is stopped past it, that stop settling as the user's did", () => {
+    checkCall("9d604cf review (F-PLY-3, PLY-STOP-07): a stop the lock record superseded is looked at 5 s, not at the 20.25 s backstop -- the probe reads a record past the stop's sequence and the player is stopped past it, that stop settling as the user's did", () => {
       const h = withChannels(bootPlayer())
       attachedToDying(h)
       const look = h.driveTimer("stopLookTimer")
