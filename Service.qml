@@ -3916,7 +3916,7 @@ Item {
     // record SUPERSEDED -- another launcher's higher --seq, or a typed one
     // such as player-scenario's P10 `--seq 9999` -- is refused at once and
     // leaves the player playing, which the old 5 s backstop caught at 5 s
-    // and the 18.25 s one would catch at 18.25 s. So this looks at the old
+    // and the 20.25 s one would catch at 20.25 s. So this looks at the old
     // moment and acts only
     // on that case: the probe (stopConfirmLook) stops the player when the
     // record is past this stop's sequence, and changes nothing while the

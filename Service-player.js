@@ -990,7 +990,7 @@
       // zap burst's last intent was dropped (drainPendingPlay), the repair
       // refused, rewind presses refused and the new player's death read as
       // the stop's; the backstop is now the stop's own bound with the
-      // margin, 18.25 s.
+      // margin, 20.25 s (the fixture's `stop`, J1026).
       if (root.stopping && Number(status.seq) > root.stopSeq) {
         root.stopAt = 0
         stopSettleTimer.stop()
