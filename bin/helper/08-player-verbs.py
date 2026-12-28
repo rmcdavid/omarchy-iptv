@@ -2097,7 +2097,10 @@ def adopt_or_spawn(sock_path: str, mpv_args: list[str], spawn_timeout: float,
         os.close(launched["stderrFd"])
         _LAUNCH_OUT_TAIL.pop(launched["stdoutFd"], None)
         os.close(launched["stdoutFd"])
-        stop_ladder(sock_path, [{"pid": launched["pid"], "startTime": proc_start_time(launched["pid"])}], "term", ipc_timeout)
+        # Recording (J1038): a fresh spawn holds no recording, so this
+        # ladder says nothing (reason None): no intent, no stop message.
+        stop_ladder(sock_path, [{"pid": launched["pid"], "startTime": proc_start_time(launched["pid"])}], "term",
+                    ipc_timeout, reason=None)
         settle_socket(sock_path)
         detail = launch_reason(errors)
         raise HelperError("no_socket", "the player did not open its socket" + (": %s" % detail if detail else ""))
@@ -2130,7 +2133,10 @@ def adopt_or_spawn(sock_path: str, mpv_args: list[str], spawn_timeout: float,
         targets = [{"pid": launched["pid"], "startTime": proc_start_time(launched["pid"])}]
         if peer > 0 and peer != launched["pid"]:
             targets.append({"pid": peer, "startTime": proc_start_time(peer)})
-        stop_ladder(sock_path, targets, "term", ipc_timeout)
+        # Recording (J1038): and no say-why either: the stop message would
+        # go over the socket to whatever answers it, and a fresh spawn
+        # holds no recording.
+        stop_ladder(sock_path, targets, "term", ipc_timeout, reason=None)
         settle_socket(sock_path)
         raise HelperError("spawn_failed", RELAY_SPAWN_FAILED)
     if carry:
@@ -2227,11 +2233,14 @@ def stop_fresh_spawn(sock_path: str, launched_pid: int, ipc_timeout: float) -> N
     this helper must tell nothing. That process is never a target here, even
     when it carries the token; what answers the socket is left as it was.
     The time is the ladder's own from that rung, which the shell's watchdog
-    already allows after a spawn (the no-socket path's)."""
+    already allows after a spawn (the no-socket path's). Recording (J1038):
+    it says nothing either -- no intent, no stop message (reason None) --
+    since a spawn this start fed nothing holds no recording and the stop
+    message would go to whatever answers the socket."""
     targets = [record for record in find_player(sock_path)
                if int(record["pid"]) == launched_pid or descends_from(int(record["pid"]), launched_pid)]
     if targets:
-        stop_ladder(sock_path, targets, "term", ipc_timeout)
+        stop_ladder(sock_path, targets, "term", ipc_timeout, reason=None)
 
 
 @verb_deadline(None)

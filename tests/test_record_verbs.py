@@ -310,6 +310,50 @@ class OrderInTheLadderTest(RecordVerbCase):
         self.assertEqual(self.told(kept)[mark:].count(STOP), 1)
         self.assertEqual(self.intent(), (TOKEN, "reloaded"))
 
+    def assert_told_nothing_of_the_recording(self, record):
+        """J1038: a ladder aimed only at the player this start launched
+        says nothing: no stop message reached any player the shipping
+        spawn started, no intent name was written, and the record is as
+        it was written (the runtime folder holds it and nothing else of
+        the recording)."""
+        for launch in self.spawned_launches():
+            self.assertNotIn(STOP, self.told(launch["pid"]), "a fresh spawn's ladder sent the stop message")
+        self.assertIsNone(self.intent())
+        self.assertEqual(self.recording_files(), [os.path.basename(helper.record_file_path(self.sock))])
+        self.assertEqual(helper.record_read(self.sock), record)
+
+    def test_j1038_the_ladder_that_stops_a_spawn_refused_before_its_load_says_nothing(self):
+        # stop_fresh_spawn (D-PLY-57): what answers the socket is a process
+        # this helper must tell nothing, and a fresh spawn holds no recording.
+        record = self.rec()
+
+        def refuse(*_args, **_kwargs):
+            raise helper.HelperError("player_foreign", helper.FEED_REFUSED_FOREIGN)
+        self.swap("apply_channel", refuse)
+        code, payload, _, _ = self.player_start()
+        self.assertEqual((code, payload["error"]["code"]), (1, "player_foreign"))
+        self.assertEqual(len(self.spawned_launches()), 1)
+        self.assertEqual(helper.find_player(self.sock), [])
+        self.assert_told_nothing_of_the_recording(record)
+
+    def test_j1038_the_ladder_after_a_spawn_that_never_bound_says_nothing(self):
+        record = self.rec()
+        self.env(STUB_MPV_MODE="nosocket")
+        code, payload, _, _ = self.player_start("--spawn-timeout", "0.6")
+        self.assertEqual((code, payload["error"]["code"]), (1, "no_socket"))
+        self.assertEqual(len(self.spawned_launches()), 1)
+        self.assertEqual(helper.find_player(self.sock), [])
+        self.assert_told_nothing_of_the_recording(record)
+
+    def test_j1038_the_ladder_after_a_spawn_whose_relay_never_answered_says_nothing(self):
+        record = self.rec()
+        self.swap("wait_for_relay", lambda *_args, **_kwargs: False)
+        code, payload, _, _ = self.player_start()
+        self.assertEqual((code, payload["error"]["code"]), (1, "spawn_failed"))
+        self.assertEqual(len(self.spawned_launches()), 1)
+        self.assertEqual(helper.find_player(self.sock), [])
+        self.assert_told_nothing_of_the_recording(record)
+
     def test_u9_the_cli_stop_says_why_with_the_user_s_word_before_its_quit(self):
         server = self.pair()
         self.rec()

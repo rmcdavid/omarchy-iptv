@@ -2822,9 +2822,12 @@ def stop_ladder(sock_path: str, targets: list[dict[str, Any]], from_rung: str = 
     the default, when the caller says nothing. With `channel_id` and
     `same_reason` (a `player start` that replaces a running player) the
     word is `same_reason` when that channel is the one being recorded.
-    `reason` None says nothing at all and stops no recording: the one site
+    `reason` None says nothing at all and stops no recording: the site
     that KEEPS the player answering the socket and ends the others, where
-    a stop message would end the kept player's recording. With no live
+    a stop message would end the kept player's recording, and the three
+    ladders aimed only at the player a start has just launched
+    (stop_fresh_spawn and the two spawn-failure ladders, J1038), where what
+    answers the socket is a process the helper must tell nothing. With no live
     record nothing is written, nothing is sent and nothing is waited for.
 
     quit at 0, SIGTERM at 2 s, SIGKILL at 4 s - the same timeline as today,
