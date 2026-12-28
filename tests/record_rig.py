@@ -48,6 +48,13 @@ and `stub` (the stub player, started by the same `player start` through
 a launcher named `mpv` first on PATH) and prints PASS/FAIL lines and one
 `ROW` JSON line a mode, which the comparison table is read from.
 
+Step r2 added K51 K49 K46 K50 K7 K14 K19 K27 K28 and N1 N2 N4 N5 N6; step
+r3 the rows nobody had observed, first half: K5 K11 K12 K20 K21 K22 K23
+K26 K29 K30 K31 K33, with a low-bitrate audio-only channel (media `au`,
+48 kbit/s AAC) and the provider's `backN` and `fwd` levers. K22, K23, K29
+and K33 wait minutes each (their docstrings say how long): run them under
+the heavy lock.
+
 SUBCOMMANDS
   check-tree         the gate's preflight: no player, no namespace entered
                      for long, nothing left behind (record-scenario.sh)
@@ -123,12 +130,18 @@ CHANNELS = {
               "/live/%s/%s/kanal7765/" % (USER, PASSWORD), "hls", False),
     "ts-b": ("36 TS B", BASE + "/live/%s/%s/kanal7766.ts" % (USER, PASSWORD),
              "/live/%s/%s/kanal7766.ts" % (USER, PASSWORD), "ts", False),
+    # Step r3: a low-bitrate audio-only channel (K20, K33), from media AU.
+    "hls-audio": ("38 HLS audio", BASE + "/live/%s/%s/kanal7768/index.m3u8" % (USER, PASSWORD),
+                  "/live/%s/%s/kanal7768/" % (USER, PASSWORD), "hls", False),
     "hls-dead": ("37 HLS dead", BASE + "/live/%s/%s/kanal7767/index.m3u8" % (USER, PASSWORD),
                  "/live/%s/%s/kanal7767/" % (USER, PASSWORD), "hls", False),
 }
 # The routes served from media B, and the one that answers 404 to all.
 B_KEYS = (CHANNELS["hls-b"][2], CHANNELS["ts-b"][2])
 DEAD_KEYS = (CHANNELS["hls-dead"][2],)
+AUDIO_KEYS = (CHANNELS["hls-audio"][2],)
+MEDIA_AUDIO = "au"         # the audio-only media's folder, under the media folder
+MEDIA_AUDIO_SECONDS = 900  # 450 segments of 48 kbit/s AAC, served in a loop
 MEDIA_B = "b"          # media B's folder, under the media folder
 MEDIA_B_SECONDS = 120  # 60 segments, served in a loop
 # What the leak search looks for. SP1-7: a needle that is a common word
@@ -142,7 +155,9 @@ JOURNAL_ID = "fc2e22bc6ee647b6b90729ab34a250b1"
 ROWS = ("K1", "K2", "K3", "K4", "K6", "K8", "K9", "K10", "K13", "K15", "K16", "K17", "K18", "K25", "HOLD",
         # step r2: the stub's unmeasured answers, K51, and what the stub
         # cannot show (N1 to N6; N3, a recorded track off and on, is K19's)
-        "K51", "K49", "K46", "K50", "K7", "K14", "K19", "K27", "K28", "N1", "N2", "N4", "N5", "N6")
+        "K51", "K49", "K46", "K50", "K7", "K14", "K19", "K27", "K28", "N1", "N2", "N4", "N5", "N6",
+        # step r3: the rows nobody had observed, first half
+        "K5", "K11", "K12", "K20", "K21", "K22", "K23", "K26", "K29", "K30", "K31", "K33")
 # The names a namespace or root built here must see; check-tree asks each.
 TOOLS = ("mpv", "ffmpeg", "ffprobe", "gdb", "unshare", "bwrap", "ip", "prlimit", "python3")
 MARK = ".made-by-record-rig"
@@ -226,6 +241,30 @@ def media_ready(media):
 def media_b_ready(media):
     folder = os.path.join(media, MEDIA_B)
     return os.path.isfile(os.path.join(folder, "table.json")) and len(glob.glob(os.path.join(folder, "sgmt*.ts"))) >= 50
+
+
+def media_audio_ready(media):
+    folder = os.path.join(media, MEDIA_AUDIO)
+    return len(glob.glob(os.path.join(folder, "sgmt*.ts"))) >= MEDIA_AUDIO_SECONDS // 2 - 1
+
+
+def gen_audio(media, seconds, say, env):
+    """Step r3: the low-bitrate audio-only media (K20, K33): a tone in 48
+    kbit/s mono AAC, 2 s MPEG-TS segments, no video."""
+    os.makedirs(media, mode=0o700, exist_ok=True)
+    for old in glob.glob(os.path.join(media, "*")):
+        if os.path.isfile(old):
+            os.unlink(old)
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-f", "lavfi", "-i",
+           "sine=frequency=520:sample_rate=48000", "-c:a", "aac", "-b:a", "48k", "-ac", "1", "-t", str(seconds),
+           "-f", "hls", "-hls_time", "2", "-hls_list_size", "0", "-hls_flags", "independent_segments",
+           "-hls_segment_filename", os.path.join(media, "sgmt%05d.ts"), os.path.join(media, "index.m3u8")]
+    t = time.monotonic()
+    done = run(cmd, timeout=1200, env=env)
+    segs = sorted(glob.glob(os.path.join(media, "sgmt*.ts")))
+    say("gen audio: ffmpeg rc %d in %.1f s; %d segments, %d bytes" % (
+        done.returncode, time.monotonic() - t, len(segs), sum(os.path.getsize(p) for p in segs)))
+    return done.returncode == 0 and bool(segs)
 
 
 def gen_media(media, seconds, say, env, picture="testsrc2", tones=(440,)):
@@ -336,6 +375,10 @@ class Fixture:
         return int((time.monotonic() - self.t0) / SEG) + START
 
     def segs_of(self, key):
+        if key in AUDIO_KEYS:
+            if getattr(self, "segs_au", None) is None:
+                self.segs_au = sorted(glob.glob(os.path.join(self.dir, MEDIA_AUDIO, "sgmt*.ts")))
+            return self.segs_au
         if key in B_KEYS:
             if self.segs_b is None:
                 self.segs_b = sorted(glob.glob(os.path.join(self.dir, MEDIA_B, "sgmt*.ts")))
@@ -350,14 +393,20 @@ class Fixture:
         lever `back` on the route, the segment 60 before it (its timestamps
         go back by 120 s with no discontinuity tag, step r2's N2)."""
         segs = self.segs_of(key)
-        if self.levers.get(key) == "back":
-            i -= 60
+        word = self.levers.get(key) or ""
+        if word.startswith("back"):
+            # step r3: `backN` serves the segment N before (K33's 300 s)
+            i -= int(word[4:] or 60)
+        elif word == "fwd":
+            # step r3 (K20): 40 segments ahead, an 80 s forward jump (media
+            # A loops at 480 s, so 100 ahead read as 280 s back once, K20)
+            i += 40
         return segs[i % len(segs)]
 
     def lever(self, key, word):
         """A route's lever (step r2): `seg404` (its segments answer 404),
         `stall` (its playlist stands still; raw MPEG-TS stops sending),
-        `back`, `rst` (raw MPEG-TS: the connection reset mid-stream), or ''
+        `back` or `backN` (step r3), `fwd` (step r3), `rst` (raw MPEG-TS: the connection reset mid-stream), or ''
         to let go."""
         with self.lock:
             if word:
@@ -824,6 +873,7 @@ class Session:
         self.bin = rig.launcher("stub", "-") if mode == "stub" else ""
         self.extra_path = ""
         self.extra_env = {}
+        self.mpv_extra = []      # step r3: more mpvArgs tokens for the next start (K12's quota)
         self.stub_control = os.path.join(rig.work, "stub.control")
         self.stub_log = os.path.join(rig.work, "stub.log")
         self.say("== %s %s: transcript %s" % (row, mode, self.transcript))
@@ -898,7 +948,7 @@ class Session:
     def start(self, name, helper=None, path_first=""):
         """`player start` of channel `name` on the scratch socket."""
         private = ["--id", self.ids[name], "--cache-dir", self.cache, "--first-load-timeout", "10",
-                   "--spawn-timeout", "12"] + ["--mpv-arg=" + t for t in self.MPV_ARGS]
+                   "--spawn-timeout", "12"] + ["--mpv-arg=" + t for t in self.MPV_ARGS + tuple(self.mpv_extra)]
         _, reply = self.helper_run(["player", "start", "--socket", self.sock], private, helper=helper,
                                    path_first=path_first)
         return reply
@@ -1184,6 +1234,9 @@ class Rig:
 
     def serve(self, S):
         if self.fx is None:
+            if not media_audio_ready(self.media):
+                gen_audio(os.path.join(self.media, MEDIA_AUDIO), MEDIA_AUDIO_SECONDS, S.say,
+                          {"PATH": "/usr/bin", "LANG": "C.UTF-8", "HOME": self.home})
             if not media_b_ready(self.media):
                 gen_media(os.path.join(self.media, MEDIA_B), MEDIA_B_SECONDS, S.say,
                           {"PATH": "/usr/bin", "LANG": "C.UTF-8", "HOME": self.home}, "testsrc", (660, 880))
@@ -3479,12 +3532,1133 @@ def row_N6(rig, S):
     clean_base(S, base)
 
 
+# ------------------------------------------------------------ step r3's rows
+
+def rec_now(S):
+    """The record on disk, short: the fields a row compares."""
+    rec = S.record_file() or {}
+    return {k: rec.get(k) for k in ("state", "reason", "detail", "bytes", "seconds", "waiting", "noData", "gap",
+                                     "unanswered", "unsettled", "token")}
+
+
+def rec_go(S, name, base, limits=(), seconds=15.0):
+    """A start of channel `name`; -> (the record once it reads `recording`
+    or the last reading, the recorded file's path, the verb's reply)."""
+    reply = S.rec_start(name, base, limits)
+    rec = wait_state(S, ("recording", "ended"), seconds) or {}
+    path = os.path.join(base, "omarchy-iptv", rec.get("file") or "") if rec.get("file") else recorded_path(S, base, reply)
+    return rec, path, reply
+
+
+def size_of(path):
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return -1
+
+
+def follow(S, path, seconds, step=1.0, until_ended=True, also=None):
+    """The record and the file every `step` for `seconds` (or until the
+    record ends): rows of (seconds, state, reason, waiting, noData, size)."""
+    out = []
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < seconds:
+        r = rec_now(S)
+        row = (round(time.monotonic() - t0, 1), r["state"], r["reason"], r["waiting"], r["noData"], size_of(path))
+        if also is not None:
+            try:
+                row = row + (also(),)
+            except OSError as exc:      # the player's socket went away (mpv's own ending)
+                row = row + (type(exc).__name__,)
+        out.append(row)
+        if until_ended and r["state"] == "ended":
+            break
+        time.sleep(step)
+    S.log("NOTE", follow=out)
+    return out
+
+
+def keeper_of(S):
+    """The record's keeper pid, when its command line is this session's
+    keeper's (checked again under the pidfd by S.signal)."""
+    keeper = (S.record_file() or {}).get("keeper") or {}
+    pid = keeper.get("pid") if isinstance(keeper, dict) else 0
+    return pid if isinstance(pid, int) and pid > 0 and S.ours(pid) == "keeper" else 0
+
+
+def stamp_age(S):
+    stamp = (S.record_file() or {}).get("tickMono")
+    return time.monotonic() - stamp if isinstance(stamp, (int, float)) else None
+
+
+def proc_state(pid):
+    try:
+        with open("/proc/%d/stat" % pid) as fh:
+            return fh.read().rsplit(")", 1)[1].split()[0]
+    except (OSError, IndexError):
+        return "gone"
+
+
+def intents(S):
+    return sorted(glob.glob(os.path.join(S.runtime, "omarchy-iptv", "mpv.sock.rec.intent*")))
+
+
+def pause_verb(S, on):
+    return S.helper_run(["player", "pause", "--socket", S.sock, "--state", "on" if on else "off"])[1]
+
+
+def drop_tree(S, top):
+    """Every file and link under `top` deleted by its literal path, then
+    its folders, bottom up (the rig's own scratch only)."""
+    if os.path.islink(top):
+        os.unlink(top)
+        return
+    if not os.path.isdir(top):
+        return
+    for root, dirs, files in os.walk(top, topdown=False):
+        for name in files:
+            S.unlink(os.path.join(root, name))
+        for name in dirs:
+            path = os.path.join(root, name)
+            if os.path.islink(path):
+                os.unlink(path)
+            else:
+                try:
+                    os.rmdir(path)
+                except OSError:
+                    pass
+    try:
+        os.rmdir(top)
+    except OSError:
+        pass
+
+
+def video_pts(S, path, tag):
+    """Every video packet's pts of a recorded file (real only)."""
+    if S.mode != "real" or size_of(path) <= 0:
+        return []
+    return [p[0] for p in S.first_video(path, tag, 1000000)]
+
+
+PTS_WRAP = (1 << 33) / 90000.0   # MPEG-TS timestamps wrap at 2**33 ticks of 90 kHz
+
+
+def jumps(pts, over=1.0):
+    """(back, forward) jumps between neighbouring packets, each as (from,
+    delta) in seconds, a step past half the 33-bit wrap read as the wrap
+    (ffprobe prints 120 s back from 14 s as 95,337.72)."""
+    back, fwd = [], []
+    for a, b in zip(pts, pts[1:]):
+        d = b - a
+        if d > PTS_WRAP / 2:
+            d -= PTS_WRAP
+        elif d < -PTS_WRAP / 2:
+            d += PTS_WRAP
+        if d < -over:
+            back.append((round(a, 2), round(d, 2)))
+        elif d > over:
+            fwd.append((round(a, 2), round(d, 2)))
+    return back, fwd
+
+
+def verb_argv(S, verb, private=()):
+    argv = [sys.executable, "-I", "-B", S.helper] + list(verb)
+    env = {}
+    if private:
+        argv.append(S.rig.helper_mod.ARGS_FLAG)
+        env[S.rig.helper_mod.ARGS_ENV] = json.dumps(list(private))
+    return argv, S.env(env)
+
+
+def start_private(S, name):
+    return ["--id", S.ids[name], "--cache-dir", S.cache, "--first-load-timeout", "10",
+            "--spawn-timeout", "12"] + ["--mpv-arg=" + t for t in S.MPV_ARGS + tuple(S.mpv_extra)]
+
+
+# -- K5: the keeper stopped by a signal
+
+def k5_stop_stale(S):
+    """SIGSTOP the record's keeper and wait for its stamp to be stale past
+    RECORD_STALE_S; -> (pid, the picture moved, the file grew, the age)."""
+    h = S.rig.helper_mod
+    pid = keeper_of(S)
+    if not pid or not S.signal("keeper", signal.SIGSTOP, pid):
+        return pid, None, None, None
+    c = S.conn("k5-picture", quiet=True)
+    p0, s0 = c.get("time-pos"), size_of(S.k5_path)
+    time.sleep(6)
+    p1, s1 = c.get("time-pos"), size_of(S.k5_path)
+    c.close()
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline and (stamp_age(S) or 0) <= h.RECORD_STALE_S + 1:
+        time.sleep(0.5)
+    moved = (p1 - p0) if isinstance(p0, (int, float)) and isinstance(p1, (int, float)) else None
+    return pid, moved, s1 - s0, stamp_age(S)
+
+
+def row_K5(rig, S):
+    """K5 (S2 (f); J1002, J1012, J1018, J1025): the keeper stopped by
+    SIGSTOP (its pid read from the record and checked under a pidfd): the
+    picture is not held; past RECORD_STALE_S the stop verb run as the shell
+    runs it (`--reason keeper_lost`) writes its intent, sends the stop,
+    waits its 3 s on the held lock, kills the checked pid and settles
+    `keeper_lost`; a pid that does not check (the record's start time
+    rewritten while the keeper is stopped: the stand-in for a reused pid)
+    is left alone and the verb answers `busy`; and a keeper continued
+    (SIGCONT) once the verb's intent is on disk obeys it: `keeper_lost`."""
+    h = rig.helper_mod
+    if not S.play("hls-path", settle=8):
+        return S.check("the channel plays", False)
+    for case in ("killed", "no-check", "continued"):
+        base = rig.base("k5")
+        rec, path, _ = rec_go(S, "hls-path", base)
+        if rec.get("state") != "recording":
+            S.check("%s: it records" % case, False, str(rec.get("state")))
+            continue
+        S.k5_path = path
+        time.sleep(3)
+        pid, moved, grew, age = k5_stop_stale(S)
+        S.note(case + "-stopped", {"keeper": pid, "state": proc_state(pid) if pid else None,
+                                   "picture_moved_in_6s": moved, "file_grew_in_6s": grew, "stamp_age": age})
+        if not S.check("%s: the keeper is stopped (state T)" % case, bool(pid) and proc_state(pid) == "T",
+                       str(pid and proc_state(pid))):
+            continue
+        S.check("%s: the picture is not held (it moved 5 s or more in 6 s)" % case,
+                moved is not None and moved >= 5.0, str(moved))
+        S.check("%s: the dump goes on without its keeper (the file grew)" % case, (grew or 0) > 0, str(grew))
+        S.check("%s: the stamp reads stale past %d s" % (case, h.RECORD_STALE_S),
+                (age or 0) > h.RECORD_STALE_S, str(age))
+        edited = None
+        if case == "no-check":
+            current = h.record_read(S.sock)
+            current["keeper"]["startTime"] = "1"
+            h.record_write(S.sock, current)
+            edited = h.record_read(S.sock)
+            S.log("NOTE", edited_record_keeper=edited.get("keeper"))
+        argv, env = verb_argv(S, ["player", "record", "stop", "--socket", S.sock, "--reason", "keeper_lost"])
+        t = time.monotonic()
+        proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                text=True, env=env, preexec_fn=no_core)
+        cont_at = None
+        if case == "continued":
+            deadline = time.monotonic() + 5
+            while not intents(S) and time.monotonic() < deadline and proc.poll() is None:
+                time.sleep(0.005)
+            seen = intents(S)
+            S.signal("keeper", signal.SIGCONT, pid)
+            cont_at = round(time.monotonic() - t, 3)
+            S.note("continued_at", {"seconds_after_verb": cont_at, "intent_seen": [os.path.basename(x) for x in seen]})
+        try:
+            out, err = proc.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            out, err = proc.communicate(timeout=10)
+        took = time.monotonic() - t
+        S.log("HELP", argv=["player", "record", "stop", "--reason", "keeper_lost"], rc=proc.returncode, stdout=out,
+              stderr=err[-2000:], seconds=round(took, 3))
+        try:
+            reply = json.loads(out.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            reply = {}
+        view = reply.get("record") or {}
+        s_a = size_of(path)
+        time.sleep(2)
+        s_b = size_of(path)
+        S.note(case, {"verb_s": round(took, 3), "rc": proc.returncode, "ok": reply.get("ok"), "code": rcode(reply),
+                      "state": reply.get("state"), "record": {k: view.get(k) for k in ("state", "reason", "bytes")},
+                      "order": reply.get("order"), "keeper_after": proc_state(pid), "on_disk": rec_now(S),
+                      "intents_after": [os.path.basename(x) for x in intents(S)], "file": [s_a, s_b],
+                      "card": h.record_card_sentence("keeper_lost")})
+        if case == "killed":
+            S.check("killed: the verb waits its 3 s and then the kill (3 to 10.1 s)", 3.0 <= took <= 10.1, "%.2f s" % took)
+            S.check("killed: it settles keeper_lost", view.get("state") == "ended" and view.get("reason") == "keeper_lost",
+                    str(view.get("reason")))
+            S.check("killed: the checked keeper is gone", proc_state(pid) == "gone", proc_state(pid))
+            S.check("killed: the file stood still after the verb (the stop message reached the player)", s_a == s_b,
+                    "%d then %d" % (s_a, s_b))
+            S.check("killed: no intent is left", not intents(S), str(intents(S)))
+            S.check("killed: with its card", h.record_reason_carded("keeper_lost"))
+        elif case == "no-check":
+            after = h.record_read(S.sock)
+            S.check("no-check: the verb answers busy", reply.get("ok") is False and rcode(reply) == "busy",
+                    str(rcode(reply)))
+            S.check("no-check: the pid is left alone (still stopped)", proc_state(pid) == "T", proc_state(pid))
+            S.check("no-check: the record is untouched", after == edited, "%s" % rec_now(S))
+            S.signal("keeper", signal.SIGCONT, pid)
+            rec2 = ended_record(S, 20) or {}
+            S.note("no-check-continued", {"record": {k: rec2.get(k) for k in ("state", "reason", "detail", "bytes")},
+                                          "keeper_after": proc_state(pid)})
+            S.check("no-check: continued afterwards, the keeper obeys the intent: keeper_lost",
+                    rec2.get("reason") == "keeper_lost", str(rec2.get("reason")))
+        else:
+            S.check("continued: the lock came free inside the verb's 3 s wait (no kill)", took < 3.0 + 1.0,
+                    "%.2f s, continued %s s after the verb" % (took, cont_at))
+            S.check("continued: keeper_lost", view.get("reason") == "keeper_lost", str(view.get("reason")))
+            S.check("continued: the keeper exits by itself", S.gone_keeper(5))
+        ack(S)
+        if keeper_of(S):
+            S.signal("keeper", signal.SIGKILL, keeper_of(S))
+        clean_base(S, base)
+
+
+# -- K11: the file's name against its inode (J1041)
+
+def row_K11(rig, S):
+    """K11 (S3 (ii); J1003, J1041): the file unlinked; the recordings folder
+    renamed; the file moved; the file replaced by another at its name; the
+    base renamed; the folder swapped for an empty folder and for a link to
+    one: `file_gone` at a tick, the file kept where it went. A base reached
+    through a link of this account ends nothing. And the folder renamed
+    between the create and the dump (the keeper class held at
+    `keeper:before-dump`): `start_failed`, `no_file`, no dump sent."""
+    h = rig.helper_mod
+    if not S.play("hls-path", settle=8):
+        return S.check("the channel plays", False)
+    for case in ("unlinked", "folder-renamed", "file-moved", "file-replaced", "base-renamed", "folder-swapped",
+                 "folder-to-link"):
+        top = rig.base("k11-%s-%s" % (S.stamp, case))
+        base = os.path.join(top, "b")
+        os.makedirs(base, 0o700)
+        rec, path, _ = rec_go(S, "hls-path", base)
+        if rec.get("state") != "recording":
+            S.check("%s: it records" % case, False, str(rec.get("state")))
+            continue
+        time.sleep(3)
+        ino = os.stat(path).st_ino
+        folder = os.path.dirname(path)
+        name = os.path.basename(path)
+        moved = os.path.join(top, "moved")
+        went = None
+        t = time.monotonic()
+        if case == "unlinked":
+            os.unlink(path)
+        elif case == "folder-renamed":
+            os.rename(folder, moved)
+            went = os.path.join(moved, name)
+        elif case == "file-moved":
+            went = os.path.join(folder, "moved.ts")
+            os.rename(path, went)
+        elif case == "file-replaced":
+            went = os.path.join(folder, "moved.ts")
+            os.rename(path, went)
+            with open(path, "wb") as fh:
+                fh.write(b"\0" * 188)
+        elif case == "base-renamed":
+            os.rename(base, moved)
+            went = os.path.join(moved, "omarchy-iptv", name)
+        elif case == "folder-swapped":
+            os.rename(folder, moved)
+            os.mkdir(folder, 0o700)
+            went = os.path.join(moved, name)
+        else:
+            os.rename(folder, moved)
+            other = os.path.join(top, "other")
+            os.mkdir(other, 0o700)
+            os.symlink(other, folder)
+            went = os.path.join(moved, name)
+        rec2 = ended_record(S, 15) or {}
+        took = time.monotonic() - t
+        kept = None
+        if went:
+            st = os.stat(went) if os.path.exists(went) else None
+            kept = {"path": os.path.relpath(went, top), "same_inode": bool(st) and st.st_ino == ino,
+                    "size": st.st_size if st else -1, "held": went in (fd_targets(S.pid("player")) or [])}
+        S.note(case, {"seconds": round(took, 2), "record": {k: rec2.get(k) for k in ("state", "reason", "detail", "bytes")},
+                      "kept": kept, "card": h.record_card_sentence(rec2.get("reason"))})
+        S.check("%s: file_gone within a tick and a half" % case,
+                rec2.get("reason") == "file_gone" and took <= h.RECORD_TICK_S * 1.5 + 1, "%s in %.1f s" % (
+                    rec2.get("reason"), took))
+        if went:
+            S.check("%s: the file is kept where it went, the same inode, with bytes, let go" % case,
+                    kept["same_inode"] and kept["size"] > 0 and not kept["held"], str(kept))
+            S.check("%s: the record's bytes are that file's size" % case, rec2.get("bytes") == kept["size"],
+                    "%s %s" % (rec2.get("bytes"), kept["size"]))
+        ack(S)
+        drop_tree(S, top)
+    # a base reached through a link of this account
+    target = rig.base("k11-%s-target" % S.stamp)
+    link = os.path.join(rig.recbase, "k11-%s-link" % S.stamp)
+    os.symlink(target, link)
+    reply = S.rec_start("hls-path", link)
+    rec = wait_state(S, ("recording", "ended"), 15) or {}
+    S.note("through-link-start", {"reply": {k: reply.get(k) for k in ("ok", "state")}, "code": rcode(reply),
+                                  "rule": reply.get("rule")})
+    if S.check("through a link: the start records", rec.get("state") == "recording", "%s %s" % (
+            rec.get("state"), rcode(reply))):
+        time.sleep(3 * h.RECORD_TICK_S + 1)
+        mid = rec_now(S)
+        stop = S.rec_stop()
+        S.note("through-link", {"after_three_ticks": mid, "stop": (stop.get("record") or {}).get("reason")})
+        S.check("through a link: three ticks end nothing", mid.get("state") == "recording", str(mid))
+        S.check("through a link: the stop reads stopped", (stop.get("record") or {}).get("reason") == "stopped")
+    ack(S)
+    drop_tree(S, link)
+    drop_tree(S, target)
+    # the folder renamed between the create and the dump (J1041)
+    top = rig.base("k11-%s-held" % S.stamp)
+    base = os.path.join(top, "b")
+    os.makedirs(base, 0o700)
+    ctl, proc = held_job(rig, S, "hls-path", base, hold="keeper:before-dump")
+    if not S.check("held: the keeper class stops before the dump", wait_path(os.path.join(ctl, "held"), 25, proc)):
+        finish_held(S, proc)
+        return
+    folder = os.path.join(base, "omarchy-iptv")
+    names = os.listdir(folder)
+    moved = os.path.join(top, "moved")
+    os.rename(folder, moved)
+    with open(os.path.join(ctl, "go"), "w"):
+        pass
+    reply = finish_held(S, proc)
+    rec = ended_record(S, 15) or {}
+    sends = [t for _, t in read_notes(ctl) if t.startswith("SEND ")]
+    dumps = []
+    for line in sends:
+        for part in line[5:].split("\n"):
+            try:
+                cmd = json.loads(part).get("command") or []
+            except ValueError:
+                continue
+            if cmd[:1] == ["dump-cache"]:
+                dumps.append(cmd)
+    left = os.listdir(moved) if os.path.isdir(moved) else []
+    S.note("held", {"files_at_hook": names, "reply": {k: reply.get(k) for k in ("ok", "state")},
+                    "record": {k: rec.get(k) for k in ("state", "reason", "detail")}, "dump_commands": dumps,
+                    "moved_folder_holds": left, "card": h.record_card_sentence(rec.get("reason"), rec.get("detail"))})
+    S.check("held: start_failed, no_file", rec.get("reason") == "start_failed" and rec.get("detail") == "no_file",
+            "%s %s" % (rec.get("reason"), rec.get("detail")))
+    S.check("held: no dump was sent (no dump-cache with a target)", not [d for d in dumps if len(d) > 3 and d[3]],
+            str(dumps))
+    S.check("held: the empty file is removed", not left, str(left))
+    ack(S)
+    shutil.rmtree(ctl, ignore_errors=True)
+    drop_tree(S, top)
+
+
+# -- K12: a pause past a shrunk forward quota; a start while paused
+
+QUOTA_ARG = "--demuxer-max-bytes=8MiB"
+
+
+def row_K12(rig, S):
+    """K12 (SP3-5; J985, J994 SV-1): with the forward cache shrunk to 8 MiB
+    (an mpvArgs token), a pause of 70 s while recording, HLS and raw
+    MPEG-TS: `waiting`, never `write_failed` or `no_data`; the file stands;
+    the hole (HLS); growth after the resume; the `gap` mark. Then a start
+    while paused (the default quota): what it writes, and that it records.
+    The stub has no cache to fill: its pause is the `input-stop` lever
+    beside the pause, its own reading of SP3-5."""
+    h = rig.helper_mod
+    for name in ("hls-path", "ts-path"):
+        S.mpv_extra = [QUOTA_ARG]
+        base = rig.base("k12")
+        if not S.play(name, settle=10):
+            S.check("%s: the channel plays" % name, False)
+            S.mpv_extra = []
+            continue
+        rec, path, _ = rec_go(S, name, base)
+        if rec.get("state") != "recording":
+            S.check("%s: it records" % name, False, str(rec.get("state")))
+            S.mpv_extra = []
+            continue
+        time.sleep(6)
+        c = S.conn("k12-cache", quiet=True)
+        pause_verb(S, True)
+        if S.mode == "stub":
+            S.control("input-stop")
+        paused = follow(S, path, 70, 1.0, True, lambda: (c.get("demuxer-cache-state") or {}).get("fw-bytes"))
+        pause_verb(S, False)
+        if S.mode == "stub":
+            S.control("input-resume")
+        after = follow(S, path, 20, 1.0, True)
+        stop = S.rec_stop()
+        c.close()
+        view = stop.get("record") or {}
+        words_seen = sorted({r[2] for r in paused + after if r[2]})
+        stood = [r[5] for r in paused[-30:]]
+        pts = video_pts(S, path, "k12-" + name)
+        _back, fwd = jumps(pts, 2.5)
+        S.note(name, {"paused": paused[::5], "after": after[::5], "stop": {k: view.get(k) for k in ("reason", "bytes", "gap")},
+                      "endings_seen": words_seen, "pts_forward_jumps": fwd[:5],
+                      "osd_line": h.record_osd_text(view.get("reason"), view.get("seconds"), view.get("bytes"))})
+        S.check("%s: no ending during or after the pause" % name, not words_seen and view.get("reason") == "stopped",
+                "%s, stop %s" % (words_seen, view.get("reason")))
+        S.check("%s: the record reads waiting while paused" % name, any(r[3] for r in paused),
+                "waiting at %s" % [r[0] for r in paused if r[3]][:3])
+        S.check("%s: never no data" % name, not any(r[4] for r in paused + after))
+        S.check("%s: the file stands for the last 30 s of the pause" % name, len(set(stood)) == 1, str(sorted(set(stood))[:5]))
+        S.check("%s: it grows again after the resume" % name, after and after[-1][5] > stood[-1], "%s -> %s" % (
+            stood[-1] if stood else None, after[-1][5] if after else None))
+        S.check("%s: the record carries the gap mark" % name, view.get("gap") is True, str(view.get("gap")))
+        if S.mode == "real" and name == "hls-path":
+            S.note("hole", fwd)
+            S.check("hls-path: the file has a hole (a forward jump in its video timestamps)", bool(fwd), str(fwd[:3]))
+        S.player_stop()
+        S.mpv_extra = []
+        clean_base(S, base)
+    # a start while paused (SV-1)
+    base = rig.base("k12p")
+    if not S.play("hls-path", settle=10):
+        return S.check("paused start: the channel plays", False)
+    c = S.conn("k12p", quiet=True)
+    pause_verb(S, True)
+    time.sleep(8)
+    before = S.cache_state(c)
+    if S.mode == "stub":
+        S.control("input-stop")
+    reply = S.rec_start("hls-path", base)
+    after = S.cache_state(c)
+    rec = wait_state(S, ("recording", "ended"), 15) or {}
+    path = os.path.join(base, "omarchy-iptv", rec.get("file") or "x")
+    held = follow(S, path, 20, 1.0, True)
+    pause_verb(S, False)
+    if S.mode == "stub":
+        S.control("input-resume")
+    resumed = follow(S, path, 12, 1.0, True)
+    stop = S.rec_stop()
+    view = stop.get("record") or {}
+    first = S.first_video(path, "k12p") if S.mode == "real" and size_of(path) > 0 else []
+    src = locate(rig, first) if first else None
+    off = before.get("demuxer-start-time")
+    vs = round(src - (before["time-pos"] + off), 3) if None not in (src, off, before.get("time-pos")) else None
+    S.note("paused_start", {"cache_before": before, "cache_after": after, "reply": {k: reply.get(k) for k in ("ok", "state")},
+                            "code": rcode(reply), "while_paused": held[::4], "resumed": resumed[::4],
+                            "stop": {k: view.get(k) for k in ("reason", "bytes", "gap")},
+                            "first_packet": first[:1], "first_vs_picture_s": vs})
+    S.check("paused start: the start records while paused", rec.get("state") == "recording" and reply.get("ok") is True,
+            "%s %s" % (rec.get("state"), rcode(reply)))
+    S.check("paused start: the picture did not move under the start",
+            before.get("time-pos") == after.get("time-pos"), "%s %s" % (before.get("time-pos"), after.get("time-pos")))
+    S.check("paused start: no ending while paused or after", view.get("reason") == "stopped"
+            and not any(r[2] for r in held + resumed), str(view.get("reason")))
+    if S.mode == "real":
+        S.check("paused start: the file begins at a keyframe 3 to 7.5 s before the picture",
+                bool(first) and "K" in first[0][3] and vs is not None and -7.5 <= vs <= -3.0, "%s %s" % (first[:1], vs))
+    c.close()
+    clean_base(S, base)
+
+
+# -- K20: timestamps that go back, a forward jump, a low-bitrate channel
+
+def row_K20(rig, S):
+    """K20 (SP3-1; J984, J998): the HLS server serves, from a moment on, the
+    segment 60 before (timestamps 120 s back, no discontinuity tag): either
+    `write_failed` by the stall rule or a file that goes on; then 100 ahead
+    (a 200 s forward jump): recorded, and the file opens; and a low-bitrate
+    audio-only channel: the input rate it reports, the first-bytes and
+    stall bounds the formulas give at it, and no ending for standing still
+    between two 262,144-byte steps. The stub: `write-fail` for the refused
+    packets (its own reading), no timestamps to jump, `rate` for the
+    low-bitrate channel."""
+    h = rig.helper_mod
+    key = CHANNELS["hls-path"][2]
+    for case, lever, seconds in (("back", "back", 80), ("forward", "fwd", 20)):
+        base = rig.base("k20")
+        S.player_stop()
+        if not S.play("hls-path", settle=8):
+            S.check("%s: the channel plays" % case, False)
+            continue
+        rec, path, _ = rec_go(S, "hls-path", base)
+        if rec.get("state") != "recording":
+            S.check("%s: it records" % case, False)
+            continue
+        time.sleep(4)
+        if S.mode == "real":
+            # media A loops at 240 segments: a jump that crosses the loop
+            # reads the other way (run 2's `back` read as 360 s forward), so
+            # the lever waits until the live index leaves room both ways
+            segs = len(rig.fx.segs_of(key))
+            deadline = time.monotonic() + 500
+            while not 66 <= rig.fx.cur() % segs <= 150 and time.monotonic() < deadline:
+                time.sleep(1)
+            S.note(case + "-index", rig.fx.cur() % segs)
+        if S.mode == "stub":
+            if case == "forward":
+                S.note(case, "NOT REACHED at the stub: its bytes carry no timestamps")
+                S.rec_stop()
+                clean_base(S, base)
+                continue
+            S.control("write-fail")
+        else:
+            rig.fx.lever(key, lever)
+        seen = follow(S, path, seconds, 1.0, True)
+        ended = rec_now(S)
+        stop = S.rec_stop() if ended["state"] != "ended" else {"record": S.record_file()}
+        rig.fx.lever(key, "")
+        view = stop.get("record") or {}
+        pts = video_pts(S, path, "k20-" + case)
+        back, fwd = jumps(pts, 1.0)
+        info = S.probe_file(path, "k20-" + case) if S.mode == "real" and size_of(path) > 0 else {}
+        sizes = sorted({r[5] for r in seen})
+        S.note(case, {"seen": seen[::5], "ended": view.get("reason"), "bytes": view.get("bytes"),
+                      "distinct_sizes": len(sizes), "pts_back": back[:5], "pts_forward": fwd[:5],
+                      "opens": info.get("opens"), "duration": info.get("duration")})
+        if case == "back":
+            outcome = view.get("reason") if view.get("reason") != "stopped" else "goes on"
+            S.say("  K20 back: %s; %d distinct sizes in %d s" % (outcome, len(sizes), seconds))
+            S.check("back: write_failed by the stall rule, or a file that goes on",
+                    outcome in ("write_failed", "goes on"), outcome)
+            if S.mode == "real" and outcome == "goes on":
+                S.check("back: the file carries the jump back (100 s or more)", any(d <= -100 for _, d in back),
+                        str(back[:3]))
+        else:
+            S.check("forward: recorded with no ending", view.get("reason") == "stopped", str(view.get("reason")))
+            if S.mode == "real":
+                S.check("forward: the file carries the forward jump (60 s or more) and opens",
+                        any(d >= 60 for _, d in fwd) and info.get("opens"), "%s %s" % (fwd[:3], info.get("opens")))
+        ack(S)
+        clean_base(S, base)
+    # the low-bitrate audio-only channel
+    S.player_stop()
+    if S.mode == "stub":
+        S.extra_env = {"STUB_BYTE_RATE": str(AUDIO_RATE_GUESS)}
+    base = rig.base("k20a")
+    if not S.play("hls-audio", settle=12):
+        S.extra_env = {}
+        return S.check("audio: the channel plays", False)
+    c = S.conn("k20-rate", quiet=True)
+    rates = []
+    for _ in range(6):
+        st = c.get("demuxer-cache-state") or {}
+        rates.append(st.get("raw-input-rate") if isinstance(st, dict) else None)
+        time.sleep(1)
+    t = time.monotonic()
+    reply = S.rec_start("hls-audio", base)
+    rec = wait_state(S, ("starting", "recording", "ended"), 10) or {}
+    path = os.path.join(base, "omarchy-iptv", rec.get("file") or "x")
+    seen = follow(S, path, 150, 1.0, True, lambda: (c.get("demuxer-cache-state") or {}).get("raw-input-rate"))
+    stop = S.rec_stop() if rec_now(S)["state"] != "ended" else {"record": S.record_file()}
+    c.close()
+    view = stop.get("record") or {}
+    nums = [r for r in rates + [x[6] for x in seen] if isinstance(r, (int, float)) and r > 0]
+    rate = sorted(nums)[len(nums) // 2] if nums else None
+    first_owed = h.record_owed_seconds(rate, h.RECORD_FIRST_BYTES_MIN_S, h.RECORD_FIRST_BYTES_MAX_S)
+    stall_owed = h.record_owed_seconds(rate, h.RECORD_STALL_MIN_S, h.RECORD_STALL_MAX_S)
+    first_at = next((r[0] for r in seen if r[5] > 0), None)
+    steps = []
+    for r in seen:
+        if r[5] > 0 and (not steps or steps[-1][1] != r[5]):
+            steps.append((r[0], r[5]))
+    S.note("audio", {"reply": {k: reply.get(k) for k in ("ok", "state")}, "code": rcode(reply),
+                     "rate_median": rate, "rates": nums[:12], "first_bytes_owed_s": round(first_owed, 1),
+                     "stall_owed_s": round(stall_owed, 1), "first_growth_s": first_at, "steps": steps,
+                     "steps_mod_block": [s % h.RECORD_BLOCK_BYTES for _, s in steps], "ended": view.get("reason"),
+                     "start_reply_s": round(time.monotonic() - t, 1), "seen": seen[::10]})
+    S.say("  K20 audio: rate %s B/s, first bytes owed %.0f s, stall owed %.0f s, first growth at %s s, steps %s" % (
+        rate, first_owed, stall_owed, first_at, steps[:6]))
+    S.check("audio: the channel reports an input rate", rate is not None)
+    S.check("audio: the first bytes arrive inside the bound the formula gives",
+            first_at is not None and first_at <= first_owed, "%s s against %.0f s" % (first_at, first_owed))
+    S.check("audio: not ended for standing still between two steps (two steps or more seen)",
+            view.get("reason") == "stopped" and len(steps) >= 2, "%s, %d steps" % (view.get("reason"), len(steps)))
+    S.extra_env = {}
+    ack(S)
+    clean_base(S, base)
+
+
+# -- K21: the runtime folder removed under a running keeper
+
+def row_K21(rig, S):
+    """K21 (J970): the runtime folder (the socket, the record, the lock and
+    the intents) removed while the keeper records: it stops the dump and
+    exits; the player plays on."""
+    base = rig.base("k21")
+    if not S.play("hls-path", settle=8):
+        return S.check("the channel plays", False)
+    rec, path, _ = rec_go(S, "hls-path", base)
+    if rec.get("state") != "recording":
+        return S.check("it records", False)
+    time.sleep(3)
+    keeper, player = keeper_of(S), S.pid("player")
+    folder = os.path.join(S.runtime, "omarchy-iptv")
+    listed = sorted(os.listdir(folder))
+    t = time.monotonic()
+    shutil.rmtree(folder)
+    gone_at = None
+    while time.monotonic() - t < 15:
+        if proc_state(keeper) == "gone":
+            gone_at = round(time.monotonic() - t, 2)
+            break
+        time.sleep(0.1)
+    released = wait_released(S, path, 5)
+    s1 = size_of(path)
+    time.sleep(3)
+    s2 = size_of(path)
+    S.note("k21", {"removed": listed, "keeper_gone_s": gone_at, "file": released, "sizes": [s1, s2],
+                   "player": proc_state(player)})
+    S.check("the keeper exits within a tick and a half", gone_at is not None and gone_at <= 8.5, str(gone_at))
+    S.check("it stopped the dump: the player let the file go and it stands", not released.get("held") and s1 == s2,
+            "%s %d %d" % (released, s1, s2))
+    S.check("the player plays on", proc_state(player) not in ("gone", "Z"), proc_state(player))
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    clean_base(S, base)
+
+
+# -- K22: an event during a long hold
+
+def row_K22(rig, S):
+    """K22 (J994 SV-7): a long recording (300 s on mpv, 120 s on the stub)
+    whose keeper is the shipping class in a process of the rig's own with
+    nothing held, so every line it sends and gets is written down; during
+    it a pause of 10 s, a seek 30 s back and back to live, and another
+    client's commands. What the keeper hears, and that nothing ends."""
+    hold = 300 if S.mode == "real" else 120
+    base = rig.base("k22")
+    if not S.play("hls-path", settle=10):
+        return S.check("the channel plays", False)
+    ctl, proc = held_job(rig, S, "hls-path", base)
+    reply = finish_held(S, proc)
+    rec = wait_state(S, ("recording", "ended"), 15) or {}
+    if not S.check("it records", rec.get("state") == "recording", "%s %s" % (rec.get("state"), reply.get("state"))):
+        return
+    path = os.path.join(base, "omarchy-iptv", rec.get("file"))
+    t0 = time.monotonic()
+    marks = {}
+
+    def at(seconds):
+        left = t0 + seconds - time.monotonic()
+        if left > 0:
+            time.sleep(left)
+    at(30)
+    marks["pause"] = round(time.monotonic() - t0, 1)
+    pause_verb(S, True)
+    at(40)
+    pause_verb(S, False)
+    at(70)
+    marks["seek"] = round(time.monotonic() - t0, 1)
+    seek_back = S.helper_run(["player", "seek", "--socket", S.sock, "--by", "-30"])[1]
+    at(80)
+    seek_live = S.helper_run(["player", "seek", "--socket", S.sock, "--live"])[1]
+    at(100)
+    marks["other"] = round(time.monotonic() - t0, 1)
+    o = S.conn("k22-other")
+    other = [o.ask(["get_property", "time-pos"]), o.ask(["set_property", "volume", 50]),
+             o.ask(["script-message", "rig", "k22"]), o.ask(["show-text", "rig"])]
+    o.close()
+    mids = follow(S, path, hold - 100, 5.0, True)
+    stop = S.rec_stop()
+    view = stop.get("record") or {}
+    notes = read_notes(ctl)
+    heard = [(round(t - t0, 2) if t else None, x[5:].strip()[:160]) for t, x in notes
+             if x.startswith("RECV ") and t and t >= t0]
+    events = [x for _, x in heard if '"event"' in x]
+    pts = video_pts(S, path, "k22")
+    back, fwd = jumps(pts, 2.5)
+    S.note("k22", {"hold_s": hold, "marks": marks, "seek_back": seek_back.get("ok"), "seek_live": seek_live.get("ok"),
+                   "other_replies": [r and r.get("error") for r in other], "heard_count": len(heard),
+                   "events_heard": events[:40], "heard_first": heard[:60], "record_during": mids[::6],
+                   "stop": {k: view.get(k) for k in ("reason", "seconds", "bytes", "gap")}, "on_disk": size_of(path),
+                   "pts_back": back[:5], "pts_forward": fwd[:5]})
+    S.say("  K22: the keeper heard %d lines in %d s; events %s" % (len(heard), hold, events[:12]))
+    S.check("nothing ended during the hold", view.get("reason") == "stopped" and not any(r[2] for r in mids),
+            str(view.get("reason")))
+    S.check("the record's bytes are the size on disk", view.get("bytes") == size_of(path),
+            "%s %s" % (view.get("bytes"), size_of(path)))
+    S.check("the recording lasted the hold", (view.get("seconds") or 0) >= hold - 5, str(view.get("seconds")))
+    shutil.rmtree(ctl, ignore_errors=True)
+    clean_base(S, base)
+
+
+# -- K23: a deep reach back on raw MPEG-TS
+
+def k23_once(rig, S, label, pause_s, to_quota):
+    base = rig.base("k23")
+    S.player_stop()
+    if not S.play("ts-path", settle=8):
+        return S.check("%s: the channel plays" % label, False)
+    c = S.conn("k23-%s" % label, quiet=True)
+    pause_verb(S, True)
+    t = time.monotonic()
+    fills = []
+    while time.monotonic() - t < pause_s:
+        st = c.get("demuxer-cache-state") or {}
+        fills.append((round(time.monotonic() - t), st.get("fw-bytes"), st.get("cache-duration")))
+        if to_quota and len(fills) > 3 and fills[-1][1] == fills[-3][1]:
+            break
+        time.sleep(10)
+    pause_verb(S, False)
+    time.sleep(3)
+    before = S.cache_state(c)
+    samples = []
+    stop_at = [time.monotonic() + 18]
+
+    def sample():
+        q = S.conn("k23-clock", quiet=True)
+        while time.monotonic() < stop_at[0]:
+            samples.append((time.monotonic(), q.get("time-pos", 1.0)))
+            time.sleep(0.05)
+        q.close()
+    th = threading.Thread(target=sample, daemon=True)
+    th.start()
+    time.sleep(3)
+    t_start = time.monotonic()
+    reply = S.rec_start("ts-path", base)
+    t_reply = time.monotonic()
+    th.join(25)
+    rec = S.record_file() or {}
+    path = os.path.join(base, "omarchy-iptv", rec.get("file") or "x")
+    time.sleep(2)
+    stop = S.rec_stop()
+    c.close()
+    view = stop.get("record") or {}
+    good = [(a, b) for a, b in samples if isinstance(b, (int, float))]
+    lag = 0.0
+    if good:
+        a0, b0 = good[0]
+        drift = [(a - a0) - (b - b0) for a, b in good]
+        pre = [d for (a, _), d in zip(good, drift) if a < t_start] or [0.0]
+        lag = max(drift) - max(pre)
+    first = S.first_video(path, "k23-" + label) if S.mode == "real" and size_of(path) > 0 else []
+    src = locate(rig, first) if first else None
+    off = before.get("demuxer-start-time")
+    vs = round(src - (before["time-pos"] + off), 3) if None not in (src, off, before.get("time-pos")) else None
+    S.note(label, {"pause_s": round(time.monotonic() - t), "fills": fills, "cache_before": before,
+                   "start_verb_s": round(t_reply - t_start, 2), "reply": {k: reply.get(k) for k in ("ok", "state")},
+                   "code": rcode(reply), "picture_fell_behind_s": round(lag, 3), "samples": len(good),
+                   "stop": {k: view.get(k) for k in ("reason", "bytes", "seconds")}, "on_disk": size_of(path),
+                   "first_packet": first[:1], "first_vs_picture_s": vs})
+    S.say("  K23 %s: fw-bytes %s; picture fell behind %.3f s; %s bytes; first packet %s s from the picture" % (
+        label, fills[-1][1] if fills else None, lag, size_of(path), vs))
+    S.check("%s: it records, nothing refused by position" % label, reply.get("ok") is True and view.get("reason") == "stopped",
+            "%s %s" % (rcode(reply), view.get("reason")))
+    S.check("%s: the record's bytes are the size on disk" % label, view.get("bytes") == size_of(path))
+    if S.mode == "real":
+        # raw MPEG-TS began at the first keyframe AFTER position - 5 s
+        # (-2.2 s, run realB), HLS at one before it (-5.16 s, K12)
+        S.check("%s: the file begins at a keyframe at most 7.5 s before the picture, not after it" % label,
+                bool(first) and "K" in first[0][3] and vs is not None and -7.5 <= vs <= 0.0, "%s %s" % (first[:1], vs))
+    S.unlink(path)
+    clean_base(S, base)
+
+
+def row_K23(rig, S):
+    """K23 (J994 SV-4; S2 (d) on raw MPEG-TS): the picture 300 s behind
+    live and at the forward cache's quota (a pause on raw MPEG-TS, whose
+    server keeps sending, so the forward cache fills), then a start: how
+    far the picture falls behind while the cache is written out, where
+    the file begins, and its size. The stub keeps no deep cache: one pause
+    of 30 s, the stub's own window."""
+    if S.mode == "stub":
+        return k23_once(rig, S, "stub-30s", 30, False)
+    k23_once(rig, S, "300s", 300, False)
+    k23_once(rig, S, "quota", 480, True)
+
+
+# -- K26: a probe over a running dump
+
+def row_K26(rig, S):
+    """K26 (J999; 2.4): `player probe` of this build's player while it
+    records: whether the probe's own writes leave the dump alone; then the
+    same player changed by another client (`tls-verify` set false, which
+    the probe must migrate): the reload it makes ends the recording as
+    `reloaded`."""
+    h = rig.helper_mod
+    base = rig.base("k26")
+    if not S.play("hls-path", settle=8):
+        return S.check("the channel plays", False)
+    rec, path, _ = rec_go(S, "hls-path", base)
+    if rec.get("state") != "recording":
+        return S.check("it records", False)
+    time.sleep(3)
+    listener = S.conn("k26-listen")
+    t = time.monotonic()
+    s0 = size_of(path)
+    _, probe = S.helper_run(["player", "probe", "--socket", S.sock])
+    after = follow(S, path, 12, 1.0, True)
+    S.note("probe", {"reply": {k: probe.get(k) for k in ("ok", "running", "launch")}, "tls": probe.get("tls"),
+                     "record_key": probe.get("record"), "lines": words(listener, t)[:30], "after": after,
+                     "size_before": s0})
+    S.check("this build's player: the probe leaves the recording alone (no ending in 12 s)",
+            not any(r[2] for r in after) and after[-1][1] == "recording", str(after[-1]))
+    S.check("and the file grows across it", after[-1][5] > s0, "%d -> %d" % (s0, after[-1][5]))
+    o = S.conn("k26-other")
+    changed = o.ask(["set_property", "tls-verify", False])
+    o.close()
+    t = time.monotonic()
+    _, probe = S.helper_run(["player", "probe", "--socket", S.sock])
+    held = follow(S, path, 10, 1.0, True)
+    # The probe answers `migrated` and the SHELL reloads the channel
+    # (model/player.mjs's reattach): its reload is `player start` of the
+    # channel playing, run here as the service runs it.
+    reload = S.start("hls-path")
+    rec2 = ended_record(S, 15) or {}
+    S.note("migrate", {"after_probe": held, "reload": {k: reload.get(k) for k in ("ok", "action", "state")},
+                       "tls": probe.get("tls"), "set": changed and changed.get("error"), "reply": {k: probe.get(k) for k in (
+        "ok", "running", "migrated", "reloaded", "outdated")}, "probe_raw": probe,
+                       "record": {k: rec2.get(k) for k in ("state", "reason", "bytes")},
+                       "seconds": round(time.monotonic() - t, 2), "lines": words(listener, t)[:30],
+                       "card": h.record_card_sentence(rec2.get("reason"))})
+    S.check("a player the probe migrates: the probe answers migrated", (probe.get("tls") or {}).get("migrated") is True,
+            str(probe.get("tls")))
+    S.check("and its own writes leave the recording alone (no ending in 10 s)", not any(r[2] for r in held)
+            and held[-1][5] > held[0][5], str(held[-1]))
+    S.check("the shell's reload after it ends the recording as reloaded", rec2.get("reason") == "reloaded",
+            str(rec2.get("reason")))
+    listener.close()
+    ack(S)
+    clean_base(S, base)
+
+
+# -- K29: the provider sends nothing
+
+def row_K29(rig, S):
+    """K29 (J997): the provider holds the connection and stops sending
+    (raw MPEG-TS: nothing more is written; HLS: the playlist stands still)
+    while the channel records: `Recording (no data)` (the record's noData
+    mark), then `no_data` after 120 s, or mpv's own ending first, and
+    which. Run once each under the heavy lock (about 2.5 minutes a case).
+    The same before a first byte (J1045) is K33's `nodata-first`."""
+    h = rig.helper_mod
+    for name in ("ts-path", "hls-path"):
+        key = CHANNELS[name][2]
+        base = rig.base("k29")
+        S.player_stop()
+        if not S.play(name, settle=8):
+            S.check("%s: the channel plays" % name, False)
+            continue
+        rec, path, _ = rec_go(S, name, base)
+        if rec.get("state") != "recording":
+            S.check("%s: it records" % name, False)
+            continue
+        listener = S.conn("k29-listen")
+        cs = S.conn("k29-cache", quiet=True)
+        time.sleep(4)
+        t = time.monotonic()
+        if S.mode == "stub":
+            S.control("provider-stop")
+        else:
+            rig.fx.lever(key, "stall")
+        seen = follow(S, path, 170, 1.0, True, lambda: (
+            lambda st: [st.get("raw-input-rate"), st.get("cache-end"), st.get("eof"), st.get("underrun")]
+            if isinstance(st, dict) else st)(cs.get("demuxer-cache-state")))
+        cs.close()
+        rig.fx.lever(key, "")
+        if S.mode == "stub":
+            S.control("provider-resume")
+        took = round(time.monotonic() - t, 1)
+        rec2 = S.record_file() or {}
+        nodata_at = next((r[0] for r in seen if r[4]), None)
+        rates = [r[6][0] for r in seen if isinstance(r[6], list)]
+        ends = [r[6][1] for r in seen if isinstance(r[6], list)]
+        S.note(name + "-readings", {"distinct_rates": sorted(set(x for x in rates if x is not None))[:10],
+                                    "rate_none": rates.count(None), "distinct_ends": len(set(ends)),
+                                    "first_last": [seen[0][6], seen[-1][6]] if seen else None})
+        ended = [w for w in words(listener, t) if "end-file" in w]
+        S.note(name, {"seconds": took, "record": {k: rec2.get(k) for k in ("state", "reason", "detail", "bytes")},
+                      "no_data_mark_at_s": nodata_at, "end_file": ended, "seen": seen[::5],
+                      "card": h.record_card_sentence(rec2.get("reason")), "wall_s": took})
+        S.say("  K29 %s: %s after %.1f s (noData mark at %s s); end-file %s" % (
+            name, rec2.get("reason"), took, nodata_at, ended))
+        S.check("%s: the record shows no data before it ends" % name, nodata_at is not None, str(nodata_at))
+        S.check("%s: no_data after 120 s, or mpv's own ending first" % name,
+                (rec2.get("reason") == "no_data" and took >= h.RECORD_NO_DATA_S)
+                or rec2.get("reason") in ("stream_ended", "stream_failed"), "%s at %.1f s" % (rec2.get("reason"), took))
+        listener.close()
+        ack(S)
+        clean_base(S, base)
+
+
+# -- K30: a same-channel reload
+
+def row_K30(rig, S):
+    """K30 (J996, J1007, J1015): `play` and `player start` of the channel
+    already playing while it records: `reloaded`, never `channel_changed`,
+    though the keeper reads a load; and a zap to another channel as the
+    control: `channel_changed` (told apart by the hash)."""
+    h = rig.helper_mod
+    if not S.play("hls-path", settle=8):
+        return S.check("the channel plays", False)
+    for case in ("play", "player-start", "zap"):
+        base = rig.base("k30")
+        if case != "play":
+            # a bare `play` writes no stash, and a start after it is refused
+            # `changed` (J1027; step r2's BR2-7): back through `player start`
+            S.play("hls-path", settle=6)
+        rec, path, _ = rec_go(S, "hls-path", base)
+        if rec.get("state") != "recording":
+            S.check("%s: it records" % case, False)
+            continue
+        time.sleep(3)
+        listener = S.conn("k30-listen")
+        entry = listener.get("playlist/0/id")
+        t = time.monotonic()
+        if case == "play":
+            _, reply = S.helper_run(["play", "--socket", S.sock], ["--id", S.ids["hls-path"], "--cache-dir", S.cache])
+        elif case == "player-start":
+            reply = S.start("hls-path")
+        else:
+            reply = S.start("hls-b")
+        rec2 = ended_record(S, 15) or {}
+        entry2 = listener.get("playlist/0/id")
+        S.note(case, {"reply": {k: reply.get(k) for k in ("ok", "action", "state")}, "code": rcode(reply),
+                      "reply_record": reply.get("record"), "entry": [entry, entry2],
+                      "record": {k: rec2.get(k) for k in ("state", "reason", "bytes")},
+                      "seconds": round(time.monotonic() - t, 2), "lines": words(listener, t)[:20],
+                      "card": h.record_card_sentence(rec2.get("reason"))})
+        want = "channel_changed" if case == "zap" else "reloaded"
+        S.check("%s: a load reached the player (a new entry id)" % case, entry2 != entry, "%s -> %s" % (entry, entry2))
+        S.check("%s: %s" % (case, want), rec2.get("reason") == want, str(rec2.get("reason")))
+        listener.close()
+        ack(S)
+        clean_base(S, base)
+
+
+# -- K31: a restart
+
+def row_K31(rig, S):
+    """K31 (J996, J1007, J1011, J1023): `player restart` from `term` and
+    from `quit` of the channel being recorded, and `player start` of it
+    over a player that no longer answers (SIGSTOPped: the ladder's stop
+    message spends its 1 s, the quit its IPC time, and the kill rung
+    ends it): `restarted` each time, with the verb's own time."""
+    h = rig.helper_mod
+    for case in ("restart-term", "restart-quit", "start-over-hung"):
+        base = rig.base("k31")
+        S.player_stop()
+        S.gone(5)
+        if not S.play("hls-path", settle=8):
+            S.check("%s: the channel plays" % case, False)
+            continue
+        rec, path, _ = rec_go(S, "hls-path", base)
+        if rec.get("state") != "recording":
+            S.check("%s: it records" % case, False)
+            continue
+        time.sleep(3)
+        old = S.pid("player")
+        listener = S.conn("k31-listen")
+        t = time.monotonic()
+        if case == "start-over-hung":
+            S.signal("player", signal.SIGSTOP, old)
+            time.sleep(1)
+            reply = S.start("hls-path")
+        else:
+            _, reply = S.helper_run(["player", "restart", "--socket", S.sock, "--from", case.split("-")[1]],
+                                    start_private(S, "hls-path"))
+        took = round(time.monotonic() - t, 2)
+        rec2 = ended_record(S, 20) or {}
+        new = S.pid("player")
+        S.note(case, {"verb_s": took, "reply": {k: reply.get(k) for k in ("ok", "action", "state", "rung", "replaced")},
+                      "code": rcode(reply), "reply_record": reply.get("record"),
+                      "record": {k: rec2.get(k) for k in ("state", "reason", "bytes", "unanswered")},
+                      "old_player": [old, proc_state(old)], "new_player": new, "listener": words(listener, t)[:20],
+                      "card": h.record_card_sentence(rec2.get("reason"))})
+        S.say("  K31 %s: %s, verb %.2f s, old player %s" % (case, rec2.get("reason"), took, proc_state(old)))
+        S.check("%s: restarted" % case, rec2.get("reason") == "restarted", str(rec2.get("reason")))
+        S.check("%s: a new player plays" % case, bool(new) and new != old and S.wait_playing(), "%s -> %s" % (old, new))
+        listener.close()
+        if proc_state(old) == "T":
+            S.signal("player", signal.SIGKILL, old)
+        ack(S)
+        clean_base(S, base)
+
+
+# -- K33: a start that never records
+
+AUDIO_RATE_GUESS = 6300
+
+
+def row_K33(rig, S):
+    """K33 (J1003, J1023, J1045, J1051) on the low-bitrate audio-only
+    channel, whose dump holds less than one 262,144-byte block for its first
+    40 s or so: (a) `nobytes`: from the start on the server serves segments
+    300 s back, so the player refuses every packet while it reads and the
+    cache's end moves: no first byte inside the bound the reported rate
+    gives: `start_failed`, `no_bytes`; whether the file is removed (empty)
+    or kept (a byte in it); (b) `nodata-first`: the playlist stands still
+    from before the start: no rate, no pause, nothing moving: `no_data` at
+    120 s, before a first byte; (c) `paused`: a pause right after the start
+    for 140 s ends neither. Each runs once under the heavy lock; the stub:
+    `write-fail`, `input-stop`, and the pause with `input-stop`."""
+    h = rig.helper_mod
+    key = CHANNELS["hls-audio"][2]
+    for case in ("nobytes", "nodata-first", "paused"):
+        base = rig.base("k33")
+        S.player_stop()
+        S.gone(5)
+        if S.mode == "stub":
+            S.extra_env = {"STUB_BYTE_RATE": str(AUDIO_RATE_GUESS)}
+        if not S.play("hls-audio", settle=12):
+            S.check("%s: the channel plays" % case, False)
+            continue
+        c = S.conn("k33-%s" % case, quiet=True)
+        if case == "nobytes":
+            if S.mode == "stub":
+                S.control("write-fail")
+            else:
+                rig.fx.lever(key, "back150")
+        elif case == "nodata-first":
+            if S.mode == "stub":
+                S.control("provider-stop")
+            else:
+                rig.fx.lever(key, "stall")
+            time.sleep(1)
+        t = time.monotonic()
+        reply = S.rec_start("hls-audio", base)
+        if case == "paused":
+            pause_verb(S, True)
+            if S.mode == "stub":
+                S.control("input-stop")
+        rec = S.record_file() or {}
+        path = os.path.join(base, "omarchy-iptv", rec.get("file") or "x")
+        name = rec.get("file")
+
+        def rate():
+            st = c.get("demuxer-cache-state") or {}
+            return (st.get("raw-input-rate"), st.get("cache-end")) if isinstance(st, dict) else (None, None)
+        seen = follow(S, path, 140 if case == "paused" else 230, 1.0, True, rate)
+        rig.fx.lever(key, "")
+        if S.mode == "stub" and case == "nodata-first":
+            S.control("provider-resume")
+        resumed = []
+        if case == "paused":
+            pause_verb(S, False)
+            if S.mode == "stub":
+                S.control("input-resume")
+            resumed = follow(S, path, 60, 1.0, True)
+        took = round(time.monotonic() - t, 1)
+        rec2 = S.record_file() or {}
+        if rec2.get("state") != "ended":
+            S.rec_stop()
+            rec2 = S.record_file() or rec2
+        folder = os.path.join(base, "omarchy-iptv")
+        left = [(n, size_of(os.path.join(folder, n))) for n in (os.listdir(folder) if os.path.isdir(folder) else [])]
+        rates = [r[6][0] for r in seen if isinstance(r[6][0], (int, float))]
+        mid = sorted(rates)[len(rates) // 2] if rates else None
+        S.note(case, {"wall_s": took, "reply": {k: reply.get(k) for k in ("ok", "state")}, "code": rcode(reply),
+                      "record": {k: rec2.get(k) for k in ("state", "reason", "detail", "bytes")},
+                      "rate_median": mid, "first_bytes_owed_s": round(h.record_owed_seconds(
+                          mid, h.RECORD_FIRST_BYTES_MIN_S, h.RECORD_FIRST_BYTES_MAX_S), 1),
+                      "seen": seen[::5], "resumed": resumed[::5], "file": name, "left_in_folder": left,
+                      "card": h.record_card_sentence(rec2.get("reason"), rec2.get("detail"))})
+        S.say("  K33 %s: %s/%s after %.1f s; rate %s; left %s" % (case, rec2.get("reason"), rec2.get("detail"), took,
+                                                                 mid, left))
+        if case == "nobytes":
+            S.check("nobytes: start_failed, no_bytes", rec2.get("reason") == "start_failed"
+                    and rec2.get("detail") == "no_bytes", "%s %s" % (rec2.get("reason"), rec2.get("detail")))
+            S.check("nobytes: removed when empty, kept with its bytes otherwise",
+                    (not left and not rec2.get("bytes")) or (left and left[0][1] > 0 and left[0][0] == name),
+                    str(left))
+        elif case == "nodata-first":
+            S.check("nodata-first: no_data at 120 s or later", rec2.get("reason") == "no_data" and took >= 120,
+                    "%s at %.1f s" % (rec2.get("reason"), took))
+            S.check("nodata-first: the file removed when empty, kept with its bytes otherwise",
+                    (not left and not rec2.get("bytes")) or (left and left[0][1] > 0 and left[0][0] == name),
+                    str(left))
+        else:
+            S.check("paused: a pause ends neither (no ending in 140 s)", not any(r[2] for r in seen), str(seen[-1]))
+        c.close()
+        S.extra_env = {}
+        ack(S)
+        clean_base(S, base)
+
+
 ROW_FUNCS = {"K1": row_K1, "K2": row_K2, "K3": row_K3, "K4": row_K4, "K6": row_K6, "K8": row_K8, "K9": row_K9,
              "K10": row_K10, "K13": row_K13, "K15": row_K15, "K16": row_K16, "K17": row_K17, "K18": row_K18,
              "K25": row_K25, "HOLD": row_HOLD,
              "K51": row_K51, "K49": row_K49, "K46": row_K46, "K50": row_K50, "K7": row_K7, "K14": row_K14,
              "K19": row_K19, "K27": row_K27, "K28": row_K28, "N1": row_N1, "N2": row_N2, "N4": row_N4,
-             "N5": row_N5, "N6": row_N6}
+             "N5": row_N5, "N6": row_N6,
+             "K5": row_K5, "K11": row_K11, "K12": row_K12, "K20": row_K20, "K21": row_K21, "K22": row_K22,
+             "K23": row_K23, "K26": row_K26, "K29": row_K29, "K30": row_K30, "K31": row_K31, "K33": row_K33}
 
 
 # --------------------------------------------------------- the hold (J1062)
@@ -3881,6 +5055,8 @@ def main(argv=None):
         ok = media_ready(a.media) or gen_media(a.media, MEDIA_SECONDS, print, env)
         ok = ok and (media_b_ready(a.media) or gen_media(os.path.join(a.media, MEDIA_B), MEDIA_B_SECONDS, print, env,
                                                           "testsrc", (660, 880)))
+        ok = ok and (media_audio_ready(a.media) or gen_audio(os.path.join(a.media, MEDIA_AUDIO),
+                                                             MEDIA_AUDIO_SECONDS, print, env))
         return 0 if ok else 1
     if a.stage == "net":
         refusal = rec_dir_refusal(load_helper(a.tree), a.rec_dir, os.environ.get("HOME", ""))
