@@ -115,7 +115,22 @@ CHANNELS = {
     "x-srt": ("53 X srt", "srt://%s:%d" % (PUB_IP, SRT_PORT), "", "srt", False),
     "x-rtsp": ("54 X rtsp", "rtsp://%s:%d/live/%s/%s/kanal54" % (PUB_IP, RTSP_PORT, USER, PASSWORD), "", "rtsp", False),
     "x-rtmp": ("55 X rtmp", "rtmp://%s:%d/live/kanal55" % (PUB_IP, RTMP_PORT), "", "rtmp", False),
+    # Step r2: a SECOND channel of each http kind, served from media B (another
+    # picture, two audio tracks), so a file's video packets say which channel
+    # they came from by their crc32 in each media's own table (K51, K7); and a
+    # channel whose every request is refused (K7's load that fails).
+    "hls-b": ("35 HLS B", BASE + "/live/%s/%s/kanal7765/index.m3u8" % (USER, PASSWORD),
+              "/live/%s/%s/kanal7765/" % (USER, PASSWORD), "hls", False),
+    "ts-b": ("36 TS B", BASE + "/live/%s/%s/kanal7766.ts" % (USER, PASSWORD),
+             "/live/%s/%s/kanal7766.ts" % (USER, PASSWORD), "ts", False),
+    "hls-dead": ("37 HLS dead", BASE + "/live/%s/%s/kanal7767/index.m3u8" % (USER, PASSWORD),
+                 "/live/%s/%s/kanal7767/" % (USER, PASSWORD), "hls", False),
 }
+# The routes served from media B, and the one that answers 404 to all.
+B_KEYS = (CHANNELS["hls-b"][2], CHANNELS["ts-b"][2])
+DEAD_KEYS = (CHANNELS["hls-dead"][2],)
+MEDIA_B = "b"          # media B's folder, under the media folder
+MEDIA_B_SECONDS = 120  # 60 segments, served in a loop
 # What the leak search looks for. SP1-7: a needle that is a common word
 # (`live`, `other`) matches the pinned format list on the player's command
 # line (`live_flv`) and ffprobe's JSON carries the file's own name, so the
@@ -124,7 +139,10 @@ CHANNELS = {
 NEEDLES = [USER, PASSWORD, LOGIN_B64, "UAmark7741", "refmark7751", XHDR, PUB_IP, "kanal7", "kanal5", "uinfo",
            "index.m3u8", "stream.ts", "sgmt"]
 JOURNAL_ID = "fc2e22bc6ee647b6b90729ab34a250b1"
-ROWS = ("K1", "K2", "K3", "K4", "K6", "K8", "K9", "K10", "K13", "K15", "K16", "K17", "K18", "K25", "HOLD")
+ROWS = ("K1", "K2", "K3", "K4", "K6", "K8", "K9", "K10", "K13", "K15", "K16", "K17", "K18", "K25", "HOLD",
+        # step r2: the stub's unmeasured answers, K51, and what the stub
+        # cannot show (N1 to N6; N3, a recorded track off and on, is K19's)
+        "K51", "K49", "K46", "K50", "K7", "K14", "K19", "K27", "K28", "N1", "N2", "N4", "N5", "N6")
 # The names a namespace or root built here must see; check-tree asks each.
 TOOLS = ("mpv", "ffmpeg", "ffprobe", "gdb", "unshare", "bwrap", "ip", "prlimit", "python3")
 MARK = ".made-by-record-rig"
@@ -205,15 +223,26 @@ def media_ready(media):
     return os.path.isfile(os.path.join(media, "table.json")) and len(glob.glob(os.path.join(media, "sgmt*.ts"))) >= 200
 
 
-def gen_media(media, seconds, say, env):
+def media_b_ready(media):
+    folder = os.path.join(media, MEDIA_B)
+    return os.path.isfile(os.path.join(folder, "table.json")) and len(glob.glob(os.path.join(folder, "sgmt*.ts"))) >= 50
+
+
+def gen_media(media, seconds, say, env, picture="testsrc2", tones=(440,)):
     """The fixture media, once: about 4 Mbit/s H.264 with AAC in 2 s MPEG-TS
     segments, a keyframe every 2 s, and the table of its video packets
-    (pts, size, crc32) that finds a recorded file's first frame by content."""
+    (pts, size, crc32) that finds a recorded file's first frame by content.
+    Media B (step r2) is another picture and two audio tracks, a tone each."""
     os.makedirs(media, mode=0o700, exist_ok=True)
     for old in glob.glob(os.path.join(media, "*")):
-        os.unlink(old)
+        if os.path.isfile(old):
+            os.unlink(old)
+    tone_inputs = []
+    for tone in tones:
+        tone_inputs += ["-f", "lavfi", "-i", "sine=frequency=%d:sample_rate=48000" % tone]
+    maps = [] if len(tones) == 1 else ["-map", "0:v"] + [x for n in range(len(tones)) for x in ("-map", "%d:a" % (n + 1))]
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-f", "lavfi", "-i",
-           "testsrc2=size=640x360:rate=25", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+           "%s=size=640x360:rate=25" % picture] + tone_inputs + maps + [
            "-vf", "noise=alls=12:allf=t", "-c:v", "libx264", "-preset", "ultrafast", "-b:v", "3700k",
            "-minrate", "3700k", "-maxrate", "3700k", "-bufsize", "3700k",
            "-x264-params", "nal-hrd=cbr:keyint=50:min-keyint=50:scenecut=0", "-pix_fmt", "yuv420p",
@@ -279,6 +308,9 @@ class Fixture:
         self.segs = sorted(glob.glob(os.path.join(media, "sgmt*.ts")))
         self.t0 = time.monotonic()
         self.ended = {}
+        self.segs_b = None
+        self.levers = {}
+        self.stalled_at = {}
         self.lock = threading.Lock()
         self.requests = []
         self.connections = 0
@@ -303,11 +335,36 @@ class Fixture:
     def cur(self):
         return int((time.monotonic() - self.t0) / SEG) + START
 
+    def segs_of(self, key):
+        if key in B_KEYS:
+            if self.segs_b is None:
+                self.segs_b = sorted(glob.glob(os.path.join(self.dir, MEDIA_B, "sgmt*.ts")))
+            return self.segs_b
+        return self.segs
+
     def seg_start(self, i):
         return self.t0 + (i - START) * SEG
 
-    def path(self, i):
-        return self.segs[i % len(self.segs)]
+    def path(self, i, key=""):
+        """Segment `i` of the route `key`: media B for its routes; with the
+        lever `back` on the route, the segment 60 before it (its timestamps
+        go back by 120 s with no discontinuity tag, step r2's N2)."""
+        segs = self.segs_of(key)
+        if self.levers.get(key) == "back":
+            i -= 60
+        return segs[i % len(segs)]
+
+    def lever(self, key, word):
+        """A route's lever (step r2): `seg404` (its segments answer 404),
+        `stall` (its playlist stands still; raw MPEG-TS stops sending),
+        `back`, `rst` (raw MPEG-TS: the connection reset mid-stream), or ''
+        to let go."""
+        with self.lock:
+            if word:
+                self.levers[key] = word
+                self.stalled_at[key] = self.cur() - 1
+            else:
+                self.levers.pop(key, None)
 
     def end(self, key):
         with self.lock:
@@ -368,6 +425,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 continue
             if auth and self.headers.get("Authorization", "") != "Basic " + LOGIN_B64:
                 return self.reply(401, [("WWW-Authenticate", 'Basic realm="rig"')], b"")
+            if key in DEAD_KEYS or fx.levers.get(key) in ("all404", "rst404"):
+                return self.reply(404, [], b"")
             rest = path[len(key):]
             if kind == "ts" and rest == "":
                 return self.stream_ts(key)
@@ -375,17 +434,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.reply(200, [("Content-Type", "application/vnd.apple.mpegurl"),
                                         ("Cache-Control", "no-cache")], self.media_playlist(key).encode())
             if kind == "hls" and rest.startswith("sgmt") and rest.endswith(".ts") and rest[4:-3].isdigit():
-                with open(fx.path(int(rest[4:-3])), "rb") as fh:
+                if fx.levers.get(key) == "seg404":
+                    return self.reply(404, [], b"")
+                with open(fx.path(int(rest[4:-3]), key), "rb") as fh:
                     return self.reply(200, [("Content-Type", "video/mp2t")], fh.read())
         return self.reply(404, [], b"")
 
     def media_playlist(self, key):
         fx = self.server.fx
         last = fx.ended.get(key, fx.cur() - 1)
+        if fx.levers.get(key) == "stall":
+            last = fx.stalled_at.get(key, last)
         first = max(0, last - WINDOW + 1)
         out = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:2", "#EXT-X-MEDIA-SEQUENCE:%d" % first]
         for i in range(first, last + 1):
-            if i and i % len(fx.segs) == 0:
+            if i and i % len(fx.segs_of(key)) == 0:
                 out.append("#EXT-X-DISCONTINUITY")
             out += ["#EXTINF:2.000,", "sgmt%05d.ts" % i]
         if key in fx.ended:
@@ -405,16 +468,25 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.close_connection = True
         try:
             i = fx.cur() - 1
-            with open(fx.path(i), "rb") as fh:
+            with open(fx.path(i, key), "rb") as fh:
                 self.wfile.write(fh.read())
             i += 1
             while key not in fx.ended:
-                with open(fx.path(i), "rb") as fh:
+                with open(fx.path(i, key), "rb") as fh:
                     data = fh.read()
                 start, sent = fx.seg_start(i), 0
                 while sent < len(data):
                     if key in fx.ended:
                         return
+                    if fx.levers.get(key) in ("rst", "rst404"):
+                        # A reset mid-stream (K27): linger 0, so the close
+                        # sends RST, not FIN.
+                        self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                        self.connection.close()
+                        return
+                    if fx.levers.get(key) == "stall":
+                        time.sleep(0.05)
+                        continue
                     frac = (time.monotonic() - start) / SEG
                     upto = len(data) if frac >= 1.0 else int(len(data) * max(0.0, frac)) // 188 * 188
                     if upto > sent:
@@ -1112,6 +1184,9 @@ class Rig:
 
     def serve(self, S):
         if self.fx is None:
+            if not media_b_ready(self.media):
+                gen_media(os.path.join(self.media, MEDIA_B), MEDIA_B_SECONDS, S.say,
+                          {"PATH": "/usr/bin", "LANG": "C.UTF-8", "HOME": self.home}, "testsrc", (660, 880))
             self.fx = Fixture(self.media, os.path.join(self.evid, "server-%s.jsonl" % S.stamp))
             self.parse(S)
         return self.fx
@@ -2113,9 +2188,1303 @@ def row_K25(rig, S):
     clean_base(S, base)
 
 
+# ------------------------------------------------------------ step r2
+#
+# The stub's unmeasured answers measured on mpv (10.5's second table: K46,
+# K49, K50, K7, K14, K19, K27, K28), K51 (J1036: a load after the keeper's
+# read of the id), and what the stub cannot show (N1 to N6). Each row writes
+# the raw lines every connection got, with their times, into its transcript;
+# the comparison with the stub's fixture is the hand-back's.
+
+def rel_lines(c, since):
+    """A connection's lines from `since` on, as (seconds after, line)."""
+    with c.cv:
+        return [(round(t - since, 4), o) for t, o in c.lines if t >= since]
+
+
+def word(obj):
+    """A line, short: an event with its reason, or a reply's id and word."""
+    if "event" in obj:
+        extra = obj.get("reason") or obj.get("name") or ""
+        return obj["event"] + ("(%s)" % extra if extra else "")
+    if "request_id" in obj:
+        data = obj.get("data")
+        shown = "" if data is None else ":" + json.dumps(data)[:60]
+        return "#%s %s%s" % (obj.get("request_id"), obj.get("error"), shown)
+    return json.dumps(obj)[:80]
+
+
+def words(c, since):
+    return ["%+.3f %s" % (t, word(o)) for t, o in rel_lines(c, since)]
+
+
+def file_facts(S, path):
+    """A target's size, its 262,144-byte remainder, and whether the player
+    holds it."""
+    if not os.path.exists(path):
+        return {"exists": False}
+    size = os.path.getsize(path)
+    player = S.pid("player")
+    held = path in (fd_targets(player) or []) if player else False
+    return {"exists": True, "size": size, "rest": size % 262144, "held": held,
+            "blocks512": os.stat(path).st_blocks}
+
+
+def wait_released(S, path, seconds=5.0):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        facts = file_facts(S, path)
+        if not facts.get("held"):
+            return facts
+        time.sleep(0.05)
+    return file_facts(S, path)
+
+
+def dump_start(rig, c):
+    """Where the keeper would start a dump now (record_dump_start), or
+    five seconds back clamped into the last range when the picture is past
+    its end (BR1-2's live edge); and what was read."""
+    h = rig.helper_mod
+    pos = c.get("time-pos")
+    cache = c.get("demuxer-cache-state")
+    start = h.record_dump_start(pos, cache)
+    if start is None and isinstance(cache, dict) and cache.get("seekable-ranges") and isinstance(pos, (int, float)):
+        last = cache["seekable-ranges"][-1]
+        start = max(float(last["start"]), min(float(pos), float(last["end"])) - h.RECORD_BACK_S)
+    return start, pos, cache
+
+
+def ready_back(rig, S, c, seconds=40.0):
+    """Wait until the keeper's own start rule finds RECORD_BACK_S behind
+    the picture; a picture past the range's end is sought 3 s back (r1's
+    retry, BR1-2). -> (start, pos) or (None, pos)."""
+    h = rig.helper_mod
+    deadline = time.monotonic() + seconds
+    pos = None
+    while time.monotonic() < deadline:
+        pos = c.get("time-pos")
+        cache = c.get("demuxer-cache-state")
+        start = h.record_dump_start(pos, cache)
+        if start is not None and pos - start >= h.RECORD_BACK_S - 0.05:
+            return start, pos
+        ranges = cache.get("seekable-ranges") if isinstance(cache, dict) else None
+        if start is None and ranges and isinstance(pos, (int, float)) and pos > ranges[-1].get("end", pos):
+            c.ask(["seek", "-3", "relative"])
+        time.sleep(0.4)
+    return None, pos
+
+
+def raw_dump(rig, c, path):
+    start, pos, cache = dump_start(rig, c)
+    rid = c.send(["dump-cache", "%.3f" % (start if start is not None else 0.0), "no", path], is_async=True)
+    return rid, {"start": start, "pos": pos,
+                 "ranges": [(r.get("start"), r.get("end")) for r in (cache or {}).get("seekable-ranges") or []]
+                 if isinstance(cache, dict) else cache}
+
+
+def bare_load(rig, S, name, on_write=None, client=None, jot=None):
+    """Another client's load of channel `name`: the SHIPPING pieces of a
+    zap (the build gate, the load's token at the relay, the per-file
+    options) with none of its recording step, so no intent and no stop
+    message; the loadfile line's write is timed by `on_write`. -> a dict:
+    the new entry id, the loader's own lines, the client (left open)."""
+    h = rig.helper_mod
+    target = h.player_target(S.ids[name], "", S.cache)
+    lines = []
+
+    def note(text):
+        lines.append((time.monotonic(), text))
+        S.log("LOADR", name=name, line=text)
+    if client is None:
+        client = h.MpvIpc(S.sock, 5.0)
+        client.connect()
+        client.sock = LoggedSock(client.sock, jot or note, b'"loadfile"', on_write)
+    out = {"client": client, "lines": lines, "entry": None, "error": None}
+    try:
+        peer = h.feed_gate(client)
+        proxy, _port = h.relay_register(S.sock, target, peer)
+        options = h.channel_load_options(target, h.default_user_agent(client), proxy)
+        data = client.command("loadfile", target["url"], "replace", -1, options)
+        out["entry"] = data.get("playlist_entry_id") if isinstance(data, dict) else None
+    except h.HelperError as error:
+        out["error"] = error.message
+    return out
+
+
+def load_back(rig, S, name):
+    """Back to `name` by another client's load, its client closed."""
+    got = bare_load(rig, S, name)
+    got["client"].close()
+    return got
+
+
+_HOLDS = [0]
+
+
+def held_job(rig, S, name, base, hold="", start_hold="", fifo=False, start_fifo=False):
+    """The shipping start verb in a process of the rig's own, its keeper the
+    shipping class held at `hold` and the verb itself at `start_hold`
+    (J1062). -> (the control folder, the process)."""
+    _HOLDS[0] += 1
+    ctl = os.path.join(rig.work, "hold-%s-%d" % (S.stamp, _HOLDS[0]))
+    os.mkdir(ctl, 0o700)
+    if fifo:
+        os.mkfifo(os.path.join(ctl, "go.fifo"), 0o600)
+    if start_fifo:
+        os.mkfifo(os.path.join(ctl, "go-start.fifo"), 0o600)
+    job = {"tree": rig.tree, "sock": S.sock, "id": S.ids[name], "name": TITLE + CHANNELS[name][0],
+           "record_dir": base, "hold": hold, "start_hold": start_hold, "ctl": ctl}
+    proc = subprocess.Popen([sys.executable, "-I", "-B", RIG, "held-start", json.dumps(job)], stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=S.env(), preexec_fn=no_core)
+    return ctl, proc
+
+
+def wait_path(path, seconds, proc=None):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if os.path.exists(path):
+            return True
+        if proc is not None and proc.poll() is not None:
+            return os.path.exists(path)
+        time.sleep(0.005)
+    return os.path.exists(path)
+
+
+def let_go(ctl, name="go.fifo", seconds=5.0):
+    """One byte down the hold's fifo once its reader is there; -> the time
+    it was written, or None."""
+    fifo = os.path.join(ctl, name)
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            fd = os.open(fifo, os.O_WRONLY | os.O_NONBLOCK)
+        except OSError:
+            time.sleep(0.0005)
+            continue
+        try:
+            os.write(fd, b"g")
+            return time.monotonic()
+        finally:
+            os.close(fd)
+    return None
+
+
+def finish_held(S, proc, timeout=40):
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        out, err = proc.communicate(timeout=10)
+    S.log("NOTE", held_out=out, held_err=err[-3000:])
+    try:
+        return json.loads(out.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        return {}
+
+
+def read_notes(ctl, name="keeper.out"):
+    """The hold's written lines, as (time, text)."""
+    out = []
+    try:
+        with open(os.path.join(ctl, name), errors="replace") as fh:
+            for line in fh:
+                head, _, text = line.rstrip("\n").partition(" ")
+                try:
+                    out.append((float(head), text))
+                except ValueError:
+                    out.append((None, line.rstrip("\n")))
+    except OSError:
+        pass
+    return out
+
+
+def ack(S):
+    record = S.record_file() or {}
+    if record.get("state") == "ended" and record.get("token"):
+        S.helper_run(["player", "record", "ack", "--socket", S.sock], ["--token", record["token"]])
+    if S.record_file() is not None and (S.record_file() or {}).get("state") == "ended":
+        os.unlink(os.path.join(S.runtime, "omarchy-iptv", "mpv.sock.rec.json"))
+
+
+def tables(rig):
+    """Media A's and media B's video packet hashes."""
+    if not hasattr(rig, "_ab"):
+        sets = []
+        for folder in (rig.media, os.path.join(rig.media, MEDIA_B)):
+            with open(os.path.join(folder, "table.json")) as fh:
+                sets.append(set(row[2] for row in json.load(fh)))
+        rig._ab = (sets[0] - sets[1], sets[1] - sets[0])
+    return rig._ab
+
+
+def classify(rig, S, path, tag):
+    """Whose video packets a recorded file holds, by their crc32 in media
+    A's and media B's tables (the PIDs and the service name do not survive:
+    mpv remuxes the cache through its own muxer, so they are its own)."""
+    res = file_facts(S, path)
+    if not res.get("exists") or not res.get("size"):
+        return res
+    if S.mode == "stub":
+        res["content"] = "the stub's bytes carry no channel"
+        return res
+    out = S.evidence("ffprobe-%s-ab.json" % tag)
+    ended, text = ffprobe(["-show_entries", "packet=codec_type,stream_index,size,data_hash:stream=index,codec_type",
+                           "-show_data_hash", "crc32", "-of", "json", path], out, S.env())
+    a_set, b_set = tables(rig)
+    try:
+        data = json.loads(text)
+    except ValueError:
+        data = {}
+    count = {"a": [0, 0], "b": [0, 0], "unknown": [0, 0], "audio": [0, 0]}
+    order = []
+    for p in data.get("packets", []):
+        if p.get("codec_type") != "video":
+            count["audio"][0] += 1
+            count["audio"][1] += int(p.get("size", 0))
+            continue
+        who = "a" if p.get("data_hash") in a_set else "b" if p.get("data_hash") in b_set else "unknown"
+        count[who][0] += 1
+        count[who][1] += int(p.get("size", 0))
+        if not order or order[-1][0] != who:
+            order.append([who, 0])
+        order[-1][1] += 1
+    res.update({"ffprobe": ended, "streams": [s.get("codec_type") for s in data.get("streams", [])],
+                "video_a": count["a"], "video_b": count["b"], "video_unknown": count["unknown"],
+                "audio": count["audio"], "order": " ".join("%s*%d" % (w, n) for w, n in order)})
+    return res
+
+
+def k51_once(rig, S, kind, A, B, delay, n, base):
+    """One run of K51: the keeper (the shipping class, held after its id
+    read) and another client's load of B, the dump let go `delay` ms after
+    the loadfile line was written."""
+    row = {"kind": kind, "delay_ms": delay, "run": n + 1}
+    c = S.conn("k51-look", quiet=True)
+    start, pos = ready_back(rig, S, c)
+    entry_before = c.get("playlist/0/id")
+    stash = c.get(rig.helper_mod.USER_DATA_STASH)
+    c.close()
+    row["before"] = {"start": start, "pos": pos, "entry": entry_before,
+                     "stash": {k: stash.get(k) for k in ("id", "entryId")} if isinstance(stash, dict) else stash}
+    if start is None:
+        row["result"] = "no range behind the picture"
+        return row
+    listener = S.conn("k51-listen")
+    ctl, proc = held_job(rig, S, A, base, hold="keeper:before-dump", fifo=True)
+    if not wait_path(os.path.join(ctl, "held"), 25, proc):
+        row["result"] = "the keeper never reached its hold"
+        row["reply"] = finish_held(S, proc)
+        listener.close()
+        shutil.rmtree(ctl, ignore_errors=True)
+        ack(S)
+        return row
+    loaded = {}
+    written = threading.Event()
+
+    def on_write(when):
+        loaded["t"] = when
+        written.set()
+
+    def loader():
+        loaded.update(bare_load(rig, S, B, on_write))
+    th = threading.Thread(target=loader, daemon=True)
+    th.start()
+    if not written.wait(10):
+        row["result"] = "the load was never written"
+    if delay:
+        time.sleep(delay / 1000.0)
+    t_go = let_go(ctl)
+    th.join(15)
+    reply = finish_held(S, proc)
+    rec = wait_state(S, ("ended",), 25) or {}
+    time.sleep(0.5)
+    notes = read_notes(ctl)
+    t_load = loaded.get("t")
+    sent = [t for t, x in notes if t and x.startswith("SEND") and '"dump-cache"' in x and '""' not in x]
+    stops = [t for t, x in notes if t and x.startswith("SEND") and '"dump-cache"' in x and '""' in x]
+    got = [(round((t - t_load) * 1000, 2) if t_load else None, x[5:]) for t, x in notes
+           if t and x.startswith("RECV") and (not sent or t >= sent[0])]
+    path = os.path.join(base, "omarchy-iptv", rec.get("file") or "") if rec.get("file") else ""
+    row.update({
+        "gap_ms": round((sent[0] - t_load) * 1000, 2) if sent and t_load else None,
+        "go_ms": round((t_go - t_load) * 1000, 2) if t_go and t_load else None,
+        "stop_ms": round((stops[0] - t_load) * 1000, 2) if stops and t_load else None,
+        "reply": {"ok": reply.get("ok"), "state": reply.get("state"), "code": rcode(reply)},
+        "record": {k: rec.get(k) for k in ("state", "reason", "detail", "bytes", "file")},
+        "loader_entry": loaded.get("entry"), "loader_error": loaded.get("error"),
+        "keeper_after_dump": got[:20],
+        "listener": words(listener, t_load or 0)[:30],
+        "file": classify(rig, S, path, "k51-%s-%d-%d" % (kind, delay, n + 1)) if path else {"exists": False},
+    })
+    row["result"] = "ran"
+    listener.close()
+    if loaded.get("client"):
+        loaded["client"].close()
+    if path and os.path.exists(path):
+        S.unlink(path)
+    shutil.rmtree(ctl, ignore_errors=True)
+    ack(S)
+    # back to A through `player start`, the service's zap, which writes the
+    # stash: a start after a load with none is refused `changed` (J1027)
+    S.start(A)
+    S.wait_playing()
+    return row
+
+
+def row_K51(rig, S):
+    """K51 (J1036): the keeper's read of `playlist/0/id`, then another
+    client's load, then the dump 0, 5, 50 and 500 ms after the loadfile line
+    was written; HLS and raw MPEG-TS; ten runs each at the real player, one
+    each at the stub. The file is judged by content: media B's packets."""
+    base = rig.base("k51")
+    runs = 10 if S.mode == "real" else 1
+    table = []
+    for kind, A, B in (("hls", "hls-path", "hls-b"), ("ts", "ts-path", "ts-b")):
+        if not S.play(A, settle=8):
+            S.check("%s: the channel plays" % kind, False)
+            continue
+        for delay in (0, 5, 50, 500):
+            for n in range(runs):
+                row = k51_once(rig, S, kind, A, B, delay, n, base)
+                table.append(row)
+                S.log("K51", run=row)
+                f = row.get("file") or {}
+                S.say("  K51 %s %4d ms run %2d: gap %s ms, %s/%s, kept %s, size %s, A %s, B %s, ?%s; %s" % (
+                    kind, delay, n + 1, row.get("gap_ms"), (row.get("record") or {}).get("reason"),
+                    (row.get("record") or {}).get("detail"), f.get("exists"), f.get("size"), f.get("video_a"),
+                    f.get("video_b"), f.get("video_unknown"), row.get("result")))
+        S.player_stop()
+    S.note("k51_table", table)
+    ran = [r for r in table if r.get("result") == "ran"]
+    S.check("every run reached its dump and its ending", len(ran) == len(table) and bool(table),
+            "%d of %d" % (len(ran), len(table)))
+    S.check("every run's record ended", all((r.get("record") or {}).get("state") == "ended" for r in ran))
+    clean_base(S, base)
+
+
+# -- K49: what the helper never sends
+
+def row_K49(rig, S):
+    """K49 (J1034): the player's own answers, once each, to what the helper
+    never sends: a dump without `async`; a position that is no number; a
+    relative name; an end other than `no`; a `.mkv` name; then, on an idle
+    player, a dump, `playlist/0/id` and the first load (its lines)."""
+    base = rig.base("k49")
+    folder = os.path.join(base, "f")
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    if not S.play("hls-path", settle=10):
+        return S.check("the channel plays", False)
+    c = S.conn("k49")
+    o = S.conn("k49-other")
+    out = {}
+
+    def stop_all(label):
+        t = time.monotonic()
+        rid = o.send(["dump-cache", "0", "no", ""], is_async=True)
+        o.wait(rid, 3.0)
+        time.sleep(0.5)
+        return words(c, t) + ["other: " + x for x in words(o, t)]
+
+    # 1. no async field
+    path = os.path.join(folder, "noasync.ts")
+    t = time.monotonic()
+    start, _pos, _cache = dump_start(rig, c)
+    rid = c.send(["dump-cache", "%.3f" % start, "no", path])
+    early = c.wait(rid, 3.0)
+    facts = file_facts(S, path)
+    t2 = time.monotonic()
+    rid2 = c.send(["get_property", "time-pos"])
+    blocked = c.wait(rid2, 2.0)
+    out["no-async"] = {"lines_3s": words(c, t), "file_at_3s": facts,
+                       "same_connection_answers": blocked is not None, "after_stop": stop_all("no-async"),
+                       "file_after": wait_released(S, path), "lines": words(c, t)}
+    S.unlink(path)
+    # 2. a position that is no number
+    path = os.path.join(folder, "soon.ts")
+    t = time.monotonic()
+    rid = c.send(["dump-cache", "soon", "no", path], is_async=True)
+    c.wait(rid, 2.0)
+    time.sleep(1)
+    out["no-number"] = {"lines": words(c, t), "file": file_facts(S, path)}
+    if os.path.exists(path):
+        out["no-number"]["after_stop"] = stop_all("no-number")
+        S.unlink(path)
+    # 3. a relative name
+    player = S.pid("player")
+    try:
+        cwd = os.readlink("/proc/%d/cwd" % player)
+    except OSError:
+        cwd = ""
+    rel = "k49-relative-%d.ts" % os.getpid()
+    t = time.monotonic()
+    rid = c.send(["dump-cache", "%.3f" % dump_start(rig, c)[0], "no", rel], is_async=True)
+    c.wait(rid, 2.0)
+    time.sleep(1)
+    landed = os.path.join(cwd, rel) if cwd else ""
+    out["relative"] = {"player_cwd": cwd, "lines": words(c, t), "in_cwd": file_facts(S, landed) if landed else {}}
+    out["relative"]["after_stop"] = stop_all("relative")
+    if landed and os.path.exists(landed):
+        S.unlink(landed)
+    # 4. an end other than `no`
+    path = os.path.join(folder, "end.ts")
+    start = dump_start(rig, c)[0]
+    t = time.monotonic()
+    rid = c.send(["dump-cache", "%.3f" % start, "%.3f" % (start + 3.0), path], is_async=True)
+    answer = c.wait(rid, 10.0)
+    time.sleep(2.0)
+    out["end-not-no"] = {"lines": words(c, t), "answered_by_itself": answer is not None,
+                         "file": wait_released(S, path), "requested": [start, start + 3.0]}
+    if answer is None:
+        out["end-not-no"]["after_stop"] = stop_all("end")
+    S.unlink(path)
+    # 5. an extension other than .ts
+    path = os.path.join(folder, "other.mkv")
+    t = time.monotonic()
+    rid = c.send(["dump-cache", "%.3f" % dump_start(rig, c)[0], "no", path], is_async=True)
+    c.wait(rid, 3.0)
+    facts = file_facts(S, path)
+    out["mkv"] = {"lines_3s": words(c, t), "file_at_3s": facts}
+    out["mkv"]["after_stop"] = stop_all("mkv")
+    out["mkv"]["file_after"] = wait_released(S, path)
+    if os.path.exists(path):
+        with open(path, "rb") as fh:
+            out["mkv"]["first_bytes"] = fh.read(4).hex()
+        S.unlink(path)
+    # 6..8: an idle player. Under the launch argv's --idle=once another
+    # client's `stop` QUITS the player; written down, then the player is
+    # started again through a launcher that appends --idle=yes.
+    t = time.monotonic()
+    o.ask(["stop"])
+    time.sleep(1.0)
+    out["stop-under-idle-once"] = {"lines": words(c, t), "other": words(o, t), "holder_closed": c.eof_at is not None,
+                                   "player_alive": bool(S.pid("player"))}
+    c.close()
+    o.close()
+    S.player_stop()
+    S.gone(5)
+    if not S.play("hls-path", settle=6, path_first=rig.launcher(S.mode, "idle=yes") if S.mode == "real" else ""):
+        S.check("the channel plays under --idle=yes", False)
+        return
+    c = S.conn("k49")
+    o = S.conn("k49-other")
+    t = time.monotonic()
+    if S.mode == "stub":
+        S.control("idle")
+    else:
+        o.ask(["stop"])
+    time.sleep(1.0)
+    out["stop-to-idle"] = {"lines": words(c, t), "other": words(o, t), "idle_active": c.get("idle-active"),
+                           "player_alive": bool(S.pid("player"))}
+    path = os.path.join(folder, "idle.ts")
+    t = time.monotonic()
+    rid = c.send(["dump-cache", "10.000", "no", path], is_async=True)
+    c.wait(rid, 3.0)
+    out["idle-dump"] = {"lines": words(c, t), "file": file_facts(S, path)}
+    if os.path.exists(path):
+        out["idle-dump"]["after_stop"] = stop_all("idle")
+        S.unlink(path)
+    t = time.monotonic()
+    rid = c.send(["get_property", "playlist/0/id"])
+    c.wait(rid, 3.0)
+    out["idle-entry-id"] = {"lines": words(c, t)}
+    t = time.monotonic()
+    got = bare_load(rig, S, "hls-path")
+    time.sleep(4.0)
+    loader = got["client"]
+    out["idle-first-load"] = {"entry": got.get("entry"), "error": got.get("error"),
+                              "loader_lines": ["%+.3f %s" % (x - t, y[:160]) for x, y in got["lines"]],
+                              "listener": words(c, t), "other": words(o, t)}
+    loader.close()
+    c.close()
+    o.close()
+    for key, value in out.items():
+        S.note(key, value)
+        S.say("  K49 %s: %s" % (key, json.dumps(value, default=str)[:900]))
+    S.check("every case was asked and answered or timed", len(out) == 10, str(sorted(out)))
+    clean_base(S, base)
+
+
+# -- K46: a stop message with no dump running
+
+def picture_cache(c):
+    a = c.get("time-pos")
+    st = c.get("demuxer-cache-state") or {}
+    return {"time-pos": a, "cache-end": st.get("cache-end") if isinstance(st, dict) else None,
+            "ranges": [(r.get("start"), r.get("end")) for r in (st.get("seekable-ranges") or [])]
+            if isinstance(st, dict) else st}
+
+
+def untouched(rig, S, c, folder, label):
+    """After a stop message: the picture moves, the cache's end moves, and a
+    dump started right after records and answers success at its stop."""
+    one = picture_cache(c)
+    time.sleep(2.6)       # past one 2 s segment: an HLS cache's end moves a segment at a time
+    two = picture_cache(c)
+    path = os.path.join(folder, "after-%s.ts" % label)
+    t = time.monotonic()
+    rid, _info = raw_dump(rig, c, path)
+    early = c.wait(rid, 0.3)
+    time.sleep(4.0)
+    grown = file_facts(S, path)
+    rid2 = c.send(["dump-cache", "0", "no", ""], is_async=True)
+    c.wait(rid2, 3.0)
+    c.wait(rid, 3.0)
+    lines = words(c, t)
+    S.unlink(path)
+    ok = (isinstance(one["time-pos"], (int, float)) and isinstance(two["time-pos"], (int, float))
+          and two["time-pos"] > one["time-pos"] and (two["cache-end"] or 0) > (one["cache-end"] or 0)
+          and early is None and grown.get("size", 0) > 0)
+    return ok, {"before": one, "after": two, "dump_after": grown, "dump_lines": lines}
+
+
+def row_K46(rig, S):
+    """K46 (J1018, J1025): `dump-cache` with an empty name with no dump
+    running -- on a file never dumped, right before a dump, after a dump
+    has ended, and after the holder's connection closed under a dead
+    keeper's record -- its reply, and that the picture, the cache and a dump
+    started right after are untouched; then `player record stop` on a
+    record that reads `creating` (the start verb held there, J1062)."""
+    base = rig.base("k46")
+    folder = os.path.join(base, "f")
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    if not S.play("hls-path", settle=10):
+        return S.check("the channel plays", False)
+    c = S.conn("k46")
+    for case in ("never-dumped", "before-a-dump", "after-a-dump-ended", "holder-gone"):
+        if case == "after-a-dump-ended":
+            path = os.path.join(folder, "ended.ts")
+            rid, _ = raw_dump(rig, c, path)
+            time.sleep(3)
+            r2 = c.send(["dump-cache", "0", "no", ""], is_async=True)
+            c.wait(r2, 3)
+            c.wait(rid, 3)
+            wait_released(S, path)
+            S.unlink(path)
+        if case == "holder-gone":
+            h2 = S.conn("k46-holder")
+            path = os.path.join(folder, "gone.ts")
+            raw_dump(rig, h2, path)
+            time.sleep(3)
+            h2.close()
+            time.sleep(1.0)
+            gone_facts = file_facts(S, path)
+            S.unlink(path)
+        t = time.monotonic()
+        rid = c.send(["dump-cache", "0", "no", ""], is_async=True)
+        answer = c.wait(rid, 3.0)
+        time.sleep(0.5)
+        lines = words(c, t)
+        if case == "before-a-dump":
+            path = os.path.join(folder, "right-after.ts")
+            rid3, _ = raw_dump(rig, c, path)
+            early = c.wait(rid3, 0.3)
+            time.sleep(3)
+            facts = file_facts(S, path)
+            r4 = c.send(["dump-cache", "0", "no", ""], is_async=True)
+            c.wait(r4, 3)
+            c.wait(rid3, 3)
+            S.note("before-a-dump-then-dump", {"early": early, "file": facts})
+            S.unlink(path)
+        ok, facts = untouched(rig, S, c, folder, case)
+        S.note(case, {"answer": answer, "lines": lines, "untouched": facts,
+                      "holder_gone_file": gone_facts if case == "holder-gone" else None})
+        S.say("  K46 %s: %s" % (case, lines))
+        S.check("%s: answered" % case, answer is not None, str(answer))
+        S.check("%s: the picture, the cache and a dump right after untouched" % case, ok, str(facts)[:400])
+    c.close()
+    # the verb's half: `player record stop` over a record that reads creating
+    rbase = rig.base("k46rec")
+    ctl, proc = held_job(rig, S, "hls-path", rbase, start_hold="start:creating")
+    if not S.check("the start verb stops at start:creating", wait_path(os.path.join(ctl, "held-start"), 25, proc)):
+        S.log("NOTE", start_out=read_notes(ctl, "start.out"))
+        finish_held(S, proc)
+        return
+    rec0 = S.record_file() or {}
+    stopper = {}
+
+    def stop_verb():
+        stopper["t0"] = time.monotonic()
+        stopper["reply"] = S.rec_stop()
+        stopper["t1"] = time.monotonic()
+    th = threading.Thread(target=stop_verb, daemon=True)
+    th.start()
+    intent_seen = wait_path_glob(os.path.join(S.runtime, "omarchy-iptv", "mpv.sock.rec.intent*"), 10)
+    time.sleep(0.5)
+    with open(os.path.join(ctl, "go-start"), "w"):
+        pass
+    t_go = time.monotonic()
+    th.join(40)
+    reply = finish_held(S, proc)
+    stop = stopper.get("reply") or {}
+    rec = stop.get("record") or {}
+    files = tree_files(rbase)
+    knotes = read_notes(ctl)
+    dumps = [x for _t, x in knotes if x.startswith("SEND") and '"dump-cache"' in x]
+    S.note("creating", {"record_at_hold": {k: rec0.get(k) for k in ("state", "file")}, "intent_seen": intent_seen,
+                        "stop_seconds": round(stopper.get("t1", 0) - stopper.get("t0", 0), 3),
+                        "stop_after_let_go": round(stopper.get("t1", 0) - t_go, 3), "stop_reply": stop,
+                        "start_reply": reply, "files_left": files, "keeper_dumps": dumps,
+                        "keeper_hooks": [x for _t, x in knotes if x.startswith("hook")]})
+    S.check("held: the record reads creating", rec0.get("state") == "creating", str(rec0.get("state")))
+    S.check("the stop verb wrote its intent while the start was held", intent_seen)
+    S.check("the record ends stopped, and the stop verb prints it", rec.get("reason") == "stopped"
+            and stop.get("state") == "ended", "%s %s" % (rec.get("reason"), stop.get("state")))
+    S.check("the keeper sent no dump", not dumps, str(dumps))
+    S.check("the empty file is removed", not files, str(files))
+    S.check("the reply says nothing was recorded (no bytes)", not rec.get("bytes"), str(rec.get("bytes")))
+    shutil.rmtree(ctl, ignore_errors=True)
+    ack(S)
+    clean_base(S, base)
+    clean_base(S, rbase)
+
+
+def wait_path_glob(pattern, seconds):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if glob.glob(pattern):
+            return True
+        time.sleep(0.01)
+    return False
+
+
+# -- K50: a cache state that cannot be used
+
+def poll_cache(S, seconds, label, interval=0.004):
+    """`demuxer-cache-state` asked as fast as one connection answers for
+    `seconds`: how many answers of each kind."""
+    c = S.conn("k50-" + label, quiet=True)
+    kinds = {}
+    odd = []
+    deadline = time.monotonic() + seconds
+    asked = 0
+    while time.monotonic() < deadline:
+        rid = c.send(["get_property", "demuxer-cache-state"])
+        reply = c.wait(rid, 2.0)
+        asked += 1
+        if reply is None:
+            kind = "no answer"
+        elif reply.get("error") != "success":
+            kind = "error:" + str(reply.get("error"))
+        else:
+            kind = "object" if isinstance(reply.get("data"), dict) else "success:" + type(reply.get("data")).__name__
+        kinds[kind] = kinds.get(kind, 0) + 1
+        if kind != "object" and len(odd) < 10:
+            odd.append({"t": round(time.monotonic() - (deadline - seconds), 3), "reply": reply})
+        with c.cv:
+            c.lines = []
+        time.sleep(interval)
+    c.close()
+    return {"asked": asked, "kinds": kinds, "odd": odd}
+
+
+def row_K50(rig, S):
+    """K50 (J1029, J1034): whether mpv answers `demuxer-cache-state` with an
+    error or with a value that is no object while a file plays and while a
+    dump runs. Tried: asked as fast as a connection answers while a file
+    plays; through a load (the window between the old file's end and the
+    new file's demuxer); while a dump runs; with `cache` set to no at
+    runtime; and on an idle player. At the stub, its two levers."""
+    base = rig.base("k50")
+    if not S.play("hls-path", settle=8):
+        return S.check("the channel plays", False)
+    out = {}
+    if S.mode == "stub":
+        for lever in ("cache-error", "cache-junk"):
+            S.control(lever)
+            time.sleep(0.3)
+            out[lever] = poll_cache(S, 1.0, lever)
+            S.control("cache-answer")
+        out["playing"] = poll_cache(S, 2.0, "playing")
+    else:
+        out["playing"] = poll_cache(S, 6.0, "playing")
+        res = {}
+        th = threading.Thread(target=lambda: res.update(poll_cache(S, 6.0, "load")), daemon=True)
+        th.start()
+        time.sleep(1.0)
+        got = load_back(rig, S, "hls-b")
+        th.join(10)
+        out["through-a-load"] = dict(res, entry=got.get("entry"))
+        time.sleep(6)
+        c = S.conn("k50-dump")
+        path = os.path.join(base, "k50.ts")
+        rid, _ = raw_dump(rig, c, path)
+        out["while-a-dump-runs"] = poll_cache(S, 5.0, "dump")
+        r2 = c.send(["dump-cache", "0", "no", ""], is_async=True)
+        c.wait(r2, 3)
+        c.wait(rid, 3)
+        S.unlink(path)
+        t = time.monotonic()
+        c.ask(["set_property", "cache", "no"])
+        out["cache-no"] = poll_cache(S, 3.0, "cache-no")
+        out["cache-no"]["set"] = words(c, t)
+        c.ask(["set_property", "cache", "auto"])
+        c.close()
+        for key, value in out.items():
+            S.note(key, value)
+        # An idle player: --idle=once quits at mpv's own `stop` (K49), so
+        # through a launcher that appends --idle=yes.
+        S.player_stop()
+        S.gone(5)
+        if S.play("hls-path", settle=4, path_first=rig.launcher(S.mode, "idle=yes")):
+            c = S.conn("k50-idle")
+            c.ask(["stop"])
+            time.sleep(1)
+            out["idle"] = poll_cache(S, 2.0, "idle")
+            c.close()
+    for key, value in out.items():
+        S.note(key, value)
+        S.say("  K50 %s: %s" % (key, json.dumps({k: value.get(k) for k in ("asked", "kinds")})))
+    S.check("asked in every state", bool(out))
+    clean_base(S, base)
+
+
+# -- K7: a zap
+
+def lock_watch(S, stop_at, found):
+    """Every 2 ms: which processes of the helper hold the record lock open."""
+    lock = os.path.join(S.runtime, "omarchy-iptv", "mpv.sock.rec")
+    intent = os.path.join(S.runtime, "omarchy-iptv", "mpv.sock.rec.intent")
+    while not stop_at[0]:
+        for pid in proc_ids():
+            argv = cmdline(pid)
+            if not argv or not any(os.path.basename(a) == "omarchy-iptv" for a in argv):
+                continue
+            what = " ".join(argv[argv.index(next(a for a in argv if os.path.basename(a) == "omarchy-iptv")) + 1:][:3])
+            if (fd_targets(pid) or []).count(lock):
+                found.setdefault("lock", []).append((round(time.monotonic(), 3), pid, what))
+        if glob.glob(intent + "*") and "intent" not in found:
+            found["intent"] = round(time.monotonic(), 4)
+        time.sleep(0.002)
+
+
+def row_K7(rig, S):
+    """K7 (S6; J996, J999, J1016, J1039): a zap through the helper's `play`
+    while recording: the record's word, the lock never opened by the load,
+    the first file holds no packet of the second channel; a zap whose load
+    fails after the stop; and another client's load while a raw client
+    holds a dump: the LOADER's own lines (the stub's unmeasured answer)."""
+    for case in ("zap", "zap-fails"):
+        base = rig.base("k7")
+        if not S.play("hls-path", settle=8):
+            S.check("%s: the channel plays" % case, False)
+            continue
+        S.rec_start("hls-path", base)
+        if (wait_state(S, ("recording",), 15) or {}).get("state") != "recording":
+            S.check("%s: it records" % case, False)
+            continue
+        time.sleep(4)
+        listener = S.conn("k7-listen")
+        found, stop_at = {}, [False]
+        th = threading.Thread(target=lock_watch, args=(S, stop_at, found), daemon=True)
+        th.start()
+        t = time.monotonic()
+        reply = S.start("hls-b" if case == "zap" else "hls-dead")   # the service's zap
+        rc = reply.get("ok")
+        rec = ended_record(S, 20) or {}
+        time.sleep(1)
+        stop_at[0] = True
+        th.join(5)
+        path = os.path.join(base, "omarchy-iptv", rec.get("file") or "") if rec.get("file") else ""
+        facts = classify(rig, S, path, "k7-" + case) if path else {"exists": False}
+        play_locks = [x for x in found.get("lock", []) if x[2].startswith("player start")]
+        S.note(case, {"play_rc": rc, "play_reply": {k: reply.get(k) for k in ("ok", "error", "record")},
+                      "record": {k: rec.get(k) for k in ("reason", "detail", "bytes", "file")},
+                      "intent_at": (found.get("intent") or 0) - t if found.get("intent") else None,
+                      "lock_holders": found.get("lock", [])[:5] + found.get("lock", [])[-5:],
+                      "listener": words(listener, t)[:30], "file": facts})
+        S.check("%s: the record reads channel_changed" % case, rec.get("reason") == "channel_changed",
+                str(rec.get("reason")))
+        S.check("%s: the load never opened the record lock" % case, not play_locks, str(play_locks[:3]))
+        if case == "zap" and S.mode == "real":
+            S.check("zap: the first file holds no packet of the second channel",
+                    facts.get("exists") and not (facts.get("video_b") or [0])[0] and (facts.get("video_a") or [0])[0] > 0,
+                    "A %s B %s ? %s" % (facts.get("video_a"), facts.get("video_b"), facts.get("video_unknown")))
+        listener.close()
+        ack(S)
+        S.player_stop()
+        clean_base(S, base)
+    # the loader's own lines, with a raw holder of a dump
+    base = rig.base("k7raw")
+    if not S.play("hls-path", settle=10):
+        return S.check("loader: the channel plays", False)
+    k = S.conn("k7-holder")
+    path = os.path.join(base, "held.ts")
+    rid, info = raw_dump(rig, k, path)
+    time.sleep(5)
+    t = time.monotonic()
+    got = bare_load(rig, S, "hls-b")
+    time.sleep(3)
+    loader_lines = ["%+.4f %s" % (x - t, y[:200]) for x, y in got["lines"]]
+    got["client"].close()
+    k.close()
+    facts = classify(rig, S, path, "k7-raw")
+    S.note("loader", {"dump": info, "loader": loader_lines, "holder": words(k, t), "file": facts})
+    S.say("  K7 loader's own lines: %s" % loader_lines)
+    S.say("  K7 holder's lines: %s" % words(k, t))
+    recv = [y for _x, y in got["lines"] if y.startswith("RECV")]
+    first = recv[0] if recv else ""
+    S.check("loader: its lines were read", bool(recv), str(loader_lines[:4]))
+    S.note("loader_first_line", first[:200])
+    if S.mode == "real":
+        S.check("loader: the held file holds no packet of the second channel",
+                facts.get("exists") and not (facts.get("video_b") or [0])[0],
+                "A %s B %s" % (facts.get("video_a"), facts.get("video_b")))
+    S.unlink(path)
+    clean_base(S, base)
+
+
+# -- K14: a kill
+
+def row_K14(rig, S):
+    """K14 (S5; J998): the player SIGKILLed. Raw: what the holder and a
+    listener read of their sockets, and the file's size against the
+    262,144-byte block. Through the helper: `player_gone`, the file short
+    by at most one block, and the lock free."""
+    h = rig.helper_mod
+    base = rig.base("k14")
+    if not S.play("hls-path", settle=10):
+        return S.check("raw: the channel plays", False)
+    k, o = S.conn("k14-holder"), S.conn("k14-other")
+    path = os.path.join(base, "raw.ts")
+    raw_dump(rig, k, path)
+    time.sleep(6)
+    before = file_facts(S, path)
+    t = time.monotonic()
+    S.signal("player", signal.SIGKILL)
+    time.sleep(2)
+    after = file_facts(S, path)
+    S.note("raw", {"before": before, "after": after, "holder": words(k, t), "other": words(o, t),
+                   "holder_eof_s": round(k.eof_at - t, 3) if k.eof_at else None,
+                   "other_eof_s": round(o.eof_at - t, 3) if o.eof_at else None})
+    S.check("raw: both connections close with no line", not words(k, t) and not words(o, t) and k.eof_at and o.eof_at,
+            "%s %s" % (words(k, t), words(o, t)))
+    S.check("raw: the file ends on a whole block", after.get("size", 0) > 0 and after.get("rest") == 0, str(after))
+    k.close()
+    o.close()
+    S.unlink(path)
+    S.gone(5)
+    # through the helper
+    if not S.play("hls-path", settle=10):
+        return S.check("helper: the channel plays", False)
+    S.rec_start("hls-path", base)
+    if (wait_state(S, ("recording",), 15) or {}).get("state") != "recording":
+        return S.check("helper: it records", False)
+    time.sleep(6)
+    rec = S.record_file() or {}
+    path = os.path.join(base, "omarchy-iptv", rec.get("file") or "")
+    before = file_facts(S, path)
+    t = time.monotonic()
+    S.signal("player", signal.SIGKILL)
+    rec = ended_record(S, 20) or {}
+    took = time.monotonic() - t
+    after = file_facts(S, path)
+    lock = h.record_lock_grab(S.sock)
+    free = lock is not None
+    if lock is not None:
+        os.close(lock)
+    errs, frames = S.decode_errors(path, "k14") if S.mode == "real" and after.get("size") else ([], 0)
+    S.note("helper", {"record": {k2: rec.get(k2) for k2 in ("reason", "detail", "bytes")}, "seconds": round(took, 2),
+                      "before": before, "after": after, "lock_free": free, "decode_errors": errs[:5],
+                      "frames": frames})
+    S.check("helper: player_gone", rec.get("reason") == "player_gone", str(rec.get("reason")))
+    S.check("helper: the file is short by at most one block (it ends on a whole block)",
+            after.get("size", 0) > 0 and after.get("rest") == 0, str(after))
+    S.check("helper: the record's bytes are the size on disk", rec.get("bytes") == after.get("size"),
+            "%s %s" % (rec.get("bytes"), after.get("size")))
+    S.check("helper: the lock is free", free)
+    if S.mode == "real":
+        S.check("helper: the file plays to near the cut", frames > 0, "%d frames, %d error lines" % (frames, len(errs)))
+    ack(S)
+    clean_base(S, base)
+
+
+# -- K19: tracks
+
+def row_K19(rig, S):
+    """K19 (SP3-2; J994, J1034): on media B (two audio tracks), raw: `aid`
+    set to auto over a dump that began at auto; set to auto over one that
+    began on a chosen track; a track deselected; switched off and on (N3);
+    a newly selected track. Through the helper: a newly selected track
+    ends `tracks_changed`; a zap while a dump that began on a chosen track
+    runs. DVB subtitles, teletext and HLS audio renditions: no fixture."""
+    base = rig.base("k19")
+    folder = os.path.join(base, "f")
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    if not S.play("hls-b", settle=10):
+        return S.check("the two-track channel plays", False)
+    c, o = S.conn("k19-holder"), S.conn("k19-other")
+    tracks = [(t.get("type"), t.get("id"), t.get("selected")) for t in (c.get("track-list") or [])]
+    S.note("tracks", tracks)
+    cases = (("auto-over-auto", "auto", [("aid", "auto")]),
+             ("auto-over-chosen", 2, [("aid", "auto")]),
+             ("deselected", "auto", [("aid", "no")]),
+             ("off-and-on", "auto", [("aid", "no"), ("aid", 1)]),
+             ("newly-selected", 1, [("aid", 2)]))
+    c.close()
+    o.close()
+    for name, first, sets in cases:
+        # a fresh player each case: on media B's HLS the first track set
+        # emptied `seekable-ranges` for the rest of the run (step r2's
+        # first K19 run), so every later dump wrote nothing
+        S.player_stop()
+        S.gone(5)
+        if not S.play("ts-b", settle=10):
+            S.check("%s: the two-track channel plays" % name, False)
+            continue
+        c, o = S.conn("k19-holder"), S.conn("k19-other")
+        o.ask(["set_property", "aid", first])
+        time.sleep(2)
+        path = os.path.join(folder, name + ".ts")
+        rid, _ = raw_dump(rig, c, path)
+        time.sleep(4)
+        grew = []
+        t = time.monotonic()
+        for prop, value in sets:
+            s0 = file_facts(S, path).get("size", 0)
+            o.ask(["set_property", prop, value])
+            time.sleep(4)
+            grew.append((prop, value, s0, file_facts(S, path).get("size", 0)))
+        answered = c.wait(rid, 0.2)
+        stop_lines = []
+        if answered is None:
+            r2 = c.send(["dump-cache", "0", "no", ""], is_async=True)
+            c.wait(r2, 3)
+            c.wait(rid, 3)
+            stop_lines = words(c, t)
+        S.note(name, {"holder": words(c, t), "stop_lines": stop_lines,
+                      "ended_by_the_set": answered is not None, "growth": grew,
+                      "other": words(o, t), "file": wait_released(S, path)})
+        S.say("  K19 %s: ended by the set %s; growth %s; holder %s; ranges after %s" % (
+            name, answered is not None, grew, words(c, t), picture_cache(o)["ranges"]))
+        S.unlink(path)
+        c.close()
+        o.close()
+    S.check("the raw cases ran", True)
+    # helper: a newly selected track
+    hb = rig.base("k19rec")
+    for case in ("newly-selected", "zap-on-chosen"):
+        S.player_stop()
+        S.gone(5)
+        if not S.play("ts-b", settle=10):
+            S.check("%s: the two-track channel plays" % case, False)
+            continue
+        o = S.conn("k19-h")
+        o.ask(["set_property", "aid", 2 if case == "zap-on-chosen" else 1])
+        time.sleep(9)       # a track switch drops the cache behind it (K19's first run)
+        S.rec_start("ts-b", hb)
+        if (wait_state(S, ("recording",), 15) or {}).get("state") != "recording":
+            S.check("%s: it records" % case, False)
+            o.close()
+            continue
+        time.sleep(4)
+        if case == "newly-selected":
+            o.ask(["set_property", "aid", 2])
+        else:
+            S.start("ts-path")
+        rec = ended_record(S, 20) or {}
+        S.note("helper-" + case, {k: rec.get(k) for k in ("reason", "detail", "bytes")})
+        want = "tracks_changed" if case == "newly-selected" else "channel_changed"
+        S.check("helper %s: %s" % (case, want), rec.get("reason") == want, str(rec.get("reason")))
+        o.close()
+        ack(S)
+        clean_base(S, hb)
+    clean_base(S, base)
+
+
+# -- K27: the stream fails
+
+def row_K27(rig, S):
+    """K27 (J997): the server resets raw MPEG-TS's connection mid-stream,
+    and an HLS segment cannot be fetched; mpv's `end-file` reason for each,
+    the record's word, its card; then the service's reload of the channel
+    (the helper's `play` of it) is not a second ending."""
+    h = rig.helper_mod
+    for name, lever, wait in (("ts-path", "rst", 60), ("ts-path", "rst404", 60), ("hls-path", "seg404", 60),
+                              ("hls-path", "all404", 90)):
+        key = CHANNELS[name][2]
+        base = rig.base("k27")
+        if not S.play(name, settle=8):
+            S.check("%s: the channel plays" % name, False)
+            continue
+        S.rec_start(name, base)
+        if (wait_state(S, ("recording",), 15) or {}).get("state") != "recording":
+            S.check("%s: it records" % name, False)
+            continue
+        listener = S.conn("k27-listen")
+        time.sleep(4)
+        t = time.monotonic()
+        if S.mode == "stub":
+            S.control("error")
+        else:
+            rig.fx.lever(key, lever)
+        rec = ended_record(S, wait) or {}
+        took = time.monotonic() - t
+        rig.fx.lever(key, "")
+        ended = [w for w in words(listener, t) if "end-file" in w]
+        token = rec.get("token")
+        reply = S.start(name)        # the service's reload of the channel
+        rc = reply.get("ok")
+        time.sleep(3)
+        again = S.record_file() or {}
+        S.note(name, {"lever": lever, "seconds": round(took, 2), "record": {k: rec.get(k) for k in ("reason", "detail", "bytes")},
+                      "end_file": ended, "listener": words(listener, t)[:30],
+                      "card": h.record_card_sentence(rec.get("reason"), rec.get("detail")),
+                      "reload_rc": rc, "reload_record": {k: (reply.get("record") or {}).get(k) for k in ("reason", "state")},
+                      "after_reload": {k: again.get(k) for k in ("token", "state", "reason")}})
+        S.say("  K27 %s (%s): %s in %.1f s; end-file %s" % (name, lever, rec.get("reason"), took, ended))
+        S.check("%s: the record ends stream_failed or stream_ended" % name,
+                rec.get("reason") in ("stream_failed", "stream_ended"), str(rec.get("reason")))
+        S.check("%s: one card" % name, h.record_reason_carded(rec.get("reason")))
+        S.check("%s: the reload is not a second ending" % name,
+                again.get("token") == token and again.get("reason") == rec.get("reason"),
+                "%s" % {k: again.get(k) for k in ("token", "state", "reason")})
+        listener.close()
+        ack(S)
+        S.player_stop()
+        clean_base(S, base)
+
+
+# -- K28: the player goes idle
+
+def row_K28(rig, S):
+    """K28 (J997): another client's `stop`, and a cleared playlist
+    (`playlist-clear` and `playlist-remove current`): raw, what the holder
+    reads; through the helper, `player_idle`."""
+    base = rig.base("k28")
+    folder = os.path.join(base, "f")
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    for case, cmds in (("stop", [["stop"]]), ("cleared", [["playlist-clear"], ["playlist-remove", "current"]])):
+        if not S.play("hls-path", settle=10):
+            S.check("%s: the channel plays" % case, False)
+            continue
+        k, o = S.conn("k28-holder"), S.conn("k28-other")
+        path = os.path.join(folder, case + ".ts")
+        raw_dump(rig, k, path)
+        time.sleep(4)
+        t = time.monotonic()
+        if S.mode == "stub":
+            S.control("idle")      # the stub refuses both commands (its surface table)
+        else:
+            for cmd in cmds:
+                o.ask(cmd)
+        time.sleep(2)
+        idle = k.get("idle-active") if k.eof_at is None else None
+        S.note("raw-" + case, {"holder": words(k, t), "other": words(o, t), "holder_closed": k.eof_at is not None,
+                               "idle_active": idle, "file": file_facts(S, path), "player_alive": bool(S.pid("player"))})
+        S.say("  K28 raw %s: holder %s; closed %s; idle %s" % (case, words(k, t), k.eof_at is not None, idle))
+        k.close()
+        o.close()
+        S.unlink(path)
+        S.player_stop()
+        # through the helper
+        if not S.play("hls-path", settle=8):
+            S.check("helper %s: the channel plays" % case, False)
+            continue
+        S.rec_start("hls-path", base)
+        if (wait_state(S, ("recording",), 15) or {}).get("state") != "recording":
+            S.check("helper %s: it records" % case, False)
+            continue
+        time.sleep(4)
+        o = S.conn("k28-h")
+        if S.mode == "stub":
+            S.control("idle")
+        else:
+            for cmd in cmds:
+                o.ask(cmd)
+        o.close()
+        rec = ended_record(S, 20) or {}
+        S.note("helper-" + case, {k2: rec.get(k2) for k2 in ("reason", "detail", "bytes")})
+        S.check("helper %s: player_idle" % case, rec.get("reason") == "player_idle", str(rec.get("reason")))
+        ack(S)
+        S.player_stop()
+        clean_base(S, base)
+
+
+# -- N1 to N6: what the stub cannot show
+
+def row_N1(rig, S):
+    """N1: a load on the connection that HOLDS the dump (the helper's own
+    client: the dump posted, then the load on the same client)."""
+    h = rig.helper_mod
+    base = rig.base("n1")
+    if not S.play("hls-path", settle=10):
+        return S.check("the channel plays", False)
+    lines = []
+
+    def jot(text):
+        lines.append((time.monotonic(), text))
+        S.log("HOLDR", line=text)
+    client = h.MpvIpc(S.sock, 5.0)
+    client.connect()
+    client.sock = LoggedSock(client.sock, jot)
+    path = os.path.join(base, "n1.ts")
+    c = S.conn("n1-look", quiet=True)
+    start = dump_start(rig, c)[0]
+    c.close()
+    rid = client.post(["dump-cache", "%.3f" % start, "no", path], True)
+    time.sleep(5)
+    t = time.monotonic()
+    got = bare_load(rig, S, "hls-b", client=client, jot=jot)
+    client.drain_events(time.monotonic() + 3.0)
+    answer = client.take_answer(rid)
+    facts = classify(rig, S, path, "n1")
+    S.note("n1", {"entry": got.get("entry"), "error": got.get("error"), "dump_answer": answer,
+                  "lines": ["%+.4f %s" % (x - t, y[:200]) for x, y in lines if x >= t], "file": facts})
+    S.say("  N1 lines: %s" % ["%+.4f %s" % (x - t, y[:120]) for x, y in lines if x >= t][:12])
+    S.check("the load on the holder's connection was answered", got.get("entry") is not None, str(got.get("error")))
+    client.close()
+    S.unlink(path)
+    clean_base(S, base)
+
+
+def growth(S, path, seconds, step=0.5):
+    out = []
+    deadline = time.monotonic() + seconds
+    t0 = time.monotonic()
+    while time.monotonic() < deadline:
+        f = file_facts(S, path)
+        out.append((round(time.monotonic() - t0, 1), f.get("size"), f.get("blocks512")))
+        time.sleep(step)
+    return out
+
+
+def row_N2(rig, S):
+    """N2: timestamps that go back: the HLS server serves, from a moment on,
+    the segment 60 before each one (120 s back, no discontinuity tag)."""
+    key = CHANNELS["hls-path"][2]
+    base = rig.base("n2")
+    if not S.play("hls-path", settle=10):
+        return S.check("the channel plays", False)
+    k = S.conn("n2-holder")
+    path = os.path.join(base, "n2.ts")
+    raw_dump(rig, k, path)
+    time.sleep(4)
+    t = time.monotonic()
+    if S.mode == "real":
+        rig.fx.lever(key, "back")
+    grown = growth(S, path, 24)
+    rig.fx.lever(key, "")
+    pos = k.get("time-pos")
+    r2 = k.send(["dump-cache", "0", "no", ""], is_async=True)
+    k.wait(r2, 3)
+    facts = classify(rig, S, path, "n2")
+    pts = S.first_video(path, "n2-all", 100000) if S.mode == "real" and facts.get("size") else []
+    backs = [(a[0], b[0]) for a, b in zip(pts, pts[1:]) if b[0] < a[0] - 1.0]
+    S.note("n2", {"lines": words(k, t), "growth": grown, "time_pos_after": pos, "file": facts,
+                  "pts_jumps_back": backs[:10]})
+    S.say("  N2: lines %s; growth %s; jumps back %s" % (words(k, t), grown[::8], backs[:5]))
+    S.check("observed", True)
+    k.close()
+    S.unlink(path)
+    clean_base(S, base)
+
+
+def row_N4(rig, S):
+    """N4: a seek 30 s back and forward again while a dump runs."""
+    base = rig.base("n4")
+    if not S.play("hls-path", settle=36):
+        return S.check("the channel plays", False)
+    k, o = S.conn("n4-holder"), S.conn("n4-other")
+    path = os.path.join(base, "n4.ts")
+    rid, _ = raw_dump(rig, k, path)
+    time.sleep(4)
+    t = time.monotonic()
+    before = picture_cache(o)
+    o.ask(["seek", "-30", "relative"])
+    time.sleep(4)
+    mid = picture_cache(o)
+    s1 = file_facts(S, path).get("size")
+    o.ask(["seek", "30", "relative"])
+    time.sleep(4)
+    after = picture_cache(o)
+    s2 = file_facts(S, path).get("size")
+    answered = k.wait(rid, 0.1)
+    r2 = k.send(["dump-cache", "0", "no", ""], is_async=True)
+    k.wait(r2, 3)
+    facts = classify(rig, S, path, "n4")
+    pts = S.first_video(path, "n4-all", 100000) if S.mode == "real" and facts.get("size") else []
+    backs = [(a[0], b[0]) for a, b in zip(pts, pts[1:]) if b[0] < a[0] - 1.0]
+    dupes = len(pts) - len(set(p[2] for p in pts))
+    S.note("n4", {"holder": words(k, t), "other": words(o, t), "picture": [before, mid, after],
+                  "size_after_back": s1, "size_after_forward": s2, "file": facts, "pts_jumps_back": backs[:10],
+                  "repeated_packets": dupes, "answered_before_stop": answered})
+    S.say("  N4: holder %s; sizes %s %s; jumps back %s; repeated %d" % (words(k, t), s1, s2, backs[:5], dupes))
+    S.check("observed", True)
+    k.close()
+    o.close()
+    S.unlink(path)
+    clean_base(S, base)
+
+
+def row_N5(rig, S):
+    """N5: `playback-restart` after a stalled HLS feed resumes: the
+    playlist stands still for 20 s and moves on again."""
+    key = CHANNELS["hls-path"][2]
+    base = rig.base("n5")
+    if not S.play("hls-path", settle=10):
+        return S.check("the channel plays", False)
+    k, o = S.conn("n5-holder"), S.conn("n5-listen")
+    path = os.path.join(base, "n5.ts")
+    raw_dump(rig, k, path)
+    time.sleep(4)
+    t = time.monotonic()
+    if S.mode == "real":
+        rig.fx.lever(key, "stall")
+    g1 = growth(S, path, 20)
+    rig.fx.lever(key, "")
+    g2 = growth(S, path, 16)
+    r2 = k.send(["dump-cache", "0", "no", ""], is_async=True)
+    k.wait(r2, 3)
+    S.note("n5", {"holder": words(k, t), "listener": words(o, t), "growth_stalled": g1, "growth_after": g2,
+                  "file": file_facts(S, path)})
+    S.say("  N5: listener %s; growth %s / %s" % (words(o, t), g1[::8], g2[::8]))
+    S.check("observed", True)
+    k.close()
+    o.close()
+    S.unlink(path)
+    clean_base(S, base)
+
+
+def row_N6(rig, S):
+    """N6 (J1060): the file made shorter under a running dump: what the
+    player's next writes do to its size and to its allocated blocks."""
+    base = rig.base("n6")
+    if not S.play("hls-path", settle=10):
+        return S.check("the channel plays", False)
+    k = S.conn("n6-holder")
+    path = os.path.join(base, "n6.ts")
+    raw_dump(rig, k, path)
+    time.sleep(6)
+    before = file_facts(S, path)
+    cut = before.get("size", 0) // 2 // 188 * 188
+    t = time.monotonic()
+    os.truncate(path, cut)
+    grown = growth(S, path, 8, 0.25)
+    r2 = k.send(["dump-cache", "0", "no", ""], is_async=True)
+    k.wait(r2, 3)
+    after = wait_released(S, path)
+    zeros = None
+    if after.get("size"):
+        with open(path, "rb") as fh:
+            fh.seek(cut)
+            chunk = fh.read(min(4 << 20, after["size"] - cut))
+        zeros = len(chunk) - len(chunk.lstrip(b"\0"))
+    S.note("n6", {"before": before, "cut_to": cut, "growth": grown, "after": after, "lines": words(k, t),
+                  "zero_bytes_after_cut": zeros})
+    S.say("  N6: before %s, cut to %d, growth %s, after %s, zeros after the cut %s" % (
+        before.get("size"), cut, grown[:6], after, zeros))
+    S.check("observed", True)
+    k.close()
+    S.unlink(path)
+    clean_base(S, base)
+
+
 ROW_FUNCS = {"K1": row_K1, "K2": row_K2, "K3": row_K3, "K4": row_K4, "K6": row_K6, "K8": row_K8, "K9": row_K9,
              "K10": row_K10, "K13": row_K13, "K15": row_K15, "K16": row_K16, "K17": row_K17, "K18": row_K18,
-             "K25": row_K25, "HOLD": row_HOLD}
+             "K25": row_K25, "HOLD": row_HOLD,
+             "K51": row_K51, "K49": row_K49, "K46": row_K46, "K50": row_K50, "K7": row_K7, "K14": row_K14,
+             "K19": row_K19, "K27": row_K27, "K28": row_K28, "N1": row_N1, "N2": row_N2, "N4": row_N4,
+             "N5": row_N5, "N6": row_N6}
 
 
 # --------------------------------------------------------- the hold (J1062)
@@ -2137,18 +3506,60 @@ def rig_env_class(helper):
 
         def hook(self, name, **facts):
             self.note("hook " + name)
-            if name != os.environ.get("RIG_HOLD"):
+            if name != os.environ.get(self.HOLD_NAME):
                 return None
             ctl = os.environ.get("RIG_CTL", "")
-            tmp = os.path.join(ctl, "held.tmp")
+            tmp = os.path.join(ctl, self.HELD + ".tmp")
             with open(tmp, "w") as fh:
                 json.dump({"hook": name, "pid": os.getpid(), "facts": facts}, fh, default=str)
-            os.rename(tmp, os.path.join(ctl, "held"))
+            os.rename(tmp, os.path.join(ctl, self.HELD))
+            fifo = os.path.join(ctl, self.GO + ".fifo")
+            if os.path.exists(fifo):
+                # Step r2: let go by one byte down a fifo, so the hold ends
+                # within a read's wakeup of the rig's word (K51's 0 and 5 ms).
+                fd = os.open(fifo, os.O_RDONLY)
+                try:
+                    os.read(fd, 1)
+                finally:
+                    os.close(fd)
+                self.note("let go " + name)
+                return None
             deadline = time.monotonic() + 60
-            while not os.path.exists(os.path.join(ctl, "go")) and time.monotonic() < deadline:
+            while not os.path.exists(os.path.join(ctl, self.GO)) and time.monotonic() < deadline:
                 time.sleep(0.02)
             return None
+
+        def connect(self, sock_path, timeout):
+            """The shipping connect, its socket wrapped so every line the
+            keeper sends and gets is written down with its time (step r2)."""
+            client = super().connect(sock_path, timeout)
+            client.sock = LoggedSock(client.sock, self.note)
+            return client
+    RigEnv.HOLD_NAME, RigEnv.HELD, RigEnv.GO = "RIG_HOLD", "held", "go"
     return RigEnv
+
+
+class LoggedSock:
+    """A socket whose sends and receives are written down with their times
+    (step r2), and whose send of a line holding `watch` calls `on_send`
+    once that line is written whole. Every other use reaches the socket."""
+
+    def __init__(self, sock, note, watch=b"", on_send=None):
+        self._s, self._note, self._watch, self._on_send = sock, note, watch, on_send
+
+    def recv(self, n, *more):
+        data = self._s.recv(n, *more)
+        self._note("RECV %s" % data.decode("utf-8", "replace").rstrip("\n").replace("\n", " | "))
+        return data
+
+    def sendall(self, data, *more):
+        self._s.sendall(data, *more)
+        if self._watch and self._watch in data and self._on_send:
+            self._on_send(time.monotonic())
+        self._note("SEND %s" % data.decode("utf-8", "replace").rstrip("\n"))
+
+    def __getattr__(self, name):
+        return getattr(self._s, name)
 
 
 def held_start(job):
@@ -2164,11 +3575,20 @@ def held_start(job):
         return [sys.executable, "-I", "-B", RIG, "held-keeper", job["tree"]] + shipped(*args)[2:]
     helper.record_keeper_argv = rig_argv
     os.environ["RIG_HOLD"], os.environ["RIG_CTL"] = job["hold"], job["ctl"]
+    os.environ["RIG_START_HOLD"] = job.get("start_hold", "")
     args = helper.build_parser().parse_args(["player", "record", "start", "--socket", job["sock"], "--id", job["id"],
                                              "--name", job["name"], "--record-dir", job["record_dir"]])
-    class StartEnv(helper.RecordEnv):
+    base_env = rig_env_class(helper)
+
+    class StartEnv(base_env):
         """The start verb's environment: the shipping one, each pipe line it
-        reads written down beside the hold's files."""
+        reads written down beside the hold's files; held at the start's hook
+        RIG_START_HOLD names (step r2: K46's stop over `creating`)."""
+        HOLD_NAME, HELD, GO = "RIG_START_HOLD", "held-start", "go-start"
+
+        def note(self, text):
+            with open(os.path.join(job["ctl"], "start.out"), "a") as fh:
+                fh.write("%.3f %s\n" % (time.monotonic(), text))
 
         def read_line(self, fd, seconds):
             line = super().read_line(fd, seconds)
@@ -2223,6 +3643,11 @@ def launch(kind, extras, argv):
             os.umask(int(extra[6:], 8))
         elif extra.startswith("log="):
             tail = ["--log-file=" + extra[4:], "--msg-level=all=debug"]
+        elif extra == "idle=yes":
+            # Step r2 (K49): the launch argv says --idle=once, under which
+            # mpv's own `stop` QUITS the player (measured), so an idle
+            # player is only to be had by a wrapper that appends this.
+            tail = ["--idle=yes"]
     if kind == "stub":
         os.execv(sys.executable, [sys.executable, "-I", "-B", STUB] + argv + tail)
     os.execv("/usr/bin/mpv", ["mpv"] + argv + tail)
@@ -2453,7 +3878,10 @@ def main(argv=None):
     modes = [m for m in a.modes.split(",") if m]
     if a.stage == "gen":
         env = {"PATH": "/usr/bin", "LANG": "C.UTF-8", "HOME": a.media}
-        return 0 if media_ready(a.media) or gen_media(a.media, MEDIA_SECONDS, print, env) else 1
+        ok = media_ready(a.media) or gen_media(a.media, MEDIA_SECONDS, print, env)
+        ok = ok and (media_b_ready(a.media) or gen_media(os.path.join(a.media, MEDIA_B), MEDIA_B_SECONDS, print, env,
+                                                          "testsrc", (660, 880)))
+        return 0 if ok else 1
     if a.stage == "net":
         refusal = rec_dir_refusal(load_helper(a.tree), a.rec_dir, os.environ.get("HOME", ""))
         if refusal:
