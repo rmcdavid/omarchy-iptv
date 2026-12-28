@@ -37,7 +37,10 @@
       "showLogos": false,
       "pipCorner": "top-right",
       "pipSizePercent": 30,
-      "pipMargin": 16
+      "pipMargin": 16,
+      "recordDir": "",
+      "recordMaxMinutes": 240,
+      "recordMaxGiB": 20
     },
     "schema": [
       {
@@ -136,6 +139,29 @@
         "max": 200,
         "step": 4,
         "defaultValue": 16
+      },
+      {
+        "key": "recordDir",
+        "type": "string",
+        "label": "Recordings base folder (empty: ~/Videos); recordings go in its omarchy-iptv folder"
+      },
+      {
+        "key": "recordMaxMinutes",
+        "type": "integer",
+        "label": "Longest recording (minutes)",
+        "min": 1,
+        "max": 1440,
+        "step": 1,
+        "defaultValue": 240
+      },
+      {
+        "key": "recordMaxGiB",
+        "type": "integer",
+        "label": "Largest recording (GiB)",
+        "min": 1,
+        "max": 1024,
+        "step": 1,
+        "defaultValue": 20
       }
     ]
   },

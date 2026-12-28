@@ -19,6 +19,9 @@ import {
 import {
   sourceKey
 } from "./sources.mjs"
+import {
+  recordView
+} from "./record.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
@@ -1195,7 +1198,7 @@ function probeOlderStop(probe, issuedAt) {
 }
 
 function parsePlayerProbe(text) {
-  var empty = { valid: false, running: false, responsive: false, pid: null, idle: null, stash: null, owner: null, seq: 0, rewind: null, tls: null, launch: null, relay: null, pending: [] }
+  var empty = { valid: false, running: false, responsive: false, pid: null, idle: null, stash: null, owner: null, seq: 0, rewind: null, tls: null, launch: null, relay: null, pending: [], record: null }
   var doc = parseJsonObject(text)
   if (!doc || doc.ok !== true || str(doc.kind) !== "player.probe") return empty
   var pid = Math.floor(Number(doc.pid))
@@ -1222,7 +1225,11 @@ function parsePlayerProbe(text) {
     relay: doc.relay === true ? true : doc.relay === false ? false : null,
     // D-PLY-80: the verbs that take the lock and had not finished when the
     // probe read /proc (playerPendingVerbs); [] from a helper too old to say.
-    pending: playerPendingVerbs(doc.pending)
+    pending: playerPendingVerbs(doc.pending),
+    // Recording (2.5, J1010): the record beside the socket as it read when
+    // the probe answered, in its own forms (Model.recordView); null for none
+    // and from a helper too old to say.
+    record: recordView(doc.record)
   }
 }
 

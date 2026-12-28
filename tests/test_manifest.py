@@ -188,5 +188,48 @@ class PictureInPictureSettingsTest(unittest.TestCase):
         self.assertIn("Model.pipOptions(root.pipConfig())", source)
 
 
+
+class RecordingSettingsTest(unittest.TestCase):
+    """Recording the current channel (M2-06, docs/ARCHITECTURE-RECORDING.md
+    section 6, dev branch): the base folder and the two bounds.
+
+    The bounds are clamped twice -- by the shell's settings (SETTING_RANGES,
+    through Model.recordClamp) and by the helper, which takes them as
+    `--max-seconds` and `--max-bytes` -- and both clamps are held to one
+    fixture, tests/fixtures/record-amounts.json, whose `settings` block is
+    read here against what the host offers. A range declared here and
+    another clamped there is a control whose ends do nothing.
+    """
+
+    KEYS = ("recordDir", "recordMaxMinutes", "recordMaxGiB")
+    AMOUNTS = json.loads((ROOT / "tests" / "fixtures" / "record-amounts.json").read_text(encoding="utf-8"))
+
+    def test_the_three_keys_land_together(self):
+        self.assertEqual([key for key in self.KEYS if key in BY_KEY], list(self.KEYS))
+        self.assertEqual([key for key in self.KEYS if key in DEFAULTS], list(self.KEYS))
+
+    def test_the_declared_values_are_the_designed_ones(self):
+        folder = BY_KEY["recordDir"]
+        self.assertEqual(folder["type"], "string")
+        self.assertNotIn("min", folder)
+        self.assertEqual(DEFAULTS["recordDir"], "")
+        minutes = BY_KEY["recordMaxMinutes"]
+        self.assertEqual((minutes["type"], minutes["min"], minutes["max"], minutes["defaultValue"]), ("integer", 1, 1440, 240))
+        gib = BY_KEY["recordMaxGiB"]
+        self.assertEqual((gib["type"], gib["min"], gib["max"], gib["defaultValue"]), ("integer", 1, 1024, 20))
+
+    def test_the_shared_clamp_is_the_manifest(self):
+        # The fixture both suites run: the helper's record_clamp
+        # (tests/test_record.py) and Model.recordClamp (tests/Model.test.js).
+        settings = self.AMOUNTS["settings"]
+        for key in ("recordMaxMinutes", "recordMaxGiB"):
+            entry = BY_KEY[key]
+            self.assertEqual((settings[key]["min"], settings[key]["max"], settings[key]["default"]),
+                             (entry["min"], entry["max"], DEFAULTS[key]), key)
+        model = model_files.model_source(str(ROOT))
+        for key in ("recordMaxMinutes", "recordMaxGiB"):
+            self.assertIn("%s: { def: %d, min: %d, max: %d }"
+                          % (key, DEFAULTS[key], BY_KEY[key]["min"], BY_KEY[key]["max"]), model)
+
 if __name__ == "__main__":
     unittest.main()

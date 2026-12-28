@@ -37,6 +37,9 @@ import {
 import {
   isFormField, formHasText, formRepairsHead, fieldMaskable
 } from "./source-records.mjs"
+import {
+  RECORD_KEY, RECORD_KEY_MEANING, recordLive, recordTooltipLine
+} from "./record.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
@@ -121,6 +124,9 @@ function serviceMissingProse(folder) {
 // R7: glyph per state, never color-only.
 function barGlyph(opts) {
   var o = opts || {}
+  // Recording (M2-06, section 6, J976): a live recording leads the chain,
+  // above paused; the tooltip's line and the accessible name carry the rest.
+  if (recordLive(o.recording)) return GLYPHS.record
   // PAUSE LIVE TV. R7 is that a bar state is never carried by colour alone,
   // so a paused stream gets its own glyph rather than the playing one dimmed.
   if (o.playing && o.paused) return GLYPHS.tvPause
@@ -222,6 +228,9 @@ function barTooltip(opts) {
   else if (o.error) line = "IPTV" + SEP + "playlist error, open the guide"
   else line = "IPTV" + SEP + "click to open the guide"
   if (o.pip === true) line += "\n" + PIP_TOOLTIP_ON
+  // Recording (M2-06, section 6): one line while a recording is live.
+  var recLine = recordTooltipLine(o.recording)
+  if (recLine !== "") line += "\n" + recLine
   // D-REL-16: one more LINE, last, for the build (UX 6.3).
   var kind = buildNoticeKind(o.buildNotice)
   if (kind === "restart") line += "\n" + BUILD_UPDATED + SEP + BUILD_RESTART_TAIL
@@ -242,7 +251,9 @@ function barAccessibleName(opts) {
   if (o.serviceMissing === true && o.serviceWithheld === true) return "IPTV"
   if (o.serviceMissing === true && barServiceStarting(o)) return "IPTV, starting"
   if (o.serviceMissing === true) return "IPTV, service not loaded"
-  return barAccessibleState(o) + buildSpoken(o)
+  // Recording (M2-06, section 6): `, recording` after the state, no folder;
+  // the build's words stay last (D-REL-16).
+  return barAccessibleState(o) + (recordLive(o.recording) ? ", recording" : "") + buildSpoken(o)
 }
 
 // D-REL-16: what the name adds for the build, after everything else, spoken
@@ -873,6 +884,10 @@ function keyboardMap(opts) {
   // The list footer never hints Esc, but onEscape proves the two modes
   // dispatch it identically, so the list gets search's own wording.
   if (sameEscape("list", "search")) mergeKeyRows(listRows, [["Esc", verbForKey(searchRows, "Esc")]])
+  // Recording (M2-06, section 6): the record key, in the list (and the wall)
+  // and in search, the modes handleSharedKey serves; no footer pair names it.
+  mergeKeyRows(listRows, [[RECORD_KEY, RECORD_KEY_MEANING]])
+  mergeKeyRows(searchRows, [[RECORD_KEY, RECORD_KEY_MEANING]])
   sections.push({ title: "Channel list", rows: listRows })
   sections.push({ title: "Search", rows: searchRows })
   // 3. Channel numbers, from the number-entry branch of the same function.

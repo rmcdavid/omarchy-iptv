@@ -20,6 +20,9 @@ import {
 import {
   REWIND_STEP_S, BEHIND_LIVE_SHOW_S
 } from "./sources.mjs"
+import {
+  recordCount, recordPhase, recordStateText
+} from "./record.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
@@ -90,11 +93,19 @@ function spokenSpan(seconds) {
 // name (design 2.5): "" at live, "1:32 behind live", or "paused" + SEP +
 // "0:42 behind live". The middle dot is SEP (U+00B7 escaped at its one
 // declaration), never a literal here -- rule 8, ASCII only in .js.
+//
+// Recording (M2-06, section 6): `recording` is the record a reply carried
+// (Model.recordView). At live the line is the recording's own form
+// (recordStateText: `Recording 12:05, 840 MiB`, its waiting and no-data
+// forms, `Starting recording`); behind live it is the behind line and
+// `, recording 12:05`. With no recording the line is what it always was.
 function playbackStateText(opts) {
   var o = opts || {}
   var behind = finiteOr(o.behindS, 0)
-  if (behind < BEHIND_LIVE_SHOW_S) return ""
+  var phase = recordPhase(o.recording)
+  if (behind < BEHIND_LIVE_SHOW_S) return recordStateText(o.recording)
   var text = clockSpan(behind) + " behind live"
+  if (phase === "recording" || phase === "waiting" || phase === "noData") text += ", recording " + clockSpan(recordCount(o.recording.seconds))
   return o.paused === true ? "paused" + SEP + text : text
 }
 

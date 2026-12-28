@@ -296,3 +296,15 @@ export {
   openSources, closeSources, withSourceCursor, startRemove, startLogosConsent,
   afterRemove, afterSwitch
 } from "./model/form-edit.mjs"
+export {
+  RECORD_KEY, RECORD_KEY_MEANING, RECORD_TRACKS_CODE, RECORD_TRACKS_REFUSAL,
+  recordCount, recordSizeText, recordMinutesText, recordLimitTimeText,
+  recordLimitText, recordClamp, recordStartSpaceRefused, recordSpaceLow,
+  recordBounds, recordReason, recordReasonCarded, recordDetailSentence,
+  recordCardSentence, recordRefusalSentence, recordTokenOk, recordView,
+  recordFromReply, recordLive, recordEndedUnacked, recordPhase,
+  recordStateText, recordToLine, recordSavedLine, recordTooltipLine,
+  barWheelZaps, ipcRecording, ipcRecordReply, recordEndedNotice,
+  recordCardText, recordStartArgv, recordToggleArgv, recordStopArgv,
+  recordAckArgv, recordingsListArgv, recordingsDirArgv
+} from "./model/record.mjs"

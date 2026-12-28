@@ -8058,7 +8058,7 @@ function redactUrlsBeforeDSink23(text) {
   const MARKUP = ["<b>B</b>", "a &amp; b", "<a href=\"https://evil.test/login\">renew</a>",
                   "<br><font color=\"#ff0000\" size=\"+4\">X</font>", "AT&T > 5 < 6", "x &lt; y"]
   const EVENTS = ["streamFailed", "localPlayFailure", "playerStopped", "outputFailed", "playlistRefreshed", "playlistError",
-                  "epgError", "mpvMissing", "entryInputRefused", "stateUnreadable"]
+                  "epgError", "mpvMissing", "entryInputRefused", "stateUnreadable", "recordEnded"]
   const decode = function (s) { return s.replace(/&lt;\u034f/g, "<").replace(/&gt;/g, ">").replace(/&amp;\u034f/g, "&") }
   checkCall("D-SINK-49: every notification body, every event, markup in the name and the reason: no `<` or `>` reaches the StyledText body, every `&` opens one of the three entities -- `&amp;` and `&lt;` with the grapheme joiner after them (D-SINK-85) -- and decoding them gives back the composed body exactly", function () {
     const bad = []
@@ -8294,7 +8294,7 @@ function redactUrlsBeforeDSink23(text) {
   // exit's own drop. Red on dev 2727179: every control went out in the argv.
   const CTL = "a\tb\u000bc\u000cd\u001b[2Je\u0007f\u0008g\u007fh\u0085i\u009b31mj\u009d0;x\u009ck\nl\rm"
   const EVENTS = ["streamFailed", "localPlayFailure", "playerStopped", "outputFailed", "playlistRefreshed", "playlistError",
-                  "epgError", "mpvMissing", "entryInputRefused", "stateUnreadable"]
+                  "epgError", "mpvMissing", "entryInputRefused", "stateUnreadable", "recordEnded"]
   checkCall("F-SINK-16: no notification body, for any event, carries a C0, DEL or C1 control when the channel name and the reason hold every kind the parse keeps -- and the name and the reason still read as written, less the controls", function () {
     const bad = []
     let quoted = 0
@@ -8798,10 +8798,11 @@ check("findBarEntry null config", Model.findBarEntry(null, "x"), {})
 check("settingOf fallback", Model.settingOf({ a: null }, "a", 3), 3)
 check("clampInt parses and clamps", [Model.clampInt("15", 60, 5, 1440), Model.clampInt("x", 60, 5, 1440), Model.clampInt(2, 60, 5, 1440)], [15, 60, 5])
 // The whole settings object, pinned: a new key is only ever added here on
-// purpose. M2-03 7.1 added three; M2-05 section 6 adds the last three.
+// purpose. M2-03 7.1 added three; M2-05 section 6 three more; recording
+// (M2-06, section 6) the last three.
 check("settingsFrom applies R2 clamps and trims", Model.settingsFrom(Model.findBarEntry(barConfig, "io.github.rmcdavid.iptv")),
-  { playlistUrl: "http://x/y.m3u", epgUrl: "", sourceKey: "", refreshMinutes: 15, mpvArgs: "", showChannelName: false, maxRecents: 1, barLabelMaxWidth: 600, channelOrder: "playlist", numberEntryMs: 2000, barShowChannelNumber: true, showLogos: false, pipCorner: "top-right", pipSizePercent: 30, pipMargin: 16 })
-check("settingsFrom defaults", Model.settingsFrom({}), { playlistUrl: "", epgUrl: "", sourceKey: "", refreshMinutes: 360, mpvArgs: "", showChannelName: true, maxRecents: 10, barLabelMaxWidth: 180, channelOrder: "playlist", numberEntryMs: 2000, barShowChannelNumber: true, showLogos: false, pipCorner: "top-right", pipSizePercent: 30, pipMargin: 16 })
+  { playlistUrl: "http://x/y.m3u", epgUrl: "", sourceKey: "", refreshMinutes: 15, mpvArgs: "", showChannelName: false, maxRecents: 1, barLabelMaxWidth: 600, channelOrder: "playlist", numberEntryMs: 2000, barShowChannelNumber: true, showLogos: false, pipCorner: "top-right", pipSizePercent: 30, pipMargin: 16, recordDir: "", recordMaxMinutes: 240, recordMaxGiB: 20 })
+check("settingsFrom defaults", Model.settingsFrom({}), { playlistUrl: "", epgUrl: "", sourceKey: "", refreshMinutes: 360, mpvArgs: "", showChannelName: true, maxRecents: 10, barLabelMaxWidth: 180, channelOrder: "playlist", numberEntryMs: 2000, barShowChannelNumber: true, showLogos: false, pipCorner: "top-right", pipSizePercent: 30, pipMargin: 16, recordDir: "", recordMaxMinutes: 240, recordMaxGiB: 20 })
 check("settingsFrom null", Model.settingsFrom(null).refreshMinutes, 360)
 check("clampSetting refreshMinutes range", [Model.clampSetting("refreshMinutes", 5), Model.clampSetting("refreshMinutes", 99999), Model.clampSetting("refreshMinutes", "abc")], [15, 1440, 360])
 check("clampSetting barLabelMaxWidth range", [Model.clampSetting("barLabelMaxWidth", 10), Model.clampSetting("barLabelMaxWidth", 601)], [60, 600])
@@ -9281,7 +9282,8 @@ checkCall("D-HOST-5: notifyArgv sends -p and, as -r, the id the server returned 
                    ["playlistError", { reason: "r" }], ["epgError", { reason: "r" }], ["mpvMissing", {}],
                    ["entryInputRefused", { setting: "playlistUrl", reason: "invalid" }], ["stateUnreadable", { reason: "permission", path: "/s/state.json" }],
                    ["mergeDropped", { dropped: { sources: ["aaaaaaaa"], savedSearches: 0, hiddenGroups: 0 } }],
-                   ["mergeConflict", { conflicts: [{ field: "sources", key: "k1", fields: ["label"] }] }]]
+                   ["mergeConflict", { conflicts: [{ field: "sources", key: "k1", fields: ["label"] }] }],
+                   ["recordEnded", { reason: "stream_ended", seconds: 60, bytes: 1048576 }]]
     const shape = a => { const r = a.indexOf("-r"); return [a.indexOf("-p") === r - 1, r === a.length - 4] }
     return kinds.map(([event, p]) => {
       const fixed = Model.notifyArgv(event, p)
@@ -9291,7 +9293,7 @@ checkCall("D-HOST-5: notifyArgv sends -p and, as -r, the id the server returned 
     })
   },
   ["streamFailed", "localPlayFailure", "playerStopped", "outputFailed", "playlistRefreshed", "playlistError", "epgError", "mpvMissing",
-   "entryInputRefused", "stateUnreadable", "mergeDropped", "mergeConflict"].map(event => {
+   "entryInputRefused", "stateUnreadable", "mergeDropped", "mergeConflict", "recordEnded"].map(event => {
     const fixed = String(Model.NOTIFY_IDS[event])
     return [event, true, "9", true, true, true, true, [fixed, fixed, fixed, fixed, fixed, fixed, fixed, "9"]]
   }))
@@ -10130,27 +10132,29 @@ const probeBody = JSON.stringify(probeFixture.reply)
 // [2026-11-29, lane-ply80fix2: and `pending` (D-PLY-80) in the vector, so this
 // field-by-field check holds its parse as it holds every other field's.]
 check("parsePlayerProbe: a live player, from the shared vector",
-  (() => { const p = Model.parsePlayerProbe(probeBody); return { valid: p.valid, running: p.running, responsive: p.responsive, pid: p.pid, idle: p.idle, seq: p.seq, stashId: p.stash.id, ownerPid: p.owner.pid, rewind: p.rewind, tls: p.tls, launch: p.launch, relay: p.relay, pending: p.pending } })(),
+  (() => { const p = Model.parsePlayerProbe(probeBody); return { valid: p.valid, running: p.running, responsive: p.responsive, pid: p.pid, idle: p.idle, seq: p.seq, stashId: p.stash.id, ownerPid: p.owner.pid, rewind: p.rewind, tls: p.tls, launch: p.launch, relay: p.relay, pending: p.pending, record: p.record } })(),
   probeFixture.parsed)
-// Recording (2026-12-27, J1010): the vector carries `record`, the probe's
-// new field -- pinned in `keys`, which a real probe's reply is held to in
-// python (tests/test_player.py, tests/test_record_verbs.py), and carried in
-// `reply` as a live record's view. Like `claimed` it is emitted and not yet
-// parsed, so `parsed` has none; what is held here is that the field's
-// arrival changes nothing the parser reads today -- the reply with the
-// record, with null and without the key parse alike -- and that the vector
-// names it. Red on 7d6fe614's fixture, whose `keys` and `reply` have no
-// `record`.
-check("parsePlayerProbe: the shared vector names `record` (emitted, not yet parsed), and a reply with a record, with null and without the key parse alike",
+// Recording (2026-12-27, J1010; the model lane's step m1): the vector carries
+// `record`, the probe's field -- pinned in `keys`, which a real probe's reply
+// is held to in python (tests/test_player.py, tests/test_record_verbs.py) --
+// and parsePlayerProbe reads it through Model.recordView, so `parsed` has it
+// (the check above). Held here: null and a missing key read null, a record
+// of a state the helper does not write reads `other`, and the fields outside
+// recordView's forms are dropped. Red on 7d6fe614's model, which read no
+// `record` (the first element), and on a recordView that kept a field as
+// given (the last).
+check("parsePlayerProbe: the shared vector names `record` and the parser reads it in its own forms -- null and a missing key are null, an unknown state is `other`, a foreign field is dropped",
   (() => {
-    const strip = body => { const p = Model.parsePlayerProbe(body); return JSON.stringify({ valid: p.valid, running: p.running, responsive: p.responsive, pid: p.pid, idle: p.idle, seq: p.seq, stashId: p.stash.id, ownerPid: p.owner.pid, rewind: p.rewind, tls: p.tls, launch: p.launch, relay: p.relay, pending: p.pending }) }
+    const read = rec => Model.parsePlayerProbe(JSON.stringify(Object.assign({}, probeFixture.reply, { record: rec }))).record
     const without = Object.assign({}, probeFixture.reply); delete without.record
-    const want = JSON.stringify(probeFixture.parsed)
-    return [probeFixture.keys.indexOf("record") !== -1, Object.keys(probeFixture.reply.record || {}).sort(),
-            strip(probeBody) === want, strip(JSON.stringify(Object.assign({}, probeFixture.reply, { record: null }))) === want,
-            strip(JSON.stringify(without)) === want, Object.prototype.hasOwnProperty.call(probeFixture.parsed, "record")]
+    return [JSON.stringify(Model.parsePlayerProbe(probeBody).record) === JSON.stringify(probeFixture.parsed.record),
+            probeFixture.keys.indexOf("record") !== -1, read(null), Model.parsePlayerProbe(JSON.stringify(without)).record,
+            Model.parsePlayerProbe("").record, read({ state: "paused", token: "x" }),
+            read(Object.assign({}, probeFixture.reply.record, { path: "/run/x", id: "t:x", seconds: "5", stale: "no" }))]
   })(),
-  [true, ["age", "bytes", "file", "folder", "keeperAlive", "name", "seconds", "stale", "startedAt", "state", "token"], true, true, true, false])
+  [true, true, null, null, null, { state: "other" },
+   { state: "recording", token: "0123456789abcdef0123456789abcdef", file: "IPTV 2026-12-27 10.15.33 BBC One HD.ts", folder: "~/Videos/omarchy-iptv",
+     name: "BBC One HD", startedAt: 1798405533, bytes: 1048576, age: 0.4, keeperAlive: true }])
 // D-SINK-102: the probe's additive `relay` field is true, false or null --
 // null for a helper too old to say, and for anything that is not a boolean.
 check("parsePlayerProbe: `relay` keeps true and false and reads anything else as null",
@@ -17506,9 +17510,9 @@ const integerKeys = manifestSchema.filter(function (entry) { return entry.type =
 // silently dropped from the schema (which the property below cannot see,
 // because it only walks what the manifest still declares); the property
 // catches a key declared with no clamp behind it.
-check("settings parity: every integer setting the manifest declares is one the model ranges, all six of them",
+check("settings parity: every integer setting the manifest declares is one the model ranges, all eight of them (recording's two since M2-06)",
   [integerKeys.filter(function (key) { return Model.SETTING_RANGES[key] === undefined }), integerKeys.indexOf("numberEntryMs") >= 0, integerKeys.length],
-  [[], true, 6])
+  [[], true, 8])
 check("settings parity: SETTING_RANGES equals the manifest's own min/max/default",
   integerKeys.map(function (key) { return key + " " + JSON.stringify(Model.SETTING_RANGES[key]) }),
   manifestSchema.filter(function (entry) { return entry.type === "integer" })
@@ -31723,7 +31727,9 @@ checkCall("D-TRK-8: the recovery re-ask is capped per channel, and the cap reset
     // later is red until someone says whether a player's end posts it.
     const HELD = { streamFailed: true, localPlayFailure: true, playerStopped: true, outputFailed: true,
                    playlistRefreshed: false, playlistError: false, epgError: false, mpvMissing: false,
-                   entryInputRefused: false, stateUnreadable: false, mergeDropped: false, mergeConflict: false }
+                   entryInputRefused: false, stateUnreadable: false, mergeDropped: false, mergeConflict: false,
+                   // Recording (M2-06): a recording's end is not a player's end card; it never waits.
+                   recordEnded: false }
     checkCall("D-HOST-20 player cards: every NOTIFY_IDS kind is classified, and exactly the four a player's end posts (Stream failed, Could not start playback, Playback stopped, Audio or Video output failed) wait for its window; mpv missing, the playlist, guide, settings and state notices never do", () =>
       Object.keys(M.NOTIFY_IDS).sort().map(k => [k, Object.prototype.hasOwnProperty.call(HELD, k) ? M.playerCardHeld(k) : "not classified"])
         .concat([[M.playerCardHeld(""), M.playerCardHeld(null), M.playerCardHeld(undefined), M.playerCardHeld("StreamFailed")], M.PLAYER_CARD_KINDS.slice().sort()]),
@@ -35393,7 +35399,10 @@ checkCall("D-PERF-4: through Service.applyChannels -- three refreshes of one sou
       entryInputRefused: { setting: url, reason: url },
       stateUnreadable: { reason: url, path: "/home/u/.local/state/omarchy-iptv/" + url, midSession: true },
       mergeDropped: { dropped: { sources: [KA, KB], savedSearches: 1, hiddenGroups: 2 } },
-      mergeConflict: { conflicts: [{ field: "sources", key: KA, fields: ["url"] }, { field: "activeKey", key: KB, fields: ["removed"] }] }
+      mergeConflict: { conflicts: [{ field: "sources", key: KA, fields: ["url"] }, { field: "activeKey", key: KB, fields: ["removed"] }] },
+      // Recording (M2-06): every parameter recordEndedNotice gives, and the
+      // three it never gives (name, file, folder), carry the private value.
+      recordEnded: { reason: url, detail: url, seconds: url, bytes: url, gap: true, unanswered: true, maxSeconds: url, maxBytes: url, name, file: url, folder: url, token: url }
     }
   }
   checkCall("D-SINK-69 (rule 15): no event notifyArgv composes puts a source key, a `u:` id, a URL's credentials, path, query or fragment on the argv, whatever its parameters carry", () => {
@@ -35405,7 +35414,7 @@ checkCall("D-PERF-4: through Service.applyChannels -- three refreshes of one sou
       return [event, a === null ? "no card" : secret.filter(s => a.some(x => x.indexOf(s) !== -1))]
     })
   }, ["entryInputRefused", "epgError", "localPlayFailure", "mergeConflict", "mergeDropped", "mpvMissing", "outputFailed", "playerStopped",
-      "playlistError", "playlistRefreshed", "stateUnreadable", "streamFailed"].map(event => [event, []]))
+      "playlistError", "playlistRefreshed", "recordEnded", "stateUnreadable", "streamFailed"].map(event => [event, []]))
   // D-HOST-20 (2026-12-10): on Omarchy 4.6.0 a card is kept off a display
   // that shows a real-fullscreen window unless its app is `omarchy-action`,
   // or `notify-send` at critical, or it carries a code
@@ -35426,7 +35435,7 @@ checkCall("D-PERF-4: through Service.applyChannels -- three refreshes of one sou
       return [event, a.slice(1, 3), a.filter(x => x === "--transient" || x === "omarchy-action" || x === "notify-send")]
     })
   }, ["entryInputRefused", "epgError", "localPlayFailure", "mergeConflict", "mergeDropped", "mpvMissing", "outputFailed", "playerStopped",
-      "playlistError", "playlistRefreshed", "stateUnreadable", "streamFailed"].map(event => [event, ["--app-name", "IPTV"], []]))
+      "playlistError", "playlistRefreshed", "recordEnded", "stateUnreadable", "streamFailed"].map(event => [event, ["--app-name", "IPTV"], []]))
   checkCall("D-SRC-33: through Service.mergeForeignText -- an in-app label edit held unsaved (its save failed) and a foreign write that changed the same label: ONE notification reaches the sink (Quickshell.execDetached: the 74020 argv, `Settings merged`, the field name, no key (D-SINK-69), value or URL), raised through root.notify with the conflicts; a merge without conflicts sends none", () => {
     const h = boot({ sourceKey: KA, showLogos: false }, stateText([rec(A)], KA))
     const notified = []
@@ -36521,7 +36530,9 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
     logoSurveyArgv: () => [M.logoSurveyArgv(HP, "/c/sources/k")]
   }
   const ARGV_VERB = ["ownerTokenArgv", "playerOrphanCheckArgv", "playerPauseArgv", "playerProbeArgv", "playerRefusedArgv", "playerRestartArgv",
-                     "playerSeekArgv", "playerStartArgv", "playerStopArgv", "playerTracksArgv"]
+                     "playerSeekArgv", "playerStartArgv", "playerStopArgv", "playerTracksArgv",
+                     // Recording (M2-06, the model lane's step m1): the record verbs and the two reading verbs.
+                     "recordAckArgv", "recordStartArgv", "recordStopArgv", "recordToggleArgv", "recordingsDirArgv", "recordingsListArgv"]
   const ARGV_OTHER = ["buildMpvArgv", "focusPlayerArgv", "notifyArgv", "pipDispatchArgv"]
   const SLOT_BYPASS = { stateInitProc: "stateInitArgv", stateModeProc: "stateModeArgv", statePrivateProc: "statePrivateArgv",
                         configShieldProc: "configShieldArgv", clipboardProc: "clipboardArgv" }
@@ -36563,7 +36574,7 @@ checkCall("D-SRC-12: node's lowering table is the fixture's, the disagreement se
              twice: classified.filter((n, i) => classified.indexOf(n) !== i), count: exported.length,
              interpreters: ARGV_VERB.concat(ARGV_OTHER).filter((n, i) => firstItems(ARGV_VERB.concat(ARGV_OTHER))[i] === "python3"),
              helperFirst: [...new Set(firstItems(Object.keys(ARGV_HELPER)))] }
-  }, { unclassified: [], stale: [], twice: [], count: 27, interpreters: [], helperFirst: ["python3"] })
+  }, { unclassified: [], stale: [], twice: [], count: 33, interpreters: [], helperFirst: ["python3"] })
   checkCall("F-GATE-54: every Process of Service.qml is classified -- started through runHelper (read from the call sites, and watched by the D-SINK-48 sweep), a helper slot past runHelper fed by exactly its one builder, or not the helper -- and no slot is in two classes", () => {
     const ids = processIds()
     const through = throughRunHelper()
@@ -39125,6 +39136,226 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
   h.runLater()
   return [fold, ran]
 }, [["B", "C 2"], ["A", "B1", "B2"]])
+
+// ---- Recording the current channel (M2-06; the model lane's step m1) ----
+//
+// docs/ARCHITECTURE-RECORDING.md (dev branch) 2.5, 3, 4, 6 and 10.4's
+// paragraph "Node", the model's half. Every row calls the shipping function
+// (rule 12); the two fixtures are the ones the helper's suite runs
+// (tests/test_record.py), read here row for row, so the two sides say one
+// set of words and numbers.
+;(function () {
+  const fs = require("fs"), path = require("path")
+  const WORDS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/record-words.json"), "utf8"))
+  const AMOUNTS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/record-amounts.json"), "utf8"))
+  const BOUNDS = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/player-bounds.json"), "utf8"))
+  const TOKEN = "0123456789abcdef0123456789abcdef"
+  const live = extra => Model.recordView(Object.assign({ state: "recording", token: TOKEN, file: "IPTV 2026-12-26 21.05.33 BBC One HD.ts",
+    folder: "~/Videos/omarchy-iptv", name: "BBC One HD", seconds: 725, bytes: 880803840, age: 0.4, stale: false, keeperAlive: true }, extra || {}))
+  const ended = extra => Model.recordView(Object.assign({ state: "ended", token: TOKEN, file: "IPTV 2026-12-26 21.05.33 BBC One HD.ts",
+    folder: "~/Videos/omarchy-iptv", name: "BBC One HD", seconds: 725, bytes: 880803840 }, extra || {}))
+
+  // record-words.json
+  checkCall("Recording: record-words.json -- every reason's card sentence (the limit in force at the defaults, start_failed its unknown detail's), the three words with no card, the unknown word", () => {
+    const limitOf = r => r.limit === "time" ? Model.recordLimitTimeText(AMOUNTS.defaults.maxSeconds) : r.limit === "size" ? Model.recordSizeText(AMOUNTS.defaults.maxBytes) : ""
+    const unknownDetail = WORDS.details.filter(d => d.detail === WORDS.unknownDetail)[0].sentence
+    const bad = []
+    for (const r of WORDS.reasons) {
+      const want = r.card === null ? "" : r.card.split("{limit}").join(limitOf(r)).split("{detail}").join(unknownDetail)
+      if (Model.recordReason(r.word) !== r.word) bad.push(r.word + ": unknown to the model")
+      if (Model.recordCardSentence(r.word) !== want) bad.push(r.word + ": " + Model.recordCardSentence(r.word) + " != " + want)
+      if (Model.recordReasonCarded(r.word) !== (WORDS.noCard.indexOf(r.word) === -1)) bad.push(r.word + ": carded")
+    }
+    return [bad, WORDS.reasons.filter(r => !Model.recordReasonCarded(r.word)).map(r => r.word).sort(), Model.recordReason("a_word_from_a_later_build"),
+            Model.recordReason(5), Model.recordReason("__proto__"), Model.recordReason("toString")]
+  }, [[], WORDS.noCard.slice().sort(), WORDS.unknownReason, WORDS.unknownReason, WORDS.unknownReason, WORDS.unknownReason])
+  checkCall("Recording: record-words.json -- each start_failed detail's sentence, a detail outside the table as the unknown one's, every refusal by its verb, and the fixture's `cards` rows through recordCardSentence", () => {
+    const unknown = WORDS.details.filter(d => d.detail === WORDS.unknownDetail)[0].sentence
+    return [WORDS.details.filter(d => Model.recordDetailSentence(d.detail) !== d.sentence),
+            [Model.recordDetailSentence("something_new"), Model.recordDetailSentence(undefined), Model.recordDetailSentence("constructor")],
+            WORDS.refusals.filter(r => Model.recordRefusalSentence(r.word, r.verb) !== r.sentence),
+            [Model.recordRefusalSentence("busy"), Model.recordRefusalSentence("ipc_error"), Model.recordRefusalSentence("hasOwnProperty")],
+            WORDS.cards.filter(c => Model.recordCardSentence(c.word, c.detail, c.maxSeconds, c.maxBytes) !== c.sentence)]
+  }, [[], ["The recorder did not start.", "The recorder did not start.", "The recorder did not start."], [], ["", "", ""], []])
+  checkCall("Recording: record-words.json -- the card's title and its fixed lines are recordCardText's: `Saved <minutes> (<size>).`, `Nothing was saved.`, the gap line, the disk line, in that order", () => {
+    const c = WORDS.card
+    const full = Model.recordCardText({ reason: "stream_ended", seconds: 725, bytes: 880803840, gap: true, unanswered: true })
+    const none = Model.recordCardText({ reason: "write_failed", seconds: 30, bytes: 0 })
+    return [full.title === c.title, full.body === "The stream ended. " + c.saved.replace("{minutes}", "12 min").replace("{size}", "840 MiB") + " " + c.gap + " " + c.unanswered,
+            none.body === "The player could not write the file. " + c.nothing, Model.recordCardText({ reason: "stopped", bytes: 5 }),
+            Model.recordCardText({ reason: "player_quit" }), Model.recordCardText({ reason: "player_stopped" })]
+  }, [true, true, true, null, null, null])
+
+  // record-amounts.json
+  checkCall("Recording: record-amounts.json -- sizes, minutes, the limit phrases, the units and the settings' ranges", () => {
+    return [AMOUNTS.sizes.filter(r => Model.recordSizeText(r.bytes) !== r.text),
+            AMOUNTS.minutes.filter(r => Model.recordMinutesText(r.seconds) !== r.text),
+            AMOUNTS.limitTime.filter(r => Model.recordLimitTimeText(r.seconds) !== r.text),
+            AMOUNTS.limitSize.filter(r => Model.recordLimitText("limit_size", 0, r.bytes) !== r.text),
+            [Model.recordSizeText(AMOUNTS.units.MiB), Model.recordSizeText(AMOUNTS.units.GiB)],
+            Object.keys(AMOUNTS.settings).filter(k => { const s = AMOUNTS.settings[k]
+              return Model.recordClamp(k, s.min - 1) !== s.min || Model.recordClamp(k, s.max + 1) !== s.max || Model.recordClamp(k, null) !== s.default }),
+            Model.recordClamp("noSuchKind", 5)]
+  }, [[], [], [], [], ["1 MiB", "1 GiB"], [], null])
+  checkCall("Recording: record-amounts.json -- every clamp row, and the two free-space rules", () => {
+    return [AMOUNTS.clamps.filter(r => Model.recordClamp(r.kind, r.value) !== r.out),
+            AMOUNTS.startSpace.filter(r => Model.recordStartSpaceRefused(r.free, r.floor, r.forward) !== r.refused),
+            AMOUNTS.runningSpace.filter(r => Model.recordSpaceLow(r.free, r.floor) !== r.low)]
+  }, [[], [], []])
+
+  // The settings and the bounds a start hands the helper.
+  checkCall("Recording: settingsFrom reads the three settings -- recordDir as text, trimmed; the two bounds clamped as the helper clamps (a value that is no whole number reads the default) -- and recordBounds turns them into the helper's seconds and bytes, the floor its constant", () => {
+    const s = e => { const v = Model.settingsFrom(e); return [v.recordDir, v.recordMaxMinutes, v.recordMaxGiB] }
+    return [s({}), s({ recordDir: "  ~/Rec  ", recordMaxMinutes: 90, recordMaxGiB: 2 }), s({ recordMaxMinutes: 0, recordMaxGiB: 5000 }),
+            s({ recordMaxMinutes: "90", recordMaxGiB: 1.5 }), Model.recordBounds(Model.settingsFrom({})),
+            Model.recordBounds({ recordMaxMinutes: 90, recordMaxGiB: 1 }), Model.recordBounds({ recordMaxMinutes: 99999, recordMaxGiB: 99999 }),
+            Model.recordBounds(null)]
+  }, [["", 240, 20], ["~/Rec", 90, 2], ["", 1, 1024], ["", 240, 20],
+      { maxSeconds: 14400, maxBytes: 21474836480, minFreeBytes: 2147483648 },
+      { maxSeconds: 5400, maxBytes: 1073741824, minFreeBytes: 2147483648 },
+      { maxSeconds: 86400, maxBytes: 1099511627776, minFreeBytes: 2147483648 },
+      { maxSeconds: 14400, maxBytes: 21474836480, minFreeBytes: 2147483648 }])
+
+  // The reader of a reply's record.
+  checkCall("Recording: recordView reads each field of a reply's record in its own form (a foreign reason as `ended`, a detail outside the table, a token out of form, a negative, fractional or text number, a text mark, a name that is no text are dropped or read so), drops anything else, and gives `other` for a state the helper does not write", () => {
+    return [Model.recordView({ state: "ended", token: "XYZ", reason: "zz", detail: "zz", seconds: -1, bytes: 1.9, startedAt: "5", gap: "yes", waiting: true,
+                               name: 7, file: 3, folder: "~/V/omarchy-iptv", path: "/run/u/x", id: "t:x", channel: { id: "t:x" } }),
+            Model.recordView({ state: "starting", reason: "stopped", detail: "no_bytes", keeperAlive: "yes" }),
+            Model.recordView({ state: "ending", reason: "stream_ended", keeperAlive: false }),
+            Model.recordView({ state: "zz", token: TOKEN }), Model.recordView({}), Model.recordView(null), Model.recordView([1]), Model.recordView("recording")]
+  }, [{ state: "ended", folder: "~/V/omarchy-iptv", name: "", bytes: 1, waiting: true, reason: "ended" },
+      { state: "starting", name: "", keeperAlive: null }, { state: "ending", name: "", keeperAlive: false },
+      { state: "other" }, { state: "other" }, null, null, null])
+  checkCall("Recording: recordFromReply -- a reply with no `record` key is a helper from before recording (present false); null is none; text and parsed replies read alike; parseHelperStatus reads `record` (and a record verb's `previous`) through recordView", () => {
+    const body = { ok: true, kind: "player-record", action: "start", record: { state: "starting", token: TOKEN, junk: 1 }, previous: { state: "ended", token: TOKEN, reason: "stopped", x: 2 } }
+    const st = Model.parseHelperStatus(JSON.stringify(body), "player-record")
+    const play = Model.parseHelperStatus(JSON.stringify({ ok: false, kind: "play", error: { code: "ipc_error", message: "m" }, record: null, previous: 4 }), "play")
+    return [Model.recordFromReply('{"ok":true}'), Model.recordFromReply('{"ok":true,"record":null}'), Model.recordFromReply("not json"),
+            Model.recordFromReply(JSON.stringify(body)).record, st.record, st.previous, play.record, play.previous,
+            Object.prototype.hasOwnProperty.call(Model.parseHelperStatus('{"ok":true,"kind":"status"}', "status"), "record")]
+  }, [{ present: false, record: null }, { present: true, record: null }, { present: false, record: null },
+      { state: "starting", token: TOKEN, name: "", keeperAlive: null }, { state: "starting", token: TOKEN, name: "", keeperAlive: null },
+      { state: "ended", token: TOKEN, name: "", reason: "stopped" }, null, 4, false])
+
+  // The view the guide and the bar read, and the state line.
+  checkCall("Recording: recordPhase and recordLive -- creating and starting are `starting`; recording is `recording`, `waiting` or `noData` by its marks (no data first); ending is `ending`; ended, other and none read `none`; live is a stop's three states", () => {
+    const states = ["creating", "starting", "recording", "ending", "ended", "other"]
+    return [states.map(s => Model.recordPhase(Model.recordView({ state: s }))), states.map(s => Model.recordLive(Model.recordView({ state: s }))),
+            [Model.recordPhase(live({ waiting: true })), Model.recordPhase(live({ noData: true, waiting: true })), Model.recordPhase(null)]]
+  }, [["starting", "starting", "recording", "ending", "none", "none"], [true, true, true, false, false, false], ["waiting", "noData", "none"]])
+  checkCall("Recording: the state line's recording forms (playbackStateText): `Recording 12:05, 840 MiB`, its waiting and no-data forms and `Starting recording` at live; behind live the behind line and `, recording 12:05`, paused first; with no recording, or an ended one, the line is what it was", () => {
+    return [Model.playbackStateText({ recording: live() }), Model.playbackStateText({ recording: live({ waiting: true }) }),
+            Model.playbackStateText({ recording: live({ noData: true }) }), Model.playbackStateText({ recording: Model.recordView({ state: "creating" }) }),
+            Model.playbackStateText({ behindS: 92, recording: live() }), Model.playbackStateText({ behindS: 42, paused: true, recording: live({ seconds: 3725 }) }),
+            Model.playbackStateText({ behindS: 92, recording: Model.recordView({ state: "starting" }) }),
+            Model.playbackStateText({ behindS: 92 }), Model.playbackStateText({}), Model.playbackStateText({ recording: ended() }),
+            Model.playbackStateText({ recording: Model.recordView({ state: "ending" }) })]
+  }, ["Recording 12:05, 840 MiB", "Recording (waiting) 12:05, 840 MiB", "Recording (no data) 12:05, 840 MiB", "Starting recording",
+      "1:32 behind live, recording 12:05", "paused" + Model.SEP + "0:42 behind live, recording 1:02:05",
+      "1:32 behind live", "1:32 behind live", "", "", ""])
+  checkCall("Recording: the passing lines -- where it records (the folder as shown, nothing without one) and the user's own stop", () => {
+    return [Model.recordToLine(live()), Model.recordToLine(Model.recordView({ state: "starting" })), Model.recordSavedLine(ended()),
+            Model.recordSavedLine(ended({ seconds: 30, bytes: 0 }))]
+  }, ["Recording to ~/Videos/omarchy-iptv", "", "Recording saved: 12 min, 840 MiB", "Recording saved: 0 min, 0 MiB"])
+  checkCall("Recording: the footer fit -- the recording state leads the playing line, before the name, so a long name loses its tail and never the numbers; at the bounds' largest values the state is 38 characters", () => {
+    const longest = Model.playbackStateText({ recording: live({ seconds: 86400, bytes: 1099511627776, noData: true }) })
+    const line = Model.footerStatus({ configured: true, count: 5, playingName: "A very long channel name " + "x".repeat(80), playbackState: longest })
+    return [longest, longest.length, line.indexOf(longest) === Model.GLYPHS.play.length + 1, line.indexOf(longest) < line.indexOf("A very long")]
+  }, ["Recording (no data) 24:00:00, 1024 GiB", 38, true, true])
+
+  // The bar.
+  checkCall("Recording: the bar's glyph chain -- a live recording leads it, above paused, behind live, playing and error; an ending, ended or absent record leaves the chain as it was", () => {
+    const G = Model.GLYPHS
+    return [Model.barGlyph({ playing: true, paused: true, recording: live() }) === G.record,
+            Model.barGlyph({ playing: true, behindLive: true, recording: Model.recordView({ state: "starting" }) }) === G.record,
+            Model.barGlyph({ error: true, recording: live() }) === G.record,
+            Model.barGlyph({ playing: true, paused: true, recording: Model.recordView({ state: "ending" }) }) === G.tvPause,
+            Model.barGlyph({ playing: true, recording: ended() }) === G.tvPlay, Model.barGlyph({ playing: true }) === G.tvPlay,
+            new Set(Object.values(G)).size === Object.keys(G).length]
+  }, [true, true, true, true, true, true, true])
+  checkCall("Recording: the bar's tooltip line -- `Recording: 12 min, 840 MiB, in <folder>`, its waiting and no-data forms, `Starting recording`; none when not live; the line sits after the playing line and before the build's", () => {
+    const tip = rec => Model.barTooltip({ configured: true, playing: true, name: "BBC One", recording: rec, buildNotice: "restart" })
+    return [Model.recordTooltipLine(live()), Model.recordTooltipLine(live({ waiting: true })), Model.recordTooltipLine(live({ noData: true, folder: undefined })),
+            Model.recordTooltipLine(Model.recordView({ state: "creating" })), Model.recordTooltipLine(ended()), Model.recordTooltipLine(null),
+            tip(live()).split("\n").slice(0, 2), tip(ended()).split("\n").length === tip(null).split("\n").length]
+  }, ["Recording: 12 min, 840 MiB, in ~/Videos/omarchy-iptv", "Recording (waiting): 12 min, 840 MiB, in ~/Videos/omarchy-iptv",
+      "Recording (no data): 12 min, 840 MiB", "Starting recording", "", "", ["Playing BBC One", "Recording: 12 min, 840 MiB, in ~/Videos/omarchy-iptv"], true])
+  checkCall("Recording: the bar's accessible name ends `, recording` while a recording is live (before the build's words), carries no folder, and is unchanged otherwise; the wheel zaps only while none is live", () => {
+    const name = rec => Model.barAccessibleName({ playing: true, name: "BBC One", recording: rec })
+    return [name(live()), name(Model.recordView({ state: "starting" })), name(ended()), name(null),
+            Model.barAccessibleName({ playing: true, name: "BBC One", recording: live(), buildNotice: "restart" }).indexOf(", recording, updated") !== -1,
+            name(live()).indexOf("Videos"), [live(), Model.recordView({ state: "ending" }), ended(), null].map(r => Model.barWheelZaps({ recording: r }))]
+  }, ["IPTV, playing BBC One, recording", "IPTV, playing BBC One, recording", "IPTV, playing BBC One", "IPTV, playing BBC One", true, -1,
+      [false, true, true, true]])
+
+  // IPC.
+  checkCall("Recording: IPC -- `status`'s field is numbers and booleans or null; the record verb's reply is `{ ok, recording, seconds, bytes }` or `{ ok: false, error }` with a fixed word, never a name or a path", () => {
+    return [Model.ipcRecording(live({ waiting: true })), Model.ipcRecording(ended()), Model.ipcRecording(null),
+            Model.ipcRecordReply(JSON.stringify({ ok: true, kind: "player-record", record: { state: "starting", token: TOKEN, name: "BBC", folder: "~/V" } })),
+            Model.ipcRecordReply(JSON.stringify({ ok: false, error: { code: "disk_low", message: "x" }, record: null })),
+            Model.ipcRecordReply(JSON.stringify({ ok: false, error: { code: "busy", message: "x" } })),
+            Model.ipcRecordReply(JSON.stringify({ ok: false, error: { code: "/home/u/secret path", message: "x" } })), Model.ipcRecordReply("")]
+  }, [{ seconds: 725, bytes: 880803840, waiting: true, noData: false }, null, null, { ok: true, recording: true, seconds: 0, bytes: 0 },
+      { ok: false, error: "disk_low" }, { ok: false, error: "busy" }, { ok: false, error: "error" }, { ok: false, error: "no_output" }])
+
+  // The card.
+  checkCall("Recording: the card by reason word -- recordEndedNotice gives none for `stopped`, `player_stopped` and `player_quit` and one for every other word of the fixture and an unknown one; none for a record that is not ended or has no token in form; the limit phrase prints the bounds in force", () => {
+    const words = WORDS.reasons.map(r => r.word).concat(["a_word_from_a_later_build"])
+    const carded = words.filter(w => Model.recordEndedNotice(ended({ reason: w }), {}) !== null)
+    return [words.filter(w => carded.indexOf(w) === -1), carded.length, Model.recordEndedNotice(live(), {}), Model.recordEndedNotice(ended({ token: "x" }), {}),
+            Model.recordEndedNotice(ended({ reason: "limit_time", gap: true, unanswered: true }), Model.recordBounds({ recordMaxMinutes: 90 }))]
+  }, [["stopped", "player_quit", "player_stopped"], WORDS.reasons.length - 2, null, null,
+      { token: TOKEN, reason: "limit_time", detail: "", seconds: 725, bytes: 880803840, gap: true, unanswered: true, maxSeconds: 5400, maxBytes: 21474836480 }])
+  checkCall("Recording: notifyArgv recordEnded -- its own id 74024 and the record glyph, the title `Recording stopped`, a body of fixed words and numbers: no channel name, no file name, no folder, whatever the record and the params hold; no argv for a word with no card", () => {
+    const n = Model.recordEndedNotice(ended({ reason: "file_gone", name: "BBC <b>One</b> http://u:p@h.test/x", file: "IPTV x.ts" }), {})
+    const a = Model.notifyArgv("recordEnded", Object.assign({ name: "Evil http://u:p@h.test/", path: "/home/u/Videos", file: "f.ts" }, n))
+    const s = Model.notifyArgv("recordEnded", Object.assign({}, n, { reason: "stopped" }))
+    const ids = Object.values(Model.NOTIFY_IDS)
+    return [a[a.indexOf("-r") + 1], a[a.indexOf("-g") + 1] === Model.GLYPHS.record, a.slice(-2), s,
+            ids.filter(v => v === 74024).length, ids.length === new Set(ids).size, ["BBC", "h.test", "IPTV x", "Videos"].filter(w => a.join(" ").indexOf(w) !== -1)]
+  }, ["74024", true, ["Recording stopped", "Its file was moved or removed. Saved 12 min (840 MiB)."], null, 1, true, []])
+
+  // The argv of the record verbs.
+  checkCall("Recording: the record verbs' argv -- start and toggle carry the socket and three numbers clamped as the helper clamps, then the id, the name and the folder, which helperSpawn moves off argv into the environment; stop carries `--reason keeper_lost` only when asked; ack only a token in form", () => {
+    const b = Model.recordBounds({ recordMaxMinutes: 90, recordMaxGiB: 1 })
+    const ch = { id: "t:bbc1.uk", name: "BBC One HD" }
+    const start = Model.recordStartArgv("/r/mpv.sock", ch, "~/Rec", b)
+    const spawn = Model.helperSpawn(Model.helperArgv("/p/bin/omarchy-iptv", start), {})
+    const toggle = Model.helperSpawn(Model.helperArgv("/p/bin/omarchy-iptv", Model.recordToggleArgv("/r/mpv.sock", ch, "", b)), {})
+    return [spawn.command, JSON.parse(spawn.environment.OMARCHY_IPTV_ARGS), toggle.command.slice(3, 6), JSON.parse(toggle.environment.OMARCHY_IPTV_ARGS),
+            Model.recordStartArgv("/s", { id: "t:x" }, "", { maxSeconds: 1, maxBytes: "x" }).slice(5, 11),
+            Model.recordStopArgv("/s"), Model.recordStopArgv("/s", true), Model.recordStopArgv("/s", "yes"),
+            Model.recordAckArgv("/s", TOKEN), Model.recordAckArgv("/s", "--force"), Model.recordAckArgv("/s", TOKEN.toUpperCase()),
+            Model.helperSpawn(Model.helperArgv("/p", Model.recordingsListArgv("~/Rec", "/s")), {}).command.slice(3),
+            Model.helperSpawn(Model.helperArgv("/p", Model.recordingsDirArgv("/home/u/Rec")), {}).command.slice(3), Model.recordingsDirArgv("")]
+  }, [["python3", "-I", "/p/bin/omarchy-iptv", "player", "record", "start", "--socket", "/r/mpv.sock", "--max-seconds", "5400", "--max-bytes", "1073741824",
+       "--min-free-bytes", "2147483648", "--args-from-env"],
+      ["--id", "t:bbc1.uk", "--name", "BBC One HD", "--record-dir", "~/Rec"], ["player", "record", "toggle"], ["--id", "t:bbc1.uk", "--name", "BBC One HD"],
+      ["--max-seconds", "60", "--max-bytes", "21474836480", "--min-free-bytes", "2147483648"],
+      ["player", "record", "stop", "--socket", "/s"], ["player", "record", "stop", "--socket", "/s", "--reason", "keeper_lost"], ["player", "record", "stop", "--socket", "/s"],
+      ["player", "record", "ack", "--socket", "/s", "--token", TOKEN], [], [],
+      ["recordings", "list", "--socket", "/s", "--args-from-env"], ["recordings", "dir", "--args-from-env"], ["recordings", "dir"]])
+
+  // The help row.
+  checkCall("Recording: the help panel lists the record key in the channel list and in search, with its one meaning, and the footer names it nowhere", () => {
+    const map = Model.keyboardMap()
+    const row = title => { const s = map.filter(x => x.title === title)[0]; return s ? s.rows.filter(r => r[0] === Model.RECORD_KEY).map(r => r[1]) : null }
+    const footer = [{ mode: "list" }, { mode: "list", wall: true }, { mode: "search", query: "" }, { mode: "search", query: "x" }]
+      .map(o => Model.footerHints(Object.assign({ playing: true }, o)).filter(p => p[0] === Model.RECORD_KEY).length)
+    return [Model.RECORD_KEY, row("Channel list"), row("Search"), footer]
+  }, ["Ctrl+R", ["Record this channel, or stop recording"], ["Record this channel, or stop recording"], [0, 0, 0, 0]])
+
+  // The player model: the record slot's watchdog and the verdicts.
+  checkCall("Recording: the record slot's watchdog is each verb's sum and the margin, equal to player-bounds.json's `watchdogMs`, and the verb's bound its own sum", () => {
+    return ["record-start", "record-stop", "record-toggle", "record-ack"].map(k => [k, Model.playerWatchdogMs(k), BOUNDS.watchdogMs[k],
+      Model.playerVerbBoundMs(k) + BOUNDS.marginMs === BOUNDS.watchdogMs[k]])
+  }, [["record-start", 24050, 24050, true], ["record-stop", 15100, 15100, true], ["record-toggle", 24050, 24050, true], ["record-ack", 8050, 8050, true]])
+  checkCall("Recording: the new codes pass through the play-failure verdicts as any refusal does -- `already_recording`, `changed` and the tracks refusal `recording` read `failed` on a zap, `local` on a start, and never as a helper that cannot tell", () => {
+    const codes = ["already_recording", "changed", Model.RECORD_TRACKS_CODE]
+    return [codes.map(c => Model.playFailureVerdict(c, { playerUp: true, nowPlaying: true, retriesLeft: true })),
+            codes.map(c => Model.playerStartFailure(c)), codes.map(c => Model.helperCannotTell(c)), Model.RECORD_TRACKS_REFUSAL]
+  }, [["failed", "failed", "failed"], ["local", "local", "local"], [false, false, false], "Stop the recording to change tracks"])
+})()
 
 // ---- The helper-slot round (D-STATE-18, D-SRC-103, F-HARNESS-183; 2026-12-25) ----
 //

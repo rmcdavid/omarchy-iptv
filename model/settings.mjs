@@ -24,6 +24,9 @@ import {
 import {
   activeKeyText
 } from "./source-records.mjs"
+import {
+  recordClamp, recordView
+} from "./record.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
@@ -284,6 +287,11 @@ function parseHelperStatus(text, kind) {
     }
   }
   if (doc.warnings !== undefined) doc.warnings = asList(doc.warnings)
+  // Recording (2.5, J1035): every player verb's reply and the record verbs'
+  // own carry `record` (and a start's `previous`), read here in their own
+  // forms (Model.recordView). A reply without the key keeps none.
+  if (Object.prototype.hasOwnProperty.call(doc, "record")) doc.record = recordView(doc.record)
+  if (doc.kind === "player-record" && Object.prototype.hasOwnProperty.call(doc, "previous")) doc.previous = recordView(doc.previous)
   return doc
 }
 
@@ -792,7 +800,14 @@ function settingsFrom(entry) {
     // ---- picture in picture (M2-05 section 6)
     pipCorner: pip.corner,
     pipSizePercent: pip.sizePercent,
-    pipMargin: pip.margin
+    pipMargin: pip.margin,
+    // ---- recording (M2-06, section 6): the base folder, handed to the
+    // helper as a private value and judged there (5.1), and the two bounds,
+    // clamped by the settings' ranges as the helper clamps them
+    // (recordClamp, record-amounts.json).
+    recordDir: str(settingOf(entry, "recordDir", "")).trim(),
+    recordMaxMinutes: recordClamp("recordMaxMinutes", settingOf(entry, "recordMaxMinutes", 240)),
+    recordMaxGiB: recordClamp("recordMaxGiB", settingOf(entry, "recordMaxGiB", 20))
   }
 }
 

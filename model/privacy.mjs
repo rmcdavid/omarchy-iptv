@@ -28,6 +28,9 @@ import {
   CONTROL_RE, isAsciiAlnumCode, alikeRun, HOST_WITHHELD, runHostParts,
   validateSourceUrl
 } from "./sources.mjs"
+import {
+  recordCardText
+} from "./record.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
@@ -424,6 +427,14 @@ function notifyArgv(event, params, replaceId) {
     // is world-readable in /proc while it runs) a source's key.
     var kept = mergeConflictNotice(p.conflicts)
     if (kept) spec = { title: kept.title, body: kept.body, glyph: GLYPHS.alert, urgency: "normal", id: NOTIFY_IDS.mergeConflict }
+  } else if (event === "recordEnded") {
+    // Recording (M2-06, section 6, J1010): Model.recordCardText's title and
+    // body and nothing else -- the reason's sentence, the amounts and the
+    // two fixed lines. No channel name, no file name, no path: `params` is
+    // recordEndedNotice's, whose fields are fixed words and numbers. A word
+    // with no card (stopped, player_stopped, player_quit) sends none.
+    var ended = recordCardText(p)
+    if (ended) spec = { title: ended.title, body: ended.body, glyph: GLYPHS.record, urgency: "normal", id: NOTIFY_IDS.recordEnded }
   }
   if (!spec) return null
   var held = notifyReplaceId(replaceId)
