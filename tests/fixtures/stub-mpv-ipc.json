@@ -8708,13 +8708,10 @@
       ]
      }
     ]
-   }
-  ],
-  "unmeasured": [
+   },
    {
     "name": "a-stop-with-no-dump-running",
-    "what": "The stop message when no dump runs. Never sent to mpv in the spike.",
-    "stub": "`success`, and no other line: the manual's reading. K46 measures it; correct the stub then.",
+    "what": "The stop message with no dump running: `success` and no other line, the picture, the cache and a dump started right after untouched; on a file never dumped, right before a dump, after a dump ended, and after the holder's connection closed (K46, step r2, 2026-12-28).",
     "steps": [
      {
       "setup": "playing"
@@ -8743,48 +8740,12 @@
      {
       "quiet": "other"
      }
-    ]
-   },
-   {
-    "name": "a-start-that-is-not-asynchronous",
-    "what": "A start without the `async` field. mpv would run it and hold that connection; never measured.",
-    "stub": "Refused, `error running command`, nothing made: a helper that forgets the field is red against the stub.",
-    "steps": [
-     {
-      "setup": "playing"
-     },
-     {
-      "send": "keeper",
-      "id": 2,
-      "command": [
-       "dump-cache",
-       "18.0",
-       "no",
-       "@DIR@/a.ts"
-      ]
-     },
-     {
-      "expect": "keeper",
-      "lines": [
-       {
-        "request_id": 2,
-        "error": "error running command",
-        "data": null
-       }
-      ]
-     },
-     {
-      "file": "a.ts",
-      "is": [
-       "absent"
-      ]
-     }
-    ]
+    ],
+    "evidence": "Real player, K46: workflow-scripts/recording/build/r/evidence/K46-real-1228-121253-846-2-transcript.log (the four cases' lines and the dump after each)."
    },
    {
     "name": "a-start-whose-position-is-no-number",
-    "what": "A start position that is not a number. The spike sent numbers only (as text, three decimals).",
-    "stub": "Refused, `invalid parameter`, nothing made.",
+    "what": "A start position that is not a number: refused at once, `invalid parameter`, nothing made (K49). mpv's line carries no `data` field with this error; the fixture keeps the stub's `data: null`, which no reader of the helper's reads.",
     "steps": [
      {
       "setup": "playing"
@@ -8816,12 +8777,639 @@
        "absent"
       ]
      }
-    ]
+    ],
+    "evidence": "Real player, K49: workflow-scripts/recording/build/r/evidence/K49-real-1228-120727-393-2-transcript.log (request 1005)."
+   },
+   {
+    "name": "a-start-on-an-idle-player",
+    "what": "A dump with no file loaded: refused at once, `error running command`, nothing made (K49, on a player made idle by another client's `stop` under `--idle=yes`).",
+    "steps": [
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "error running command",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "absent"
+      ]
+     }
+    ],
+    "evidence": "Real player, K49: workflow-scripts/recording/build/r/evidence/K49-real-1228-120727-393-2-transcript.log (request 1002 after the stop)."
+   },
+   {
+    "name": "the-entry-id-of-an-idle-player",
+    "what": "`playlist/0/id` with no entry: `property not found` (K49), where the stub said `property unavailable` until step r2. mpv's line carries no `data` field; the fixture keeps `data: null`.",
+    "steps": [
+     {
+      "send": "other",
+      "id": 1,
+      "command": [
+       "get_property",
+       "playlist/0/id"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 1,
+        "error": "property not found",
+        "data": null
+       }
+      ]
+     }
+    ],
+    "evidence": "Real player, K49: workflow-scripts/recording/build/r/evidence/K49-real-1228-120727-393-2-transcript.log (request 1003 after the stop)."
+   },
+   {
+    "name": "the-first-load-of-an-idle-player",
+    "what": "The first load of an idle player: the loader's reply with the new entry's id first, then `start-file` and the new file's events, with no reconfig pair before it and no `end-file` (K49). The new file's own events depend on the stream: K49's media sent three `audio-reconfig` and two `video-reconfig` around `file-loaded`; the lines here are the spike's stream's.",
+    "steps": [
+     {
+      "send": "other",
+      "id": 1,
+      "command": [
+       "loadfile",
+       "http://127.0.0.1:9/a.m3u8",
+       "replace"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 1,
+        "error": "success",
+        "data": {
+         "playlist_entry_id": 1
+        }
+       },
+       {
+        "event": "start-file",
+        "playlist_entry_id": 1
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "file-loaded"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "playback-restart"
+       }
+      ]
+     }
+    ],
+    "evidence": "Real player, K49: workflow-scripts/recording/build/r/evidence/K49-real-1228-120727-393-2-transcript.log (the loader's own lines and both listeners, `idle-first-load`)."
+   },
+   {
+    "name": "the-cache-state-read-that-errors",
+    "what": "`demuxer-cache-state` answered with an error: `property unavailable`, in the window of a load (7 of 1,324 reads asked as fast as a connection answers, over about 25 ms after another client's `loadfile`) and on an idle player (451 of 451); never while a file played on (1,329 reads), while a dump ran (1,105) or with `cache` set to `no` (664) (K50). The `cache-error` lever gives that answer.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "lever": "cache-error"
+     },
+     {
+      "send": "other",
+      "id": 1,
+      "command": [
+       "get_property",
+       "demuxer-cache-state"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 1,
+        "error": "property unavailable",
+        "data": null
+       }
+      ]
+     }
+    ],
+    "evidence": "Real player, K50: workflow-scripts/recording/build/r/evidence/K50-real-1228-121205-506-2-transcript.log."
+   },
+   {
+    "name": "a-start-that-is-not-asynchronous",
+    "what": "A start without the `async` field RUNS and holds its connection: the file grows, and neither its reply nor any later request's on that connection is answered until the dump is over; then the dump's `success` and the held replies, in order (K49: a `time-pos` read on that connection answered 5 s later, at another client's stop). The stub refused it, `error running command`, until step r2.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ]
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "send": "keeper",
+      "id": 3,
+      "command": [
+       "get_property",
+       "playlist/0/id"
+      ]
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 1,
+      "command": [
+       "dump-cache",
+       "0",
+       "no",
+       ""
+      ],
+      "async": true
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 1,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       },
+       {
+        "request_id": 3,
+        "error": "success",
+        "data": 1
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "tail"
+      ]
+     }
+    ],
+    "evidence": "Real player, K49: workflow-scripts/recording/build/r/evidence/K49-real-1228-120727-393-2-transcript.log (requests 1003 and 1004)."
+   },
+   {
+    "name": "a-name-that-is-not-absolute",
+    "what": "A relative name RUNS: the file is written into the player's working folder (K49: the runtime folder the helper starts it in, beside the socket) and grows; the stop ends it with `success`. The stub refused it until step r2. The replay runs in the fixture's folder.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 1,
+      "command": [
+       "dump-cache",
+       "0",
+       "no",
+       ""
+      ],
+      "async": true
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 1,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released"
+      ]
+     }
+    ],
+    "evidence": "Real player, K49: workflow-scripts/recording/build/r/evidence/K49-real-1228-120727-393-2-transcript.log (request 1008; the file found under the player's /proc cwd)."
+   },
+   {
+    "name": "an-end-other-than-no",
+    "what": "A dump with an end position inside the cache RUNS: the span is written and the dump answers `success` by itself at once (K49: 21.8 to 24.8 with the cache to 31.9, the reply 2 ms after the start, 2,956,864 bytes). An end past the cache's end was not measured. The stub refused it until step r2.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "19.0",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released"
+      ]
+     }
+    ],
+    "evidence": "Real player, K49: workflow-scripts/recording/build/r/evidence/K49-real-1228-120727-393-2-transcript.log (request 1011)."
+   },
+   {
+    "name": "an-extension-other-than-ts",
+    "what": "A name whose extension is not `.ts` RUNS: mpv picks the container by it (K49: `.mkv` wrote a Matroska file, its first bytes 1a45dfa3) and the stop ends it with `success`. The stub writes its own bytes whatever the name. It refused the name until step r2.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.mkv"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.mkv",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 1,
+      "command": [
+       "dump-cache",
+       "0",
+       "no",
+       ""
+      ],
+      "async": true
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 1,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.mkv",
+      "is": [
+       "released"
+      ]
+     }
+    ],
+    "evidence": "Real player, K49: workflow-scripts/recording/build/r/evidence/K49-real-1228-120727-393-2-transcript.log (request 1014)."
+   },
+   {
+    "name": "the-loaders-own-lines-at-a-load",
+    "what": "A load from a connection that does not hold the dump: its reply, with the new entry's id, reaches it first, before the reconfig pair the holder hears and before `end-file` (K7: the loader's reply 0.2 ms after its write, the holder's `audio-reconfig` 0.3 ms later, its dump's `success` and `end-file` `stop` after).",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 7,
+      "command": [
+       "loadfile",
+       "http://127.0.0.1:9/a.m3u8",
+       "replace"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 7,
+        "error": "success",
+        "data": {
+         "playlist_entry_id": 2
+        }
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "end-file",
+        "reason": "stop",
+        "playlist_entry_id": 1
+       },
+       {
+        "event": "start-file",
+        "playlist_entry_id": 2
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "file-loaded"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "playback-restart"
+       }
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       },
+       {
+        "event": "end-file",
+        "reason": "stop",
+        "playlist_entry_id": 1
+       },
+       {
+        "event": "start-file",
+        "playlist_entry_id": 2
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "file-loaded"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "playback-restart"
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "tail"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 8,
+      "command": [
+       "get_property",
+       "playlist/0/id"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 8,
+        "error": "success",
+        "data": 2
+       }
+      ]
+     }
+    ],
+    "evidence": "Real player, K7: workflow-scripts/recording/build/r/evidence/K7-real-1228-123122-862-2-transcript.log (the loader's own lines, `LOADR`, and the holder's)."
+   },
+   {
+    "name": "a-kill-of-the-player",
+    "what": "SIGKILL of the player: every connection closes with no line, and the file ends on a whole 262,144-byte block (K14: the holder and a listener read end of file and nothing else; 8,912,896 bytes, 34 blocks).",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "lever": "kill"
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "closed": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "blocks"
+      ]
+     }
+    ],
+    "evidence": "Real player, K14: workflow-scripts/recording/build/r/evidence/K14-real-1228-123219-798-2-transcript.log."
    },
    {
     "name": "the-tracks-set-to-auto-before-a-load",
-    "what": "Before every load the helper sets `aid` and `sid` to `auto`. Whether `auto` selects a new track depends on the file; it was not measured.",
-    "stub": "`auto` over a dump that began at `auto` ends nothing. `auto` over a dump that began on a chosen track ends it, `error running command`, as a newly selected track does.",
+    "what": "`aid` set to `auto` over a dump that began at `auto` ends nothing and the file grows on; set to `auto` over a dump that began on a chosen track it ends the dump, `error running command`, as a newly selected track does (K19, on raw MPEG-TS with two audio tracks, a fresh player each case). Also measured there, and the last dump here: `aid` set to the track `auto` picked (track 1) over a dump that began at `auto` ends nothing. Not modelled: with `aid` set to `no` the file stopped growing until a track was selected again.",
     "steps": [
      {
       "setup": "playing"
@@ -8988,224 +9576,91 @@
       "is": [
        "released"
       ]
-     }
-    ]
-   },
-   {
-    "name": "a-name-that-is-not-absolute",
-    "what": "A relative name. mpv writes it into its working folder (the manual); the spike sent absolute names only.",
-    "stub": "Refused, `error running command`, nothing made.",
-    "steps": [
-     {
-      "setup": "playing"
      },
      {
       "send": "keeper",
-      "id": 2,
+      "id": 5,
       "command": [
        "dump-cache",
        "18.0",
        "no",
-       "a.ts"
+       "@DIR@/c.ts"
       ],
       "async": true
      },
      {
-      "expect": "keeper",
-      "lines": [
-       {
-        "request_id": 2,
-        "error": "error running command",
-        "data": null
-       }
-      ]
-     }
-    ]
-   },
-   {
-    "name": "an-end-other-than-no",
-    "what": "A dump with an end position. The helper never sends one; the spike measured `no` only.",
-    "stub": "Refused, `error running command`, nothing made.",
-    "steps": [
-     {
-      "setup": "playing"
+      "quiet": "keeper"
      },
      {
-      "send": "keeper",
-      "id": 2,
-      "command": [
-       "dump-cache",
-       "18.0",
-       "30.0",
-       "@DIR@/a.ts"
-      ],
-      "async": true
-     },
-     {
-      "expect": "keeper",
-      "lines": [
-       {
-        "request_id": 2,
-        "error": "error running command",
-        "data": null
-       }
-      ]
-     },
-     {
-      "file": "a.ts",
+      "file": "c.ts",
       "is": [
-       "absent"
-      ]
-     }
-    ]
-   },
-   {
-    "name": "an-extension-other-than-ts",
-    "what": "A name whose extension is not `.ts`. mpv picks the container by the extension; the spike wrote `.ts` only.",
-    "stub": "Refused, `error running command`, nothing made.",
-    "steps": [
-     {
-      "setup": "playing"
-     },
-     {
-      "send": "keeper",
-      "id": 2,
-      "command": [
-       "dump-cache",
-       "18.0",
-       "no",
-       "@DIR@/a.mkv"
-      ],
-      "async": true
-     },
-     {
-      "expect": "keeper",
-      "lines": [
-       {
-        "request_id": 2,
-        "error": "error running command",
-        "data": null
-       }
+       "exists",
+       "open"
       ]
      },
-     {
-      "file": "a.mkv",
-      "is": [
-       "absent"
-      ]
-     }
-    ]
-   },
-   {
-    "name": "a-start-on-an-idle-player",
-    "what": "A dump with no file loaded. Never measured.",
-    "stub": "Refused, `error running command`, nothing made.",
-    "steps": [
-     {
-      "send": "keeper",
-      "id": 2,
-      "command": [
-       "dump-cache",
-       "18.0",
-       "no",
-       "@DIR@/a.ts"
-      ],
-      "async": true
-     },
-     {
-      "expect": "keeper",
-      "lines": [
-       {
-        "request_id": 2,
-        "error": "error running command",
-        "data": null
-       }
-      ]
-     },
-     {
-      "file": "a.ts",
-      "is": [
-       "absent"
-      ]
-     }
-    ]
-   },
-   {
-    "name": "the-entry-id-of-an-idle-player",
-    "what": "`playlist/0/id` with no entry. Never measured.",
-    "stub": "`property unavailable`.",
-    "steps": [
      {
       "send": "other",
-      "id": 1,
+      "id": 13,
       "command": [
-       "get_property",
-       "playlist/0/id"
+       "set_property",
+       "aid",
+       1
       ]
      },
      {
       "expect": "other",
       "lines": [
        {
-        "request_id": 1,
-        "error": "property unavailable",
-        "data": null
-       }
-      ]
-     }
-    ]
-   },
-   {
-    "name": "the-first-load-of-an-idle-player",
-    "what": "The lines of a load that ends no file. The spike measured loads over a playing file only.",
-    "stub": "The reply, `start-file` and the new file's events; no reconfig pair before it and no `end-file`.",
-    "steps": [
-     {
-      "send": "other",
-      "id": 1,
-      "command": [
-       "loadfile",
-       "http://127.0.0.1:9/a.m3u8",
-       "replace"
-      ]
-     },
-     {
-      "expect": "other",
-      "lines": [
-       {
-        "request_id": 1,
+        "request_id": 13,
         "error": "success",
-        "data": {
-         "playlist_entry_id": 1
-        }
-       },
-       {
-        "event": "start-file",
-        "playlist_entry_id": 1
-       },
-       {
-        "event": "audio-reconfig"
-       },
-       {
-        "event": "audio-reconfig"
-       },
-       {
-        "event": "file-loaded"
-       },
-       {
-        "event": "video-reconfig"
-       },
-       {
-        "event": "playback-restart"
+        "data": null
        }
       ]
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "send": "keeper",
+      "id": 6,
+      "command": [
+       "dump-cache",
+       "0",
+       "no",
+       ""
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 6,
+        "error": "success",
+        "data": null
+       },
+       {
+        "request_id": 5,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "c.ts",
+      "is": [
+       "released"
+      ]
      }
-    ]
-   },
+    ],
+    "evidence": "Real player, K19: workflow-scripts/recording/build/r/evidence/K19-real-1228-124427-753-2-transcript.log."
+   }
+  ],
+  "unmeasured": [
    {
     "name": "the-error-ending",
     "what": "`end-file` with reason `error` (K27). Never produced in the spike.",
-    "stub": "As the stream's end, with the reason `error`: the dump's `success` first, and the socket closes.",
+    "stub": "As the stream's end, with the reason `error`: the dump's `success` first, and the socket closes. K27 (step r2) never produced it on mpv 0.42.0: a reset mid-stream, a reset whose reconnect is refused 404, and an HLS whose playlist and segments answer 404 all ended `eof` (workflow-scripts/recording/build/r/evidence/K27-real-1228-124744-236-2-transcript.log); HLS segments alone answering 404 ended nothing in 60 s.",
     "steps": [
      {
       "setup": "playing"
@@ -9283,7 +9738,7 @@
    {
     "name": "the-idle-ending",
     "what": "mpv's own `stop`: the file ends and no entry follows (K28). Never produced in the spike.",
-    "stub": "The dump's `success`, `end-file` with reason `stop`, no `start-file`; the player is idle and its socket stays open.",
+    "stub": "The dump's `success`, `end-file` with reason `stop`, no `start-file`; the player is idle and its socket stays open. K28 (step r2) measured otherwise under the `--idle=once` the helper launches: another client's `stop`, or `playlist-clear` and `playlist-remove current`, gave the holder the reconfig pair, its dump's `success` and `end-file` `stop`, and then the player QUIT and every socket closed (workflow-scripts/recording/build/r/evidence/K28-real-1228-125011-216-2-transcript.log). The correction is held back: three keeper rows lean on this answer (step r2's BR2-2).",
     "steps": [
      {
       "setup": "playing"
@@ -9378,100 +9833,9 @@
     ]
    },
    {
-    "name": "a-kill-of-the-player",
-    "what": "SIGKILL of the player. Measured: no reply to anyone, and the file keeps its flushed blocks. What a client reads of its socket was not written down.",
-    "stub": "Every connection closes with no line, and the file ends on a whole block.",
-    "steps": [
-     {
-      "setup": "playing"
-     },
-     {
-      "send": "keeper",
-      "id": 2,
-      "command": [
-       "dump-cache",
-       "18.0",
-       "no",
-       "@DIR@/a.ts"
-      ],
-      "async": true
-     },
-     {
-      "quiet": "keeper"
-     },
-     {
-      "file": "a.ts",
-      "is": [
-       "exists",
-       "open"
-      ]
-     },
-     {
-      "advance": 6.0
-     },
-     {
-      "quiet": "keeper"
-     },
-     {
-      "file": "a.ts",
-      "is": [
-       "open",
-       "blocks"
-      ]
-     },
-     {
-      "lever": "kill"
-     },
-     {
-      "quiet": "keeper"
-     },
-     {
-      "closed": "keeper"
-     },
-     {
-      "file": "a.ts",
-      "is": [
-       "released",
-       "blocks"
-      ]
-     }
-    ]
-   },
-   {
-    "name": "the-cache-state-read-that-errors",
-    "what": "`demuxer-cache-state` answered with an error while a file plays. Never measured (J1029).",
-    "stub": "`property unavailable`, by the `cache-error` lever.",
-    "steps": [
-     {
-      "setup": "playing"
-     },
-     {
-      "lever": "cache-error"
-     },
-     {
-      "send": "other",
-      "id": 1,
-      "command": [
-       "get_property",
-       "demuxer-cache-state"
-      ]
-     },
-     {
-      "expect": "other",
-      "lines": [
-       {
-        "request_id": 1,
-        "error": "property unavailable",
-        "data": null
-       }
-      ]
-     }
-    ]
-   },
-   {
     "name": "the-cache-state-that-is-no-object",
     "what": "`demuxer-cache-state` answered `success` with a value that is no object. Never measured (J1029).",
-    "stub": "An empty list, by the `cache-junk` lever.",
+    "stub": "An empty list, by the `cache-junk` lever. K50 (step r2) never saw it: 4,513 reads while playing, across a load, while a dump ran, with `cache` set to `no` and on an idle player gave an object or `property unavailable`, never a value that is no object (workflow-scripts/recording/build/r/evidence/K50-real-1228-121205-506-2-transcript.log).",
     "steps": [
      {
       "setup": "playing"
@@ -9494,166 +9858,6 @@
         "request_id": 1,
         "error": "success",
         "data": []
-       }
-      ]
-     }
-    ]
-   },
-   {
-    "name": "the-loaders-own-lines-at-a-load",
-    "what": "A load from a connection that does not hold the dump: its reply with the new entry's id FIRST, then the events every client hears. The spike logged the holder and a listener, never such a loader (workflow-scripts/recording/spike/evidence/s2c-1227-001523-transcript.log lines 66-86); a loader that HOLDS the dump got its reply first, before the reconfig events (s6-1227-013322-transcript.log lines 495-502).",
-    "stub": "The reply first, then the events, as the loader that held the dump got them. K7 measures it; correct the stub then.",
-    "steps": [
-     {
-      "setup": "playing"
-     },
-     {
-      "send": "keeper",
-      "id": 2,
-      "command": [
-       "dump-cache",
-       "18.0",
-       "no",
-       "@DIR@/a.ts"
-      ],
-      "async": true
-     },
-     {
-      "quiet": "keeper"
-     },
-     {
-      "file": "a.ts",
-      "is": [
-       "exists",
-       "open"
-      ]
-     },
-     {
-      "advance": 6.0
-     },
-     {
-      "quiet": "keeper"
-     },
-     {
-      "file": "a.ts",
-      "is": [
-       "open",
-       "blocks"
-      ]
-     },
-     {
-      "send": "other",
-      "id": 7,
-      "command": [
-       "loadfile",
-       "http://127.0.0.1:9/a.m3u8",
-       "replace"
-      ]
-     },
-     {
-      "expect": "other",
-      "lines": [
-       {
-        "request_id": 7,
-        "error": "success",
-        "data": {
-         "playlist_entry_id": 2
-        }
-       },
-       {
-        "event": "audio-reconfig"
-       },
-       {
-        "event": "video-reconfig"
-       },
-       {
-        "event": "end-file",
-        "reason": "stop",
-        "playlist_entry_id": 1
-       },
-       {
-        "event": "start-file",
-        "playlist_entry_id": 2
-       },
-       {
-        "event": "audio-reconfig"
-       },
-       {
-        "event": "audio-reconfig"
-       },
-       {
-        "event": "file-loaded"
-       },
-       {
-        "event": "video-reconfig"
-       },
-       {
-        "event": "playback-restart"
-       }
-      ]
-     },
-     {
-      "expect": "keeper",
-      "lines": [
-       {
-        "event": "audio-reconfig"
-       },
-       {
-        "event": "video-reconfig"
-       },
-       {
-        "request_id": 2,
-        "error": "success",
-        "data": null
-       },
-       {
-        "event": "end-file",
-        "reason": "stop",
-        "playlist_entry_id": 1
-       },
-       {
-        "event": "start-file",
-        "playlist_entry_id": 2
-       },
-       {
-        "event": "audio-reconfig"
-       },
-       {
-        "event": "audio-reconfig"
-       },
-       {
-        "event": "file-loaded"
-       },
-       {
-        "event": "video-reconfig"
-       },
-       {
-        "event": "playback-restart"
-       }
-      ]
-     },
-     {
-      "file": "a.ts",
-      "is": [
-       "released",
-       "tail"
-      ]
-     },
-     {
-      "send": "other",
-      "id": 8,
-      "command": [
-       "get_property",
-       "playlist/0/id"
-      ]
-     },
-     {
-      "expect": "other",
-      "lines": [
-       {
-        "request_id": 8,
-        "error": "success",
-        "data": 2
        }
       ]
      }
