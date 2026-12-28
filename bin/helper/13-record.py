@@ -2280,6 +2280,14 @@ class RecordKeeper:
         self.env.hook("keeper:before-dump")
         if not self.same_file():
             return self.end(failed, "no_file")
+        # J1050: one more look, the last act before the send, so a stop
+        # that landed after step 3's look with no load after it (the id
+        # test passes) starts nothing; the empty file is removed. The path
+        # check comes first: its own ending looks too, and the look stays
+        # as near the send as it can be.
+        ordered = self.look()
+        if ordered:
+            return self.end(ordered, look=False)
         try:
             self.dump_id = self.client.post(["dump-cache", "%.3f" % start, "no", self.path], True)
         except HelperError:

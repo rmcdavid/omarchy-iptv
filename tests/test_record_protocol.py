@@ -2653,6 +2653,74 @@ class KeeperIdLookTest(unittest.TestCase):
                         self.assertEqual(rig.files(), [])
 
 
+class KeeperLastLookTest(unittest.TestCase):
+    """J1050: the keeper looks for an intent once more directly before it
+    sends the dump. The user's stop with no load after it passes the id
+    test, so only that look keeps it from starting a dump; a stop that
+    lands after that look is found by step 6's look."""
+
+    def user_stop(self, rig):
+        helper.record_order_stop(rig.sock, rig.record()["token"], "stopped")
+
+    def test_a_stop_after_step_3_s_look_with_no_load_starts_no_dump_and_leaves_no_file(self):
+        for at in ("step 4", "keeper:before-dump"):
+            with self.subTest(at=at):
+                rig = Rig(self)
+                if at == "step 4":
+                    # Between step 3's look and step 4's reads.
+                    def wrap(rig=rig):
+                        plain = rig.env.keeper.ask
+
+                        def ask(command, *more):
+                            if tuple(command) == ("get_property", "time-pos") and "step 4" not in rig.env.seen:
+                                rig.env.seen.append("step 4")
+                                self.user_stop(rig)
+                            return plain(command, *more)
+                        rig.env.keeper.ask = ask
+                    rig.env.once("keeper:look", wrap)
+                else:
+                    rig.env.once(at, lambda rig=rig: self.user_stop(rig))
+                rig.start()
+                record = rig.finish() if rig.env.party is not None and not rig.env.party.done else rig.record()
+                self.assertEqual((record["state"], record["reason"], record.get("detail")),
+                                 ("ended", "stopped", None), record)
+                self.assertEqual(helper.record_card_sentence("stopped"), "")              # no card
+                self.assertNotIn("keeper:dump-sent", rig.env.seen)                       # no dump sent
+                self.assertIsNone(rig.env.keeper.dump_id)
+                self.assertEqual((rig.files(), intent_names(rig)), ([], []))             # the empty file removed
+
+    def test_a_stop_after_the_last_look_is_found_by_step_6_s_look(self):
+        for writes in (True, False):
+            with self.subTest(writes=writes):
+                rig = Rig(self)
+                if not writes:
+                    rig.lever("write-fail")
+
+                def wrap(rig=rig):
+                    plain = rig.env.keeper.client.post
+
+                    def post(command, *more):
+                        if command[0] == "dump-cache" and command[3]:
+                            self.user_stop(rig)                              # after the last look, before the send
+                        return plain(command, *more)
+                    rig.env.keeper.client.post = post
+                rig.env.once("keeper:before-dump", wrap)
+                rig.start()
+                record = rig.finish() if rig.env.party is not None and not rig.env.party.done else rig.record()
+                self.assertEqual((record["state"], record["reason"], record.get("detail")),
+                                 ("ended", "stopped", None), record)
+                self.assertIn("keeper:dump-sent", rig.env.seen)
+                self.assertNotIn("keeper:started", rig.env.seen)                 # step 6's look ended it
+                self.assertEqual(intent_names(rig), [])
+                if writes:
+                    files = rig.files()
+                    self.assertEqual(len(files), 1, files)                       # kept: it holds bytes
+                    self.assertTrue(os.stat(os.path.join(rig.folder, files[0])).st_size > 0)
+                    self.assertEqual(record["bytes"], os.stat(os.path.join(rig.folder, files[0])).st_size)
+                else:
+                    self.assertEqual((rig.files(), record["bytes"]), ([], 0))    # empty: removed
+
+
 class PathCheckTest(unittest.TestCase):
     """J1041: the keeper's file check asks the PATH the player is handed as
     well as the folder's descriptor, after the create, at step 1, directly
