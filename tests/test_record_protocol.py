@@ -1460,6 +1460,58 @@ class StalePathTest(unittest.TestCase):
         self.assertIn("keeper:before-unlock", rig.env.seen)       # the keeper wrote it, no settle did
         self.assertNotIn("settle:ended", rig.env.seen)
 
+    def counted(self, rig):
+        """Count the pidfds the stop verb opens and closes."""
+        counts = {"open": 0, "close": 0}
+        plain_open, plain_close = rig.env.pidfd_open, rig.env.pidfd_close
+
+        def opened(pid):
+            fd = plain_open(pid)
+            counts["open"] += 1
+            return fd
+
+        def closed(fd):
+            counts["close"] += 1
+            return plain_close(fd)
+        rig.env.pidfd_open, rig.env.pidfd_close = opened, closed
+        return counts
+
+    def test_a_keeper_that_ends_before_the_identity_check_is_answered_by_the_record(self):
+        # J1043: the keeper ends (its word written, the lock freed, its pid
+        # gone) between the stop's last lock try and the identity check.
+        rig = self.stale()
+        counts = self.counted(rig)
+
+        def keeper_ends():
+            rig.env.party.finish()
+            rig.env.start_times[rig.keeper_pid] = "-"
+        rig.env.once("stop:pinned", keeper_ends)
+        reply = rig.stop(reason="keeper_lost")
+        self.assertEqual((rig.env.killed, reply["state"], reply["record"]["reason"]), ([], "ended", "keeper_lost"))
+        self.assertIn("stop:no-kill", rig.env.seen)
+        self.assertEqual(counts["open"], counts["close"])
+
+    def test_a_keeper_that_ticks_after_the_pin_is_not_signalled(self):
+        rig = self.stale()
+        counts = self.counted(rig)
+
+        def keeper_ticks():
+            record = rig.record()
+            record.update(tickMono=rig.clock.now, tickAt=rig.env.wall())
+            helper.record_write(rig.sock, record)
+        rig.env.once("stop:pinned", keeper_ticks)
+        failure = refusal(self, lambda: rig.stop(reason="keeper_lost"))
+        self.assertEqual((failure.code, rig.env.killed), ("busy", []))      # the lock is the keeper's: busy
+        self.assertEqual((counts["open"], counts["close"]), (1, 1))
+
+    def test_the_truly_stale_keeper_is_still_killed_exactly_once(self):
+        rig = self.stale()
+        counts = self.counted(rig)
+        reply = rig.stop(reason="keeper_lost")
+        self.assertEqual((rig.env.killed, reply["record"]["reason"]), ([os.getpid()], "keeper_lost"))
+        self.assertEqual((counts["open"], counts["close"]), (1, 1))
+        self.assertIn("stop:pinned", rig.env.seen)
+
 
 class RemovalTest(unittest.TestCase):
     """U18: the plugin's one removal."""

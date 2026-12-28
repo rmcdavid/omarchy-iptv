@@ -2750,9 +2750,17 @@ def record_kill_keeper(sock_path: str, record: dict[str, Any], env: Any) -> bool
     except OSError:
         return False
     try:
+        env.hook("stop:pinned")
         if env.start_time(pid) != str(keeper.get("startTime") or "-"):
             return False
         if not record_helper_verb(env.cmdline(pid), sock_path, (RECORD_KEEP_VERB,)):
+            return False
+        # The record again, once the pid is pinned (J1043): a keeper that
+        # came back and ticked, or a record that ended or moved to another
+        # start, is not signalled; the verb answers by the record.
+        again = record_read(sock_path)
+        if (not record_open(again) or again.get("token") != record.get("token")
+                or record_stamp_age(again, env) <= RECORD_STALE_S):
             return False
         env.pidfd_kill(fd)
         return True
@@ -2783,7 +2791,9 @@ def record_stop(args: argparse.Namespace, env: Any = None, verb: str = "stop") -
     is printed and never settled again; any other is settled by its state.
     Over a lock still held after RECORD_STOP_WAIT_S the record is printed
     as it reads -- unless its stamp is stale and its keeper checks, which
-    is the one SIGKILL."""
+    is the one SIGKILL. With no signal sent, the lock is tried once more
+    before `busy`, and the record is read again once the pid is pinned, so
+    a keeper that ticked since is never signalled (J1043)."""
     env = env or RecordEnv()
     sock = socket_path(args.socket)
     word = "keeper_lost" if getattr(args, "reason", None) == "keeper_lost" else "stopped"
@@ -2813,9 +2823,14 @@ def record_stop(args: argparse.Namespace, env: Any = None, verb: str = "stop") -
             return record_reply(verb, sock, env, None, acked=False, order=order)
         assert current is not None
         env.hook("stop:stale")
-        if not record_kill_keeper(sock, current, env):
-            raise record_refused("busy", verb)
-        lock_fd = record_lock_wait(sock, env, RECORD_KILL_WAIT_S)
+        if record_kill_keeper(sock, current, env):
+            lock_fd = record_lock_wait(sock, env, RECORD_KILL_WAIT_S)
+        else:
+            # No signal: one more try of the lock before `busy` (J1043). A
+            # keeper that ended since the last try freed it, and the verb
+            # answers by the record under the lock.
+            env.hook("stop:no-kill")
+            lock_fd = record_lock_grab(sock)
         if lock_fd is None:
             raise record_refused("busy", verb)
     try:
