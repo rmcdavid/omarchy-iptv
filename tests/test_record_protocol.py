@@ -42,6 +42,12 @@ STUB_PATH = os.path.join(REPO, "scripts", "qa-stub-mpv.py")
 CHANNEL_ID = "u:0000abcd:news.test"
 CHANNEL_NAME = "News One"
 RATE = 200000.0
+# The stub player's identity in the rig (J1056, BF4-1): a pid and a start
+# time of its own, apart from the keeper's (this process), so a keeper that
+# is dropped leaves the player standing. No process carries this pid here;
+# the rig answers its start time and the stub answers its descriptors.
+PLAYER_PID = 4190001
+PLAYER_STARTED = "424242"
 
 
 def load_stub():
@@ -382,8 +388,14 @@ class Rig(object):
         test.addCleanup(self.close)
         self.env = Env(self)
         self.gate = helper.feed_gate
-        helper.feed_gate = lambda client, vouched_pid=None: os.getpid()
+        helper.feed_gate = lambda client, vouched_pid=None: PLAYER_PID
         test.addCleanup(setattr, helper, "feed_gate", self.gate)
+        # The kernel names this process as the socket's peer; the player is
+        # the stub, which has an identity of its own (BF4-1).
+        self.peer = helper.player_peer
+        helper.player_peer = lambda client: PLAYER_PID
+        test.addCleanup(setattr, helper, "player_peer", self.peer)
+        self.env.start_times[PLAYER_PID] = PLAYER_STARTED
         if playing:
             self.play()
 
@@ -3112,6 +3124,26 @@ class RigDoubleTest(unittest.TestCase):
         rig.lever("answer dump-cache")
         if not rig.env.party.done:
             rig.finish()
+
+
+    def test_the_player_stands_when_the_keeper_is_dropped(self):
+        # J1056 (BF4-1): the player has an identity apart from the keeper's,
+        # so a keeper gone as after a SIGKILL leaves the player holding the
+        # file, and the final-size step waits for it as for a real player.
+        rig = Rig(self)
+        rig.recording()
+        record = helper.record_read(rig.sock)
+        ident = (record["fileId"]["dev"], record["fileId"]["ino"])
+        path = os.path.join(rig.folder, record["file"])
+        rig.env.auto = False                                      # the dropped keeper takes no step
+        rig.drop_keeper()
+        client = rig.env.connect(rig.sock, 2.0)
+        self.addCleanup(client.close)
+        player = helper.record_player_of(client, rig.env)
+        self.assertNotEqual(player[0], rig.keeper_pid)
+        self.assertEqual(player, (PLAYER_PID, rig.env.start_time(PLAYER_PID)))
+        size, settled, let_go = helper.record_final_size(rig.env, lambda: os.path.getsize(path), ident, player)
+        self.assertEqual((settled, let_go), (False, False))     # the player still holds the file
 
 
 class LockFileTest(unittest.TestCase):
