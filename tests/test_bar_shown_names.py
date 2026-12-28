@@ -183,6 +183,55 @@ START_TAIL = r"""
 }
 """
 
+# D-HOST-18. The same fakes, with the bar's shell an instance of the
+# INSTALLED host's own facade type (services/PluginShellApi.qml, which
+# imports QtQuick alone), made as the host makes it for a widget on a
+# third-party replacement bar -- an initial property map with no service
+# lookup (`withheld`) -- or as it makes one that can hand a service, with a
+# lookup that finds none yet (`capable`). The widget is handed the bar, read
+# at once and again after its resolve timer's first miss; `withheld` then
+# swaps in a shell that hands a service, as a host that moved the widget to
+# its own bar would, and reads once more.
+FACADE_TAIL = r"""
+  property var marks: []
+  property var widget: null
+  function mark(at) {
+    var item = host.widget
+    host.marks.push({ at: at, tooltip: item.tooltip, accessibleName: item.Accessible.name, withheld: item.serviceWithheld,
+                      misses: item.resolveMisses })
+  }
+  Loader {
+    anchors.fill: parent
+    source: "BarWidget.qml"
+    onStatusChanged: if (status === Loader.Error) { console.log("BAR_SHOWN_ERROR"); Qt.exit(3) }
+    onLoaded: {
+      var made = Qt.createComponent("file://%(shell)s/services/PluginShellApi.qml")
+      if (made.status !== Component.Ready) { console.log("BAR_SHOWN_ERROR " + made.errorString()); Qt.exit(3); return }
+      var given = { pluginId: "io.github.rmcdavid.iptv", _toggle: function (id, payload) { return true } }
+      if ("%(mode)s" === "capable") given._serviceLookup = function (id) { return null }
+      var facade = made.createObject(host, given)
+      if (!facade) { console.log("BAR_SHOWN_ERROR no facade"); Qt.exit(3); return }
+      host.widget = item
+      fakeBar.shell = facade
+      item.bar = fakeBar
+      host.mark("handed")
+      afterMiss.start()
+    }
+  }
+  Timer {
+    id: afterMiss
+    interval: 750
+    onTriggered: {
+      host.mark("after one miss")
+      if ("%(mode)s" === "withheld") { fakeBar.shell = fakeShell; host.mark("a shell that hands a service") }
+      console.log("BAR_SHOWN " + JSON.stringify({ marks: host.marks }))
+      Qt.exit(0)
+    }
+  }
+  Timer { running: true; interval: 20000; onTriggered: { console.log("BAR_SHOWN_TIMEBOX"); Qt.exit(4) } }
+}
+"""
+
 
 class BarShownNamesTest(unittest.TestCase):
 
@@ -300,6 +349,41 @@ class BarShownNamesTest(unittest.TestCase):
         self.assertEqual([], [t for t in heard[:-1] if "service not loaded" in t], heard)
         self.assertIn("service not loaded", heard[-1])
         self.assertEqual(["IPTV, starting", "IPTV, idle", "IPTV, service not loaded"], got["spoken"])
+
+
+    def facade_probe(self, mode):
+        self.assertTrue(os.path.isfile(os.path.join(SHELL, "services", "PluginShellApi.qml")),
+                        "the host's facade type is not where D-HOST-18's reading expects it")
+        return self.observe([], (PROBE_HEAD % "[]") + FACADE_TAIL % {"mode": mode, "shell": SHELL})["marks"]
+
+    def test_a_facade_that_hands_no_service_is_not_a_missing_service(self):
+        """D-HOST-18, observed on the SHIPPING widget over the INSTALLED
+        host's facade type: made with no service lookup, as the host makes it
+        for a widget on a replacement bar, the widget never says starting or
+        service not loaded and gives no restart or cache advice, at once and
+        after its timer's first miss; handed a shell that has a service, it
+        says what the service says."""
+        sep = " \u00b7 "
+        quiet = {"tooltip": "IPTV" + sep + "click to open the guide", "accessibleName": "IPTV", "withheld": True}
+        self.assertEqual([
+            dict(quiet, at="handed", misses=0),
+            dict(quiet, at="after one miss", misses=1),
+            dict(at="a shell that hands a service", tooltip="IPTV" + sep + "click to open the guide",
+                 accessibleName="IPTV, idle", withheld=False, misses=1),
+        ], self.facade_probe("withheld"))
+
+    def test_a_facade_with_a_lookup_that_finds_none_is_still_a_missing_service(self):
+        """D-HOST-18's other side: the same host type made WITH a service
+        lookup, as the host makes a facade that can hand a service, whose
+        lookup finds none: the widget says starting, then service not loaded
+        with both steps, as it did (D-A11Y-15, D-REL-16)."""
+        sep = " \u00b7 "
+        self.assertEqual([
+            dict(at="handed", tooltip="IPTV" + sep + "starting\u2026", accessibleName="IPTV, starting", withheld=False, misses=0),
+            dict(at="after one miss", tooltip="IPTV" + sep + "service not loaded, run omarchy restart shell\nIf that does not help, "
+                 "remove ~/.cache/quickshell/qmlcache and restart again",
+                 accessibleName="IPTV, service not loaded", withheld=False, misses=1),
+        ], self.facade_probe("capable"))
 
 
 if __name__ == "__main__":

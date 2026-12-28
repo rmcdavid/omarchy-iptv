@@ -1010,6 +1010,7 @@
         "serviceMissingProse",
         "barGlyph",
         "barServiceStarting",
+        "barServiceWithheld",
         "barTooltip",
         "barAccessibleName",
         "buildSpoken",
