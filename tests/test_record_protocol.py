@@ -2564,6 +2564,49 @@ class ClockBoundTest(unittest.TestCase):
         self.assertTrue(157.2 <= first < 157.3 + 5.5, first)
         self.assertEqual(rig.files(), [])
 
+    def first_bytes_run(self, grow_at=None):
+        """A first-bytes wait at 39,322 B/s (owed 20 s, four ticks), the
+        stub writing nothing; with `grow_at`, bytes land in the file inside
+        that tick, between the loop's first-bytes look and the tick's own
+        size read (D2-2's shape)."""
+        rig = Rig(self)
+        rig.stub.byte_rate = 39322.0
+        rig.lever("write-fail")
+        count = {"n": 0}
+
+        def at_tick():
+            count["n"] += 1
+            if count["n"] == grow_at:
+                fd = os.open(os.path.join(rig.folder, rig.record()["file"]), os.O_WRONLY | os.O_APPEND)
+                try:
+                    os.write(fd, b"\0" * 262144)
+                finally:
+                    os.close(fd)
+        rig.env.script["keeper:tick"] = at_tick
+        rig.start(max_seconds=3600)
+        return rig, count
+
+    def test_a_tick_at_which_the_file_grew_is_the_first_byte_and_judges_no_first_bytes_bound(self):
+        # J1051: the growth inside the tick that crosses the bound.
+        rig, count = self.first_bytes_run(grow_at=4)
+        while count["n"] < 5:
+            self.assertNotEqual(rig.env.party.run_until("keeper:tick", "done"), "done", rig.record())
+        record = rig.record()
+        self.assertEqual(helper.record_state(record), "recording", record)   # the recording goes on
+        self.assertTrue(rig.env.keeper.recorded)
+        self.assertEqual(rig.env.keeper.first_s, 15.0)                      # the growing tick ran no clock
+        said = rig.stop()
+        if not rig.env.party.done:
+            rig.finish()
+        self.assertEqual((said.get("record") or rig.record()).get("reason"), "stopped")
+        self.assertEqual(len(rig.files()), 1)
+
+    def test_the_true_no_bytes_still_ends_at_the_first_tick_at_or_past_its_bound(self):
+        rig, count = self.first_bytes_run()
+        record = rig.finish()
+        self.assertEqual((record["reason"], record["detail"], count["n"]), ("start_failed", "no_bytes", 4))
+        self.assertEqual((rig.env.keeper.first_s, record["seconds"], rig.files()), (20.0, 20, []))
+
     def test_no_rate_no_byte_and_no_pause_before_a_first_byte_is_no_data_at_120_s(self):
         # C4-3: the no-data clock runs, not the first-bytes clock (section 4's row).
         rig = Rig(self)

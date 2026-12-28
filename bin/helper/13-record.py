@@ -2422,7 +2422,10 @@ class RecordKeeper:
             self.nodata_s = self.nodata_s + elapsed if reading == "no_data" else 0.0
             if reading == "waiting":
                 self.gap = True
-            if not self.recorded and pause[1] is False and reading in ("stall", "recording"):
+            # J1051: a tick at which the file grew is the first byte, so the
+            # first-bytes bound is not judged at it; only a `stall` reading
+            # (unpaused by its own definition) runs and judges that clock.
+            if not self.recorded and reading == "stall":
                 self.first_s += elapsed
                 first_ran = True
             if first_ran and self.first_s >= record_owed_seconds(
