@@ -551,8 +551,30 @@ class CreateTest(unittest.TestCase):
                 self.assertEqual((reply["state"], reply["record"]["reason"], reply["record"]["detail"]),
                                  ("ended", "start_failed", "no_file"))
                 self.assertEqual(rig.spawned, [])
-                self.assertEqual(len(rig.files()), 1)             # what was planted, left as it was
+                # J1044: each taken name tries the next counter, so a name
+                # planted at every try leaves every counter planted, each
+                # left as it was, and only past the rule's bound no_file.
+                self.assertEqual(len(rig.files()), helper.RECORD_NAME_COUNTER_MAX)
                 self.assertFalse(("command", "dump-cache") in rig.stub.seen)
+                if plant == "link":
+                    self.assertEqual(os.path.getsize(victim), 0)
+
+    def test_a_name_taken_between_its_choice_and_the_create_takes_the_next_counter(self):
+        rig = Rig(self)
+        planted = []
+
+        def plant():
+            target = os.path.join(rig.folder, rig.record()["file"])
+            with open(target, "wb") as out:
+                out.write(b"theirs")
+            planted.append(os.path.basename(target))
+        rig.env.once("start:creating", plant)
+        rig.recording()
+        name = rig.record()["file"]
+        self.assertTrue(name.endswith(" (2).ts"), name)
+        self.assertEqual(sorted(rig.files()), sorted(planted + [name]))
+        with open(os.path.join(rig.folder, planted[0]), "rb") as kept:
+            self.assertEqual(kept.read(), b"theirs")
 
     def test_a_path_the_player_may_be_handed(self):
         ok = helper.record_path_ok
@@ -826,8 +848,9 @@ class LockAndRecordTest(unittest.TestCase):
         helper.record_write = watched
         self.addCleanup(setattr, helper, "record_write", real)
         rig.recording()
+        # J1044: the second `creating` write carries the file's device and inode.
         self.assertEqual([(who, state) for who, state, _ in writes if who == "start"],
-                         [("start", "creating"), ("start", "starting")])
+                         [("start", "creating"), ("start", "creating"), ("start", "starting")])
         handed = rig.env.seen.index("start:handed")
         self.assertTrue(all(at <= handed for who, _, at in writes if who == "start"))
         self.assertTrue(all(at > handed for who, _, at in writes if who == "keeper"))
@@ -2389,6 +2412,114 @@ class SpawnTest(unittest.TestCase):
             stdin=__import__("subprocess").DEVNULL, capture_output=True, text=True, timeout=60, close_fds=True)
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("bad_arguments", done.stdout + done.stderr)
+
+
+class DefaultBaseTest(unittest.TestCase):
+    """J1044: a missing DEFAULT base is made with one mkdir at 0700 and then
+    judged by every base rule; a typed base that is missing is no_folder and
+    nothing is made. The real folder rules, over the real filesystem, with a
+    mount table that places the scratch folder on a local disk."""
+
+    LOCAL = "1 0 8:1 / / rw,relatime shared:1 - ext4 /dev/x1 rw\n"
+
+    def rig(self):
+        rig = Rig(self)
+
+        class Fs(helper.RecordFs):
+            def mounts(fs):
+                return self.LOCAL
+        fs = Fs()
+        rig.env.folder_facts = lambda setting: helper.record_folder_facts(setting, rig.root, os.getuid(), [], fs)
+        os.rmdir(rig.base)
+        return rig
+
+    def test_a_missing_default_is_made_0700_and_the_start_goes_on(self):
+        rig = self.rig()
+        made = []
+        real = os.mkdir
+
+        def mkdir(path, mode=0o777, *more, **named):
+            made.append(path)
+            return real(path, mode, *more, **named)
+        with mock.patch.object(helper.os, "mkdir", mkdir):
+            rig.recording()
+        self.assertEqual(stat.S_IMODE(os.stat(rig.base).st_mode), 0o700)
+        self.assertEqual(made[0], rig.base)                       # the base first, never a parent
+        self.assertNotIn(rig.root, made)
+        self.assertEqual(len(rig.files()), 1)
+
+    def test_what_is_refused_and_that_nothing_is_made_for_it(self):
+        def typed(rig):
+            return dict(record_dir=os.path.join(rig.root, "Typed"))
+
+        def file_at_name(rig):
+            with open(rig.base, "wb"):
+                pass
+            return {}
+
+        def parent_fails(rig):
+            os.chmod(rig.root, 0o770)                              # group may write: the ancestor rule
+            self.addCleanup(os.chmod, rig.root, 0o700)
+            return {}
+        for how, code, rule in ((typed, "no_folder", "missing"), (file_at_name, "no_folder", None),
+                                (parent_fails, "folder_unusable", "ancestor")):
+            with self.subTest(how.__name__):
+                rig = self.rig()
+                more = how(rig)
+                made = []
+                real = os.mkdir
+
+                def mkdir(path, mode=0o777, *rest, **named):
+                    made.append(path)
+                    return real(path, mode, *rest, **named)
+                with mock.patch.object(helper.os, "mkdir", mkdir):
+                    failure = refusal(self, lambda: rig.start(**more))
+                self.assertEqual(failure.code, code)
+                if rule:
+                    self.assertEqual(failure.extra.get("rule"), rule)
+                self.assertEqual(made, [])                        # nothing was made, the rule asked of the parent first
+                self.assertFalse(os.path.isdir(rig.base))
+                self.assertEqual((rig.record(), rig.spawned), (None, []))
+
+    def test_a_mkdir_that_fails_and_one_that_finds_a_file_are_refused(self):
+        for how in ("fails", "file"):
+            with self.subTest(how):
+                rig = self.rig()
+                real = os.mkdir
+
+                def mkdir(path, mode=0o777, *rest, **named):
+                    if path != rig.base:
+                        return real(path, mode, *rest, **named)
+                    if how == "fails":
+                        raise PermissionError(13, "permission denied")
+                    with open(path, "wb"):                       # a file is put there first
+                        pass
+                    raise FileExistsError(17, "file exists")
+                with mock.patch.object(helper.os, "mkdir", mkdir):
+                    failure = refusal(self, rig.start)
+                self.assertEqual(failure.code, "no_folder")
+                self.assertFalse(os.path.isdir(rig.base))
+                self.assertEqual((rig.record(), rig.spawned), (None, []))
+
+
+class DiedStartTest(unittest.TestCase):
+    """J1044 (C1-4): the `creating` record names the file's device and inode
+    directly after the create."""
+
+    def test_a_start_verb_that_dies_before_its_keeper_leaves_a_record_whose_settle_removes_the_file(self):
+        rig = Rig(self)
+
+        def die():
+            raise Died()
+        rig.env.once("start:file", die)
+        with self.assertRaises(Died):
+            rig.start()
+        record = rig.record()
+        self.assertEqual((record["state"], len(rig.files())), ("creating", 1))
+        self.assertIn("fileId", record)
+        reply = rig.stop()
+        self.assertEqual((reply["record"]["reason"], reply["record"]["detail"]), ("start_failed", "no_keeper"))
+        self.assertEqual(rig.files(), [])
 
 
 class KeeperIdLookTest(unittest.TestCase):

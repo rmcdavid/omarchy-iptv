@@ -2625,6 +2625,25 @@ def record_start(args: argparse.Namespace, env: Any = None, verb: str = "start")
             raise refuse("folder_unusable") from None
         if record_start_space_refused(free, min_free, checks["forward"]):
             raise refuse("disk_low")
+        if not facts.get("baseExists", True):
+            # J1044: only the DEFAULT base can be missing here (a typed one
+            # is `no_folder` by the rules, and nothing is created for it).
+            # One mkdir at 0700, never a parent, and then every base rule
+            # again, as if it had been there.
+            try:
+                os.mkdir(facts["base"], 0o700)
+            except FileExistsError:
+                pass
+            except OSError:
+                missing = RecordFolderRefused("missing")
+                raise refuse(missing.code, rule=missing.rule, why=missing.why) from None
+            try:
+                facts = env.folder_facts(args.record_dir)
+            except RecordFolderRefused as refusal:
+                raise refuse(refusal.code, rule=refusal.rule, why=refusal.why) from None
+            if not facts.get("baseExists", True):
+                missing = RecordFolderRefused("missing")
+                raise refuse(missing.code, rule=missing.rule, why=missing.why)
         try:
             folder_fd = record_open_subfolder(facts["path"], os.getuid(), facts["device"], create=True)
         except RecordFolderRefused as refusal:
@@ -2632,42 +2651,65 @@ def record_start(args: argparse.Namespace, env: Any = None, verb: str = "start")
         except OSError:
             raise refuse("folder_unusable") from None
         opened.append(folder_fd)
-        # 6. the name; the leftovers of an older intent; the record.
+        # 6. the name; the leftovers of an older intent; the record. A name
+        # taken between its choice and the exclusive create tries the next
+        # counter inside the name rule's own bound (J1044); only past it
+        # `start_failed`, `no_file`.
         when = time.localtime(env.wall())
         shown = str(args.name) if args.name else checks["name"]
-        file_name = ""
-        for counter in range(1, RECORD_NAME_COUNTER_MAX + 1):
-            try:
-                candidate = record_name(when, shown, counter)
-            except ValueError:
-                break
-            try:
-                os.stat(candidate, dir_fd=folder_fd, follow_symlinks=False)
-            except FileNotFoundError:
-                file_name = candidate
-                break
-            except OSError:
-                break
-        path = os.path.join(facts["path"], file_name)
-        if not file_name or not record_path_ok(path):
-            raise refuse("name_taken")
         token = record_new_token()
         record: dict[str, Any] = {
             "schema": RECORD_SCHEMA, "build": player_build(), "token": token, "state": "creating",
-            "entryId": checks["entry"], "file": file_name, "folder": facts["shown"],
+            "entryId": checks["entry"], "file": "", "folder": facts["shown"],
             "startedAt": env.wall(), "tickAt": env.wall(), "tickMono": env.monotonic(),
             "seconds": 0, "bytes": 0,
             "channel": {"name": shown_text(shown), "hash": record_channel_hash(token, str(args.id))},
         }
-        record_intent_sweep(sock)
-        record_write(sock, record)
-        env.hook("start:creating", file=file_name)
-        # 7. the file: made here, empty and private, and never by the
-        # player (J990).
+        swept = False
+        file_name = ""
+        path = ""
         ident = None
+        file_fd = -1
+        counter = 1
+        while counter <= RECORD_NAME_COUNTER_MAX:
+            try:
+                candidate = record_name(when, shown, counter)
+            except ValueError:
+                break
+            counter += 1
+            try:
+                os.stat(candidate, dir_fd=folder_fd, follow_symlinks=False)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                break
+            else:
+                continue
+            if not record_path_ok(os.path.join(facts["path"], candidate)):
+                break
+            file_name, path = candidate, os.path.join(facts["path"], candidate)
+            record["file"] = file_name
+            if not swept:
+                record_intent_sweep(sock)
+                swept = True
+            record_write(sock, record)
+            env.hook("start:creating", file=file_name)
+            # 7. the file: made here, empty and private, and never by the
+            # player (J990).
+            try:
+                file_fd = os.open(file_name, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC,
+                                  0o600, dir_fd=folder_fd)
+            except FileExistsError:
+                file_name = ""
+                continue
+            except OSError:
+                break
+            break
+        if not file_name and not swept:
+            raise refuse("name_taken")
         try:
-            file_fd = os.open(file_name, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC,
-                              0o600, dir_fd=folder_fd)
+            if file_fd < 0:
+                raise OSError(errno.EEXIST, "no name of the rule could be created")
             opened.append(file_fd)
             made = os.fstat(file_fd)
             ident = (made.st_dev, made.st_ino)
@@ -2684,7 +2726,11 @@ def record_start(args: argparse.Namespace, env: Any = None, verb: str = "start")
                 record_remove_empty(folder_fd, file_name, ident)
             record_settle(sock, record, env, player, "no_file", folder_fd)
             return record_reply(verb, sock, env, previous)
+        # The record names the file's device and inode at once (J1044), so
+        # a start verb that dies before its keeper leaves a record whose
+        # settle removes the empty file.
         record["fileId"] = {"dev": ident[0], "ino": ident[1]}
+        record_write(sock, record)
         env.hook("start:file", file=file_name)
         # 8. the keeper.
         window = env.monotonic() + RECORD_START_WINDOW_S
