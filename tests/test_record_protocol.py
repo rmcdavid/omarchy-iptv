@@ -31,6 +31,7 @@ import threading
 import time
 import types
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from helper_loader import load_helper  # noqa: E402
@@ -1251,6 +1252,74 @@ class KeeperHandOverRowsTest(unittest.TestCase):
         for why, keeper in cases:
             with self.subTest(why):
                 self.assertFalse(keeper.descriptors_ok())
+
+
+class SurvivorRowsTest(unittest.TestCase):
+    """J1033: rows for mutants h1c's run left alive (survivors.md), each
+    calling the shipping function the mutant changes."""
+
+    def test_the_folder_setting_is_the_shown_folder_less_its_own_subfolder(self):
+        tail = "/" + helper.RECORD_SUBDIR
+        self.assertEqual(helper.record_folder_setting("~/Videos" + tail), "~/Videos")
+        for shown in (None, 7, "", "~/Videos", "~/Videos" + tail + "x"):
+            with self.subTest(shown=shown):
+                self.assertIsNone(helper.record_folder_setting(shown))
+
+    def test_the_live_name_is_a_non_empty_text_of_a_live_record(self):
+        for state, name, said in (("recording", "IPTV a.ts", "IPTV a.ts"), ("recording", "", None),
+                                  ("recording", 7, None), ("starting", ["x"], None), ("ending", "IPTV a.ts", None)):
+            with self.subTest(state=state, name=name):
+                rig = Rig(self)
+                write_record(rig, state, file=name)
+                self.assertEqual(helper.record_live_name(rig.sock), said)
+
+    def test_a_stamp_that_is_not_a_number_reads_as_no_age(self):
+        clock = types.SimpleNamespace(monotonic=lambda: 100.0)
+        self.assertEqual(helper.record_stamp_age({"tickMono": 40}, clock), 60.0)
+        for stamp in (True, False, "5", None, [1]):
+            with self.subTest(stamp=stamp):
+                self.assertEqual(helper.record_stamp_age({"tickMono": stamp}, clock), 0.0)
+
+    def test_only_a_start_verb_turns_off_core_dumps(self):
+        for action in ("start", "toggle", "stop", "ack"):
+            with self.subTest(action=action):
+                with mock.patch.object(helper, "disable_core_dumps") as dumps, \
+                        mock.patch.object(helper, "record_" + action, return_value={"ok": True}), \
+                        mock.patch.object(helper, "emit"):
+                    helper.cmd_player_record(types.SimpleNamespace(record_action=action))
+                self.assertEqual(dumps.call_count, 1 if action in helper.RECORD_START_VERBS else 0)
+
+    def test_a_dump_starts_only_in_a_range_of_numbers_that_holds_the_position(self):
+        back = helper.RECORD_BACK_S
+        cache = {"seekable-ranges": [{"start": 10.0, "end": 100.0}]}
+        self.assertEqual(helper.record_dump_start(50.0, cache), max(10.0, 50.0 - back))
+        for position, ranges in ((True, [{"start": 0, "end": 2}]), ("50", [{"start": 10.0, "end": 100.0}]),
+                                 (50.0, [{"start": "10", "end": 100.0}]), (50.0, [{"start": 10.0, "end": "100"}]),
+                                 (1, [{"start": True, "end": 2}]), (1, [{"start": 0, "end": True}]),
+                                 (200.0, [{"start": 10.0, "end": 100.0}]), (5.0, [{"start": 10.0, "end": 100.0}])):
+            with self.subTest(position=position, ranges=ranges):
+                self.assertIsNone(helper.record_dump_start(position, {"seekable-ranges": ranges}))
+        self.assertIsNone(helper.record_dump_start(50.0, None))
+        self.assertIsNone(helper.record_dump_start(50.0, [cache]))
+
+    def test_an_idle_player_or_an_entry_that_is_not_a_number_is_not_playing(self):
+        class Client:
+            timeout = 1.0
+
+            def __init__(self, idle, entry, named):
+                self.found = {helper.USER_DATA_STASH: {"id": CHANNEL_ID, "entryId": named, "name": "N"},
+                              "idle-active": idle, "pause": False, "time-pos": 50.0, "playlist/0/id": entry,
+                              "demuxer-cache-state": {"seekable-ranges": [{"start": 10.0, "end": 100.0}]}}
+
+            def try_command(self, *command):
+                return True, self.found[command[1]]
+
+        self.assertEqual(helper.record_start_checks(Client(False, 2, 2), CHANNEL_ID)["entry"], 2)
+        for idle, entry, named in ((True, 2, 2), (None, 2, 2), (False, True, 1), (False, None, None), (False, "2", "2")):
+            with self.subTest(idle=idle, entry=entry):
+                with self.assertRaises(helper.HelperError) as caught:
+                    helper.record_start_checks(Client(idle, entry, named), CHANNEL_ID)
+                self.assertEqual(caught.exception.code, "not_playing")
 
 
 class StalePathTest(unittest.TestCase):
