@@ -614,7 +614,10 @@
       root.drainPendingPlay()
       return
     }
-    if (kind === "status") {
+    // Recording (J1022): the `status` the service's own record timer asks is
+    // a health reading too while the health tick's conditions hold, as the
+    // tick's own is; outside them it is read for its record alone (above).
+    if (kind === "status" || (kind === Model.RECORD_WATCH_KIND && Model.recordWatchStep(root.recordWatchContext()).health)) {
       var code = status.error ? String(status.error.code) : ""
       if (Model.statusHealthy(status)) {
         // A player observed ALIVE is the one edge on which an open picker

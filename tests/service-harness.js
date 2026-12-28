@@ -187,6 +187,9 @@ function makeIds(h) {
     recordProc: proc("recordProc"),
     recordStdout: { text: "" },
     recordWatchdog: timer("recordWatchdog"),
+    // The service's own watch of a recording (J1022), on the clock like the
+    // slot's watchdog: its onTriggered from its own block.
+    recordWatchTimer: timer("recordWatchTimer"),
     cacheProc,
     failedProc: proc("failedProc"),
     whichProc: proc("whichProc"),
@@ -1646,7 +1649,7 @@ function bootService(svc, Model, o) {
   // running helper (recorded in playerProc.signals) and flags the exit.
   // D-HOST-20: and playerCardPoll, the waiting player cards' look at the
   // view, which no check that holds no card ever arms.
-  for (const id of ["cacheWatchdog", "failedWatchdog", "configShieldWatchdog", "whichWatchdog", "pipProbeWatchdog", "stateModeWatchdog", "statePrivateWatchdog", "stateInitRetry", "probeWatchdog", "playerWatchdog", "olderRestartTimer", "playerCardPoll", "logoSurveyWatchdog", "logoSurveyRerun", "recordWatchdog"]) h.timed.push(treeTimer(id))
+  for (const id of ["cacheWatchdog", "failedWatchdog", "configShieldWatchdog", "whichWatchdog", "pipProbeWatchdog", "stateModeWatchdog", "statePrivateWatchdog", "stateInitRetry", "probeWatchdog", "playerWatchdog", "olderRestartTimer", "playerCardPoll", "logoSurveyWatchdog", "logoSurveyRerun", "recordWatchdog", "recordWatchTimer"]) h.timed.push(treeTimer(id))
   // D-PLY-40: a Timer the clock does not drive by default, put on it by a
   // test that asks -- its interval and onTriggered from its own block, as
   // above, from the moment of the call (a restart() made before it is not

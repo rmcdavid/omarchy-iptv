@@ -540,6 +540,142 @@ function recordCardText(params) {
   return { title: RECORD_CARD_TITLE, body: parts.join(" ") }
 }
 
+// ---- the service's own watch (J1010, J1012, J1022)
+//
+// After every reading of the record -- a reply of `status`, of a player
+// verb, of a probe at a shell's start, or of one of the service's own
+// record verbs -- the service asks recordFollowUp what that reading owes:
+// the card for an ended record whose word has one, once for its token; the
+// acknowledgement of an ended record by its token; the settling stop for a
+// record whose keeper `status` says is gone; and whether its own timer
+// keeps asking `status`. Plain data in and out, so the node suite drives
+// each decision; the service only obeys.
+
+// The control slot's kind for the `status` the service's own timer asks
+// (recordWatchTick): not the health tick's own `status`, so its reply is a
+// health reading only while the tick's conditions hold, and a short run of
+// it is no strike against the tick (healthBusy), as a seek is not.
+var RECORD_WATCH_KIND = "recordStatus"
+
+// The most tokens a memo of the watch keeps (the cards told, the
+// acknowledgements done, the stale stops asked): the newest, so a memo
+// never grows with the session.
+var RECORD_MEMO_MAX = 16
+
+function recordMemoHas(list, token) {
+  return Array.isArray(list) && list.indexOf(token) !== -1
+}
+
+function recordMemoAdd(list, token) {
+  var out = Array.isArray(list) ? list.filter(function (t) { return t !== token }) : []
+  out.push(token)
+  return out.length > RECORD_MEMO_MAX ? out.slice(out.length - RECORD_MEMO_MAX) : out
+}
+
+// Whether the service's own timer watches this record (J1022): one that is
+// live or not yet acknowledged -- `creating`, `starting`, `recording`,
+// `ending`, or `ended` with a token in form. None, and a record of a state
+// the helper does not write (`other`, which the helper removes itself),
+// are not watched.
+function recordWatched(view) {
+  if (!view || typeof view !== "object") return false
+  if (RECORD_LIVE_STATES.indexOf(view.state) !== -1 || view.state === "ending") return true
+  return recordEndedUnacked(view)
+}
+
+// What one reading owes (J1010, J1012, J1022). `view` is the record the
+// reading left the service with (root.recording); `previous` the ended
+// record a start's reply carried as the one it replaced (or null): it is
+// carded, never acknowledged, because the start already replaced it.
+// `memo` is { carded, acked, staleAsked }, three lists of tokens, and
+// `held`, the service's own verb whose reply this reading is ({ verb:
+// "ack", token } or { verb: "settle" }, or null): that verb is not run
+// again on its own answer, so an `ack` or a settling stop answered `busy` is
+// run again at the NEXT reading, never in a loop on its own reply; `bounds`
+// recordBounds' answer, the numbers the limit phrases print. ->
+//   cards       the params of each `recordEnded` card to post, in order
+//   ack         the token `player record ack` is run for, or ""
+//   settle      true when the settling stop (`--reason keeper_lost`) is owed
+//   watch       whether the service's own timer keeps running
+//   carded, acked, staleAsked   the memo after this reading
+// An ended record is carded once for its token, when its word has a card,
+// and acknowledged by its token until an acknowledgement answers (a token
+// in `acked` is not asked again; an `ack` answered `busy` is not put there,
+// so the next reading runs it again). A record that is not ended and whose
+// keeper `status` says is not alive gets the settling stop at that reading,
+// at every reading that shows it so (J1012); one whose keeper is alive and
+// whose stamp is stale gets it once for its token (the stale path, J1025).
+function recordFollowUp(view, previous, memo, bounds) {
+  var m = memo && typeof memo === "object" ? memo : {}
+  var carded = Array.isArray(m.carded) ? m.carded.slice() : []
+  var acked = Array.isArray(m.acked) ? m.acked.slice() : []
+  var staleAsked = Array.isArray(m.staleAsked) ? m.staleAsked.slice() : []
+  var held = m.held && typeof m.held === "object" ? m.held : {}
+  var cards = []
+  var seen = [previous, view]
+  for (var i = 0; i < seen.length; i++) {
+    var n = recordEndedNotice(seen[i], bounds)
+    if (n === null || recordMemoHas(carded, n.token)) continue
+    cards.push(n)
+    carded = recordMemoAdd(carded, n.token)
+  }
+  var ack = ""
+  var settle = false
+  if (recordEndedUnacked(view)) {
+    if (!recordMemoHas(acked, view.token) && !(held.verb === "ack" && held.token === view.token)) ack = view.token
+  } else if (recordWatched(view) && held.verb !== "settle") {
+    if (view.keeperAlive === false) {
+      settle = true
+    } else if (view.keeperAlive === true && view.stale === true && recordTokenOk(view.token) && !recordMemoHas(staleAsked, view.token)) {
+      settle = true
+      staleAsked = recordMemoAdd(staleAsked, view.token)
+    }
+  }
+  return { cards: cards, ack: ack, settle: settle, watch: recordWatched(view),
+           carded: carded, acked: acked, staleAsked: staleAsked }
+}
+
+// What an `ack`'s reply does to the record the service keeps and to the
+// memo of acknowledgements (J1010, J1022). `kept` is root.recording,
+// `reply` the reply parseHelperStatus made, `token` the token asked. ->
+// { recording, acked, done }: `done` false for a refusal (`busy` above
+// all), so the next reading runs it again; for an answer, the token goes
+// into the memo either way -- removed now, or already gone (another shell
+// acknowledged it, or a start replaced it) -- and the kept record becomes
+// none only when it is that ended record. A reply of "none" says nothing of
+// any OTHER record (the helper answers "none" whatever else is there), so
+// it never clears one: the next `status` reads it.
+function recordAckRead(kept, reply, token, ackedMemo) {
+  var r = reply && typeof reply === "object" ? reply : {}
+  var memo = Array.isArray(ackedMemo) ? ackedMemo.slice() : []
+  if (r.ok !== true || !recordTokenOk(token)) return { recording: kept === undefined ? null : kept, acked: memo, done: false }
+  var isIt = !!kept && typeof kept === "object" && kept.state === "ended" && kept.token === token
+  return { recording: isIt ? null : (kept === undefined ? null : kept), acked: recordMemoAdd(memo, token), done: true }
+}
+
+// The service's own timer at a tick (J1022): `ask` whether it asks `status`
+// now, `health` whether the health tick's conditions hold -- the tick runs
+// while the player is up or something plays and asks nothing after the
+// user's stop or while a stop settles -- and `rearm` whether the timer runs
+// on. It asks with the tick's conditions false as with them true; with them
+// true its reply is also a health reading (handleControlResult). It stops
+// once the record it keeps is not watched.
+function recordWatchStep(ctx) {
+  var c = ctx && typeof ctx === "object" ? ctx : {}
+  var health = (c.playerUp === true || c.playing === true) && c.userStopped !== true && c.stopping !== true
+  var watched = recordWatched(c.recording)
+  return { ask: watched, health: health, rearm: watched }
+}
+
+// The record slot's watchdog key for the verb in it: the service's own
+// settling stop is a `stop`, and an empty slot reads as the toggle's.
+function recordSlotBound(verb) {
+  var v = str(verb)
+  if (v === "settle") return "record-stop"
+  if (v === "start" || v === "stop" || v === "toggle" || v === "ack") return "record-" + v
+  return "record-toggle"
+}
+
 // ---- the argv of the record verbs (2.5, 2.6)
 //
 // Verb arguments, as playerStopArgv's are: the caller hands them to
@@ -619,7 +755,9 @@ export {
   recordEndedUnacked, recordPhase, recordAmountText, recordStateText,
   recordToLine, recordSavedLine, recordTooltipLine, barWheelZaps,
   ipcRecording, ipcRecordReply, recordKept, recordReplyLine, recordIpcAsk,
-  recordIpcMode, recordEndedNotice, recordCardText, recordLimitArgs,
-  recordChannelArgs, recordStartArgv, recordToggleArgv, recordStopArgv,
-  recordAckArgv, recordingsListArgv, recordingsDirArgv
+  recordIpcMode, recordEndedNotice, recordCardText, RECORD_WATCH_KIND,
+  RECORD_MEMO_MAX, recordMemoHas, recordMemoAdd, recordWatched,
+  recordFollowUp, recordAckRead, recordWatchStep, recordSlotBound,
+  recordLimitArgs, recordChannelArgs, recordStartArgv, recordToggleArgv,
+  recordStopArgv, recordAckArgv, recordingsListArgv, recordingsDirArgv
 }

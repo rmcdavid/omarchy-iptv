@@ -306,6 +306,7 @@ export {
   recordStateText, recordToLine, recordSavedLine, recordTooltipLine,
   barWheelZaps, ipcRecording, ipcRecordReply, recordKept, recordReplyLine,
   recordIpcAsk, recordIpcMode, recordEndedNotice, recordCardText,
-  recordStartArgv, recordToggleArgv, recordStopArgv, recordAckArgv,
-  recordingsListArgv, recordingsDirArgv
+  RECORD_WATCH_KIND, recordWatched, recordFollowUp, recordAckRead,
+  recordWatchStep, recordSlotBound, recordStartArgv, recordToggleArgv,
+  recordStopArgv, recordAckArgv, recordingsListArgv, recordingsDirArgv
 } from "./model/record.mjs"

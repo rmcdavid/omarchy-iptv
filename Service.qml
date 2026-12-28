@@ -781,9 +781,25 @@ Item {
   // The watchdog signalled a helper still running: its exit is owed, the
   // slot stays taken until it arrives, and it is read as nothing.
   property bool recordExitOwed: false
-  // The verb in the slot ("start", "stop", "toggle"; "" for none): the
-  // watchdog's bound and the line the exit says go by it.
+  // The verb in the slot ("start", "stop", "toggle", and the service's own
+  // "ack" and "settle"; "" for none): the watchdog's bound and the line the
+  // exit says go by it.
   property string recordVerb: ""
+  // The token an `ack` in the slot asked for ("" otherwise).
+  property string recordAckToken: ""
+  // The ended record a start's reply carried as the one it replaced, read
+  // once by recordReact for its card, then null.
+  property var recordPrevious: null
+  // The service's own record verb ("ack" with its token, or "settle") whose
+  // reply the next recordReact reads: not run again on its own answer.
+  property var recordHeld: null
+  // The watch's memos (Model.recordFollowUp): the tokens whose card was
+  // told, whose acknowledgement answered, and whose stale keeper was asked
+  // the settling stop. Never saved: a shell that starts again cards an
+  // ended record it finds once more, which is the card owed to it.
+  property var recordCarded: []
+  property var recordAcked: []
+  property var recordStaleAsked: []
   // One line a record verb's reply says (Model.recordReplyLine): a refusal's
   // sentence or a passing line, emitted once at the slot's exit. The guide
   // shows it as a passing line; the service never notifies with it.
@@ -795,6 +811,10 @@ Item {
   function recordIpc(mode) { return ServiceRecord.recordIpc(mode) }
   function handleRecordExit(exitCode, text) { return ServiceRecord.handleRecordExit(exitCode, text) }
   function recordGaveUp(signalled) { return ServiceRecord.recordGaveUp(signalled) }
+  function requestRecordOwn(verb, token) { return ServiceRecord.requestRecordOwn(verb, token) }
+  function recordReact() { return ServiceRecord.recordReact() }
+  function recordWatchContext() { return ServiceRecord.recordWatchContext() }
+  function recordWatchTick() { return ServiceRecord.recordWatchTick() }
   // M3-02: the audio and subtitle tracks the player last reported and the
   // state of the question (idle | asking | ready | failed). `tracksQueued`
   // is a request that arrived while another control ran: the channel is
@@ -4407,13 +4427,26 @@ Item {
     // A helper still running is sent SIGTERM and its exit is owed; one that
     // never started frees the slot (recordGaveUp).
     id: recordWatchdog
-    interval: Model.playerWatchdogMs("record-" + (root.recordVerb !== "" ? root.recordVerb : "toggle"))
+    interval: Model.playerWatchdogMs(Model.recordSlotBound(root.recordVerb))
     repeat: false
     onTriggered: {
       var running = recordProc.running
       if (running) recordProc.signal(15)
       root.recordGaveUp(running)
     }
+  }
+  Timer {
+    // The service's own watch of a recording (J1022): while the record it
+    // last read is live or not yet acknowledged it asks `status` every
+    // health interval, whether or not the health tick runs -- after a stop,
+    // with no player, the health tick asks nothing, and the card of the
+    // recording that stop ended is owed. Started and stopped by recordReact
+    // after each reading; its handler acts in a turn of its own
+    // (F-HARNESS-176), and re-arms the timer there.
+    id: recordWatchTimer
+    interval: root.healthCheckMs
+    repeat: false
+    onTriggered: Qt.callLater(root.recordWatchTick)
   }
 
   // Names seen on the stream but not yet folded into `logoHave`. A plain

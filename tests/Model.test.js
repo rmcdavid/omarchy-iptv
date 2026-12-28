@@ -926,8 +926,10 @@ const serviceSource = serviceReader.serviceText(require("path").join(__dirname, 
        // D-LOGO-28 (2026-12-24): their 71st to 76th, requestLogoSurvey,
        // startLogoSurvey, cancelLogoSurvey, handleLogoSurveyExit,
        // logoSurveyGaveUp and confirmLogoConsent.
-       // Recording (M2-06, 2026-12-28): record's eight, its stamp first.
-       moved: [24, 60, 8, 17, 76], own: true, anchored: true, closes: true, viaPath: true })
+       // Recording (M2-06, 2026-12-28): record's eight, its stamp first; its
+       // ninth to twelfth (step m3), requestRecordOwn, recordReact,
+       // recordWatchContext and recordWatchTick.
+       moved: [24, 60, 12, 17, 76], own: true, anchored: true, closes: true, viaPath: true })
 
   checkCall("D-REL-14: the node and python readers agree on this tree, names and text", () => {
     const n = py("names", ROOT), t = py("text", ROOT)
@@ -39365,6 +39367,51 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
     return [codes.map(c => Model.playFailureVerdict(c, { playerUp: true, nowPlaying: true, retriesLeft: true })),
             codes.map(c => Model.playerStartFailure(c)), codes.map(c => Model.helperCannotTell(c)), Model.RECORD_TRACKS_REFUSAL]
   }, [["failed", "failed", "failed"], ["local", "local", "local"], [false, false, false], "Stop the recording to change tracks"])
+
+  // ---- the model lane's step m3: the watch (J1010, J1012, J1022)
+  checkCall("Recording (m3): recordWatched -- live, starting, creating and ending are watched, and an ended record with a token in form; none, `other` and an ended record without a token are not", () => {
+    return [live(), Model.recordView({ state: "creating" }), Model.recordView({ state: "starting" }), Model.recordView({ state: "ending", token: TOKEN }),
+            ended(), ended({ token: "x" }), Model.recordView({ state: "zz" }), null].map(Model.recordWatched)
+  }, [true, true, true, true, true, false, false, false])
+  checkCall("Recording (m3): recordFollowUp -- an ended record is carded once for its token when its word has one and acknowledged by its token; a word with no card is acknowledged alone; a token acknowledged, or the one whose `ack` this reading answers, is not asked again; a start's `previous` is carded and never acknowledged; a keeper not alive gets the settling stop at every reading, a stale one with its keeper alive once for its token, one that cannot be told none; the service's own settling stop is not run again on its own answer", () => {
+    const B = Model.recordBounds({})
+    const f = (v, prev, memo) => { const r = Model.recordFollowUp(v, prev || null, memo || {}, B); return [r.cards.map(c => c.reason), r.ack === TOKEN ? "ack" : r.ack, r.settle, r.watch] }
+    const once = Model.recordFollowUp(ended({ reason: "disk_low" }), null, {}, B)
+    const T2 = "fedcba9876543210fedcba9876543210"
+    const staleOnce = Model.recordFollowUp(live({ stale: true }), null, {}, B)
+    return [f(ended({ reason: "disk_low" })), f(ended({ reason: "disk_low" }), null, { carded: once.carded }), f(ended({ reason: "stopped" })),
+            f(ended({ reason: "disk_low" }), null, { carded: once.carded, acked: [TOKEN] }),
+            f(ended({ reason: "disk_low" }), null, { carded: once.carded, held: { verb: "ack", token: TOKEN } }),
+            f(live({ token: T2 }), ended({ reason: "no_data" })), f(live({ keeperAlive: false })), f(live({ keeperAlive: false }), null, { staleAsked: [TOKEN] }),
+            f(live({ stale: true })), f(live({ stale: true }), null, { staleAsked: staleOnce.staleAsked }), f(live({ keeperAlive: null, stale: true })),
+            f(live({ keeperAlive: false }), null, { held: { verb: "settle" } }), f(null), f(Model.recordView({ state: "ending", token: TOKEN, keeperAlive: false }))]
+  }, [[["disk_low"], "ack", false, true], [[], "ack", false, true], [[], "ack", false, true], [[], "", false, true], [[], "", false, true],
+      [["no_data"], "", false, true], [[], "", true, true], [[], "", true, true], [[], "", true, true], [[], "", false, true], [[], "", false, true],
+      [[], "", false, true], [[], "", false, false], [[], "", true, true]])
+  checkCall("Recording (m3): recordFollowUp's memos keep at most their newest sixteen tokens, and a card's params are recordEndedNotice's", () => {
+    let memo = {}
+    for (let i = 0; i < 20; i++) {
+      const t = ("0000000000000000000000000000000" + i.toString(16)).slice(-32)
+      const r = Model.recordFollowUp(Model.recordView({ state: "ended", token: t, reason: "stream_ended" }), null, memo, {})
+      memo = { carded: r.carded, acked: r.acked, staleAsked: r.staleAsked }
+    }
+    const one = Model.recordFollowUp(ended({ reason: "stream_ended" }), null, {}, {}).cards[0]
+    return [memo.carded.length, memo.carded[0].slice(-2), JSON.stringify(one) === JSON.stringify(Model.recordEndedNotice(ended({ reason: "stream_ended" }), {}))]
+  }, [16, "04", true])
+  checkCall("Recording (m3): recordAckRead -- an answer puts the token in the memo and drops the kept record only when it is that ended record; a refusal (`busy` among them) changes nothing, so the next reading asks again; a token out of form is never done", () => {
+    const ok = { ok: true, acked: true }, none = { ok: true, acked: false }, busy = { ok: false, error: { code: "busy" } }
+    const T2 = "fedcba9876543210fedcba9876543210"
+    const r = (kept, reply, token) => { const a = Model.recordAckRead(kept, reply, token, []); return [a.recording === null ? null : a.recording.state, a.acked.length, a.done] }
+    return [r(ended(), ok, TOKEN), r(ended(), none, TOKEN), r(live({ token: T2 }), ok, TOKEN), r(ended(), busy, TOKEN), r(ended(), ok, "x"), r(null, ok, TOKEN)]
+  }, [[null, 1, true], [null, 1, true], ["recording", 1, true], ["ended", 0, false], ["ended", 0, false], [null, 1, true]])
+  checkCall("Recording (m3): recordWatchStep asks while the record is watched, the health tick's conditions true or false, and says whether they hold; recordSlotBound gives each verb's bound, the settling stop the stop's; healthBusy counts neither the watch's `status` nor a seek as busy", () => {
+    const s = c => { const r = Model.recordWatchStep(c); return [r.ask, r.health, r.rearm] }
+    return [s({ recording: live(), playerUp: true }), s({ recording: live(), playing: true, userStopped: true }), s({ recording: live(), playerUp: true, stopping: true }),
+            s({ recording: ended() }), s({ recording: null, playerUp: true }),
+            ["start", "stop", "toggle", "ack", "settle", "", "zz"].map(Model.recordSlotBound),
+            Model.healthBusy({ running: true, kind: Model.RECORD_WATCH_KIND }), Model.healthBusy({ running: true, kind: "status" }), Model.RECORD_WATCH_KIND]
+  }, [[true, true, true], [true, false, true], [true, false, true], [true, false, true], [false, true, false],
+      ["record-start", "record-stop", "record-toggle", "record-ack", "record-stop", "record-toggle", "record-toggle"], false, true, "recordStatus"])
 })()
 
 // ---- The helper-slot round (D-STATE-18, D-SRC-103, F-HARNESS-183; 2026-12-25) ----

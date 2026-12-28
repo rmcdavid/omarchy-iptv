@@ -21,7 +21,7 @@ import {
   REWIND_STEP_S, BEHIND_LIVE_SHOW_S
 } from "./sources.mjs"
 import {
-  recordCount, recordPhase, recordStateText
+  recordCount, recordPhase, recordStateText, RECORD_WATCH_KIND
 } from "./record.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
@@ -503,9 +503,14 @@ function rewindApply(opts) {
 // sub-second verb under a held key is the benign case it must not punish.
 // The service exposes this as one property the health timer reads, so there
 // is ONE expression and an observer can see it.
+// Recording (J1022): nor is the `status` the service's own record timer
+// asks (RECORD_WATCH_KIND), a sub-second read bounded by the same watchdog:
+// both timers tick every 10 s, so a phase that put the tick behind it each
+// time would otherwise count three strikes against a player that answers.
 function healthBusy(opts) {
   var o = opts || {}
-  return o.running === true && str(o.kind) !== "seek"
+  var kind = str(o.kind)
+  return o.running === true && kind !== "seek" && kind !== RECORD_WATCH_KIND
 }
 
 // `b back` is hinted whenever something plays and the last range read is

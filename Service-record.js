@@ -25,6 +25,10 @@
     var kept = Model.recordKept(reply)
     if (!kept.keep) return false
     root.recording = kept.record
+    // What this reading owes -- a card, an acknowledgement, the settling
+    // stop, the service's own timer -- is done in a turn of its own
+    // (recordReact), never inside the handler that read it.
+    Qt.callLater(root.recordReact)
     return true
   }
 
@@ -96,9 +100,30 @@
     root.recordVerb = ""
     if (owed) return false
     var reply = Model.parseHelperStatus(text, "player-record")
-    root.readRecord(reply)
+    var read = null
+    // A start's reply (or its refusal after a settle) carries the ended
+    // record it replaced as `previous`: its card is owed, its acknowledgement
+    // is not (the start replaced it). Read in its own forms whatever the
+    // reply's kind: a refusal comes as kind `player` (BM3).
+    if (reply && reply.previous !== undefined) root.recordPrevious = Model.recordView(reply.previous)
+    // The service's own verb is not run again on its own answer: a `busy`
+    // is asked again at the next reading (Model.recordFollowUp's `held`).
+    root.recordHeld = verb === "ack" ? { verb: "ack", token: root.recordAckToken } : verb === "settle" ? { verb: "settle" } : null
+    if (verb === "ack") {
+      // The acknowledgement's reply says "none" whatever OTHER record is
+      // there, so it is never handed to the one reader (Model.recordAckRead).
+      read = Model.recordAckRead(root.recording, reply, root.recordAckToken, root.recordAcked)
+      root.recordAckToken = ""
+      root.recording = read.recording
+      root.recordAcked = read.acked
+    } else {
+      root.readRecord(reply)
+    }
+    // The service's own settling stop and its acknowledgement say nothing
+    // (the user asked for neither): recordReplyLine has no line for either.
     var line = Model.recordReplyLine(verb, reply)
     if (line !== "") root.recordSaid(line)
+    Qt.callLater(root.recordReact)
     return true
   }
 
@@ -117,5 +142,69 @@
     root.recordInFlight = false
     root.recordExitOwed = false
     root.recordVerb = ""
+    root.recordAckToken = ""
     return true
+  }
+
+  // The service's own record verbs (J1010, J1012, J1022): "ack" runs
+  // `player record ack` for `token`; "settle" runs the settling stop,
+  // `player record stop --reason keeper_lost`. In the same slot as the
+  // user's, by the same flag: "" when it went out, "busy" when the slot holds
+  // a run (the next reading asks again), "bad_mode" for anything else, a
+  // token out of form included.
+  function requestRecordOwn(verb, token) {
+    var args = verb === "ack" ? Model.recordAckArgv(root.socketPath, token)
+      : verb === "settle" ? Model.recordStopArgv(root.socketPath, true) : []
+    if (args.length === 0) return "bad_mode"
+    if (root.recordInFlight) return "busy"
+    root.recordInFlight = true
+    root.recordExitOwed = false
+    root.recordVerb = verb
+    root.recordAckToken = verb === "ack" ? token : ""
+    root.runHelper(recordProc, Model.helperArgv(root.helperPath, args), {})
+    recordWatchdog.restart()
+    return ""
+  }
+
+  // What a reading owes (Model.recordFollowUp), done in a turn of its own
+  // after the reading: each card once for its token, through Service.notify
+  // and its kind's slot; the acknowledgement, or the settling stop; and the
+  // service's own timer, running while the record it keeps is watched and
+  // stopped once it is not (acknowledged, or a reading shows none).
+  function recordReact() {
+    var step = Model.recordFollowUp(root.recording, root.recordPrevious,
+                                    { carded: root.recordCarded, acked: root.recordAcked, staleAsked: root.recordStaleAsked, held: root.recordHeld },
+                                    Model.recordBounds(root.settings || {}))
+    root.recordPrevious = null
+    root.recordHeld = null
+    root.recordCarded = step.carded
+    root.recordAcked = step.acked
+    root.recordStaleAsked = step.staleAsked
+    var i = 0
+    for (i = 0; i < step.cards.length; i++) root.notify("recordEnded", step.cards[i])
+    if (step.ack !== "") root.requestRecordOwn("ack", step.ack)
+    else if (step.settle) root.requestRecordOwn("settle", "")
+    if (!step.watch) recordWatchTimer.stop()
+    else if (!recordWatchTimer.running) recordWatchTimer.restart()
+    return step
+  }
+
+  // The conditions the service's own timer reads (Model.recordWatchStep).
+  function recordWatchContext() {
+    return { recording: root.recording, playerUp: root.playerUp, playing: root.nowPlaying !== null,
+             userStopped: root.userStopped, stopping: root.stopping }
+  }
+
+  // The service's own timer came due (J1022), in a turn of its own: while
+  // the record it keeps is watched it runs on and asks `status` through the
+  // control slot under its own kind (Model.RECORD_WATCH_KIND), whatever the
+  // health tick does; a busy slot is asked again at the next tick. The
+  // reply's record goes to the one reader (handleControlResult), whose
+  // reading decides the rest.
+  function recordWatchTick() {
+    var step = Model.recordWatchStep(root.recordWatchContext())
+    if (!step.rearm) return false
+    recordWatchTimer.restart()
+    if (!step.ask) return false
+    return root.runControl(Model.RECORD_WATCH_KIND, ["status", "--socket", root.socketPath])
   }
