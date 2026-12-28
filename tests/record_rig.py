@@ -786,7 +786,7 @@ class Session:
     # -- the helper, as the service runs it
     def env(self, extra=None, path_first=""):
         path = "/usr/bin:/bin"
-        for first in (path_first, self.extra_path, self.bin):
+        for first in (self.bin, self.extra_path, path_first):   # the last is first on PATH
             if first:
                 path = first + ":" + path
         env = {"PATH": path, "HOME": self.home, "LANG": "C.UTF-8",
@@ -1518,9 +1518,11 @@ def row_K3(rig, S):
         c.close()
         reply = S.rec_start(name, base)
         replies.append(reply)
-        if rcode(reply) == "cannot_record":
+        if rcode(reply) == "cannot_record" or (reply.get("record") or {}).get("detail") == "no_range":
             # BR1-2: the picture past the last seekable range's end is refused
-            # at the live edge; K3 asks about logins, so the rig steps the
+            # at the live edge (cannot_record at the start's checks, or
+            # start_failed, no_range at the keeper's own reading a moment
+            # later); K3 asks about logins, so the rig steps the
             # picture 3 s back into the range and asks once more.
             S.note("%s_refused_at_live_edge" % name, True)
             S.helper_run(["player", "seek", "--socket", S.sock, "--by=-3"])
