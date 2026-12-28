@@ -159,8 +159,30 @@ function barServiceStarting(o) {
   return o.serviceSeen === false && o.resolveMisses === 0
 }
 
+// D-HOST-18. Whether the host handed this widget a shell facade that can
+// give it no service at all. Omarchy 4.5.0 and later give a widget on a
+// third-party replacement bar a facade made with no service lookup (the
+// host's Bar.qml: "Replacement bars receive a service-less entry facade"):
+// the facade's `serviceFor` is there and answers null for every id, for
+// good, because its `_serviceLookup` property keeps its declared null. A
+// facade that can hand a service holds a function there from its creation.
+// So the widget's missing service is then no fault and no step mends it:
+// the tooltip and the accessible name say neither "service not loaded" nor
+// "starting", and give no restart or cache advice (barTooltip,
+// barAccessibleName). Exactly a null, nothing looser: a host whose facade
+// has no such property reads undefined here, and so does a shell object
+// that is not a facade, and both say what they said before.
+function barServiceWithheld(shell) {
+  if (shell === null || shell === undefined) return false
+  if (typeof shell.serviceFor !== "function") return false
+  return shell._serviceLookup === null
+}
+
 function barTooltip(opts) {
   var o = opts || {}
+  // D-HOST-18: a service the host will never hand over is not a missing
+  // one; a click still opens the guide, so the tooltip says that.
+  if (o.serviceMissing && o.serviceWithheld === true) return "IPTV" + SEP + "click to open the guide"
   // D-A11Y-15: a service the widget is still waiting for is not a missing one.
   if (o.serviceMissing && barServiceStarting(o)) return "IPTV" + SEP + "starting" + ELLIPSIS
   // D-REL-16: and a second line, the cache, always the default folder: with
@@ -215,6 +237,9 @@ function barAccessibleName(opts) {
   // D-A11Y-14: with no service the bar says so, as its tooltip does; it said
   // "IPTV, idle" until 2026-11-25.
   // D-A11Y-15: unless the widget is still waiting for it (barServiceStarting).
+  // D-HOST-18: on a facade that hands no service the name is the plugin's
+  // alone: with no service there is no state to speak, and nothing is wrong.
+  if (o.serviceMissing === true && o.serviceWithheld === true) return "IPTV"
   if (o.serviceMissing === true && barServiceStarting(o)) return "IPTV, starting"
   if (o.serviceMissing === true) return "IPTV, service not loaded"
   return barAccessibleState(o) + buildSpoken(o)
@@ -973,9 +998,10 @@ export {
   BUILD_STAMP_VIEW, QML_CACHE_DEFAULT, QML_CACHE_ENV, envText, qmlCacheFolder,
   cacheFolderOr, BUILD_UPDATED, BUILD_LOADED_MID, BUILD_RESTART_TAIL,
   buildNoticeKind, serviceMissingProse, barGlyph, barServiceStarting,
-  barTooltip, barAccessibleName, buildSpoken, barAccessibleState,
-  ipcNowPlaying, ipcJson, guideSurface, firstRunAllowed, footerCounts,
-  footerDegraded, footerStatus, arrowVerb, footerHints, scopeVerb, formHints,
-  keyboardMapUntabled, hideMeaning, escapeOutcome, sameEscape, verbForKey,
-  setKeyRow, mergeKeyRows, keyboardMap, keyboardMapKeys, motionMs
+  barServiceWithheld, barTooltip, barAccessibleName, buildSpoken,
+  barAccessibleState, ipcNowPlaying, ipcJson, guideSurface, firstRunAllowed,
+  footerCounts, footerDegraded, footerStatus, arrowVerb, footerHints,
+  scopeVerb, formHints, keyboardMapUntabled, hideMeaning, escapeOutcome,
+  sameEscape, verbForKey, setKeyRow, mergeKeyRows, keyboardMap,
+  keyboardMapKeys, motionMs
 }

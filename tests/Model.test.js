@@ -4577,6 +4577,40 @@ checkCall("D-HOST-2: the guide's open() asks the service to re-read the manifest
        missed: ["missing", "missing", "missing"], seen: "missing", oldWidget: "missing",
        unreadable: ["missing", "missing", "missing", "missing", "missing", "missing", "missing", "missing"],
        ready: ["IPTV" + SEP + "click to open the guide", "IPTV, idle"] })
+  // D-HOST-18 (2026-12-28). On a third-party replacement bar the host hands
+  // the widget a facade made with no service lookup: its serviceFor answers
+  // null for good, and nothing is wrong. The widget said "starting", then
+  // "service not loaded" with the restart and the cache step, neither of
+  // which changes anything there. barServiceWithheld reads exactly that
+  // facade -- a serviceFor function beside a `_serviceLookup` that is null --
+  // and with it the tooltip says a click opens the guide and the name is the
+  // plugin's alone. Every other reading of a missing service says what it
+  // said. Red on 10ded60d's model: no barServiceWithheld, and the withheld
+  // readings read as starting or missing. The widget over the installed
+  // host's own facade type is tests/test_bar_shown_names.py's.
+  checkCall("D-HOST-18: a shell facade that can hand no service is read as such, and only that shape", () => {
+    const f = () => null
+    return [null, undefined, {}, { serviceFor: f }, { serviceFor: f, _serviceLookup: null }, { serviceFor: f, _serviceLookup: undefined },
+            { serviceFor: f, _serviceLookup: f }, { _serviceLookup: null }, { serviceFor: "serviceFor", _serviceLookup: null },
+            { serviceFor: f, _serviceLookup: false }, { serviceFor: f, _serviceLookup: 0 }, { serviceFor: f, _serviceLookup: "" }]
+      .map(shell => Model.barServiceWithheld(shell))
+  }, [false, false, false, false, true, false, false, false, false, false, false, false])
+  checkCall("D-HOST-18: with the service withheld the bar gives no restart or cache advice and never says starting or not loaded; anything else says what it said", () => {
+    const both = (o) => [Model.barTooltip(o), Model.barAccessibleName(o)]
+    const GONE = ["IPTV" + SEP + "service not loaded, run omarchy restart shell\nIf that does not help, remove " + DEF + " and restart again", "IPTV, service not loaded"]
+    const same = (o) => { const got = both(o); return got[0] === GONE[0] && got[1] === GONE[1] ? "missing" : got }
+    return { withheld: both({ serviceMissing: true, serviceWithheld: true, serviceSeen: false, resolveMisses: 3 }),
+             atOnce: both({ serviceMissing: true, serviceWithheld: true, serviceSeen: false, resolveMisses: 0 }),
+             whateverElse: both({ serviceMissing: true, serviceWithheld: true, serviceSeen: true, resolveMisses: 20, playing: true, name: "BBC One", buildNotice: "cache", pip: true, error: true }),
+             held: both({ serviceMissing: false, serviceWithheld: true, configured: true, playing: true, name: "BBC One" }),
+             notWithheld: [false, undefined, null, "true", 1, {}].map(w => same({ serviceMissing: true, serviceWithheld: w, serviceSeen: false, resolveMisses: 1 })),
+             waiting: both({ serviceMissing: true, serviceWithheld: false, serviceSeen: false, resolveMisses: 0 }) }
+  }, { withheld: ["IPTV" + SEP + "click to open the guide", "IPTV"],
+       atOnce: ["IPTV" + SEP + "click to open the guide", "IPTV"],
+       whateverElse: ["IPTV" + SEP + "click to open the guide", "IPTV"],
+       held: ["Playing BBC One", "IPTV, playing BBC One"],
+       notWithheld: ["missing", "missing", "missing", "missing", "missing", "missing"],
+       waiting: ["IPTV" + SEP + "starting" + Model.ELLIPSIS, "IPTV, starting"] })
   checkCall("D-REL-16: the bar's accessible name speaks the notice last, the step and never the folder", () => [
     Model.barAccessibleName({ buildNotice: "restart" }),
     Model.barAccessibleName({ buildNotice: "cache" }),

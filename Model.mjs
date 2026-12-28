@@ -219,10 +219,11 @@ export {
   noMatchesTitle
 } from "./model/contrast.mjs"
 export {
-  QML_CACHE_ENV, qmlCacheFolder, serviceMissingProse, barGlyph, barTooltip,
-  barAccessibleName, ipcNowPlaying, ipcJson, guideSurface, firstRunAllowed,
-  footerStatus, footerHints, formHints, keyboardMapUntabled, hideMeaning,
-  sameEscape, verbForKey, setKeyRow, keyboardMap, keyboardMapKeys, motionMs
+  QML_CACHE_ENV, qmlCacheFolder, serviceMissingProse, barGlyph,
+  barServiceWithheld, barTooltip, barAccessibleName, ipcNowPlaying, ipcJson,
+  guideSurface, firstRunAllowed, footerStatus, footerHints, formHints,
+  keyboardMapUntabled, hideMeaning, sameEscape, verbForKey, setKeyRow,
+  keyboardMap, keyboardMapKeys, motionMs
 } from "./model/view.mjs"
 export {
   CACHE_LAYOUT, MAX_SOURCES, MAX_SOURCE_URL, MAX_STORED_URL, MAX_LABEL,

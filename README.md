@@ -2124,11 +2124,10 @@ in the state directory and survive, so the guide comes back on the same
 playlist without being told the URL again.
 
 Third-party replacement bars: Omarchy hands widgets on a replacement bar a
-service-less facade, so there the widget shows the TV glyph only, and its
-tooltip and its accessible name say the service is not loaded, the tooltip
-with a second step to remove the QML cache. Nothing is wrong there, and
-neither step changes it: clicking the widget still opens the guide and
-playback works from the guide.
+service-less facade, so there the widget shows the TV glyph only and cannot
+say what is playing. Its tooltip reads `IPTV · click to open the guide` and
+its accessible name is `IPTV`. Nothing is wrong there: clicking the widget
+still opens the guide and playback works from the guide.
 
 ## Development
 

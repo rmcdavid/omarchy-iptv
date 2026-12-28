@@ -86,6 +86,11 @@ BarWidget {
   // 2026-11-28: one "service not loaded" on the way in).
   property bool serviceSeen: false
   property int resolveMisses: 0
+  // D-HOST-18. On a third-party replacement bar the host hands this widget
+  // a shell facade that can give it no service, ever (Model.barServiceWithheld
+  // reads it off the facade). The missing service is then no fault: the
+  // tooltip and the accessible name give no restart or cache advice there.
+  readonly property bool serviceWithheld: Model.barServiceWithheld(root.bar ? root.bar.shell : null)
   readonly property bool playing: serviceReady && service.playing === true
   // F-SINK-14 (2026-10-29): the name as it is SHOWN -- through Model.sinkText,
   // the guide row's rule -- because the label, the tooltip and the
@@ -148,6 +153,7 @@ BarWidget {
   readonly property string tooltip: Model.barTooltip({
     serviceMissing: root.service === null,
     serviceSeen: root.serviceSeen, resolveMisses: root.resolveMisses,
+    serviceWithheld: root.serviceWithheld,
     configured: root.configured,
     needsRepair: root.needsRepair,
     playing: root.playing,
@@ -225,6 +231,7 @@ BarWidget {
                                              needsRepair: root.needsRepair,
                                              behindS: root.behindLiveS, serviceMissing: root.service === null,
                                              serviceSeen: root.serviceSeen, resolveMisses: root.resolveMisses,
+                                             serviceWithheld: root.serviceWithheld,
                                              buildNotice: root.buildNotice, cacheFolder: root.cacheFolder })
 
   // Mirrors WidgetButton: registered click targets keep receiving clicks
