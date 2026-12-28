@@ -2376,6 +2376,13 @@ class RecordKeeper:
             return self.own("disk_low")
         pause = self.ask(("get_property", "pause"))
         cache = self.ask(("get_property", "demuxer-cache-state"))
+        # J1055: the size read once more after the asks of the player, each
+        # of which may wait its IPC deadline, and directly before the reading
+        # is made and any bound judged: bytes that land during the asks are
+        # growth, so no bound ends a tick during whose asks the file grew.
+        later = self.size()
+        if later is not None:
+            size = later
         reading = ""
         if "closed" in (pause[0], cache[0]):
             return None
