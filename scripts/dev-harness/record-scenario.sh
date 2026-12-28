@@ -90,8 +90,12 @@ qa_harness_home "$WORK" || exit 2
 
 journal() { journalctl -o json MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1 2>/dev/null | wc -l | tr -d ' '; }
 J0=$(journal)
+# The whole run's bound, in seconds: 5400 by default; a run of every row
+# in both modes waits longer than that (step r4), so it may be raised.
+LIMIT=${RECORD_SCENARIO_LIMIT:-5400}
+[[ $LIMIT =~ ^[0-9]{1,6}$ ]] || { echo "RECORD_SCENARIO_LIMIT must be a whole number of seconds" >&2; exit 2; }
 env -u DISPLAY -u WAYLAND_DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE -u DBUS_SESSION_BUS_ADDRESS -u MPV_HOME \
-  timeout -k 20 5400 unshare -rn python3 -I -B "$RIG" net --tree "$ROOT" "$@" 2>&1 | tee "$WORK/rig.log"
+  timeout -k 20 "$LIMIT" unshare -rn python3 -I -B "$RIG" net --tree "$ROOT" "$@" 2>&1 | tee "$WORK/rig.log"
 rig_rc=${PIPESTATUS[0]}
 (( rig_rc == SKIP )) && exit $SKIP
 (( rig_rc == 2 )) && exit 2

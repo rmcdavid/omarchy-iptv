@@ -53,7 +53,10 @@ r3 the rows nobody had observed, first half: K5 K11 K12 K20 K21 K22 K23
 K26 K29 K30 K31 K33, with a low-bitrate audio-only channel (media `au`,
 48 kbit/s AAC) and the provider's `backN` and `fwd` levers. K22, K23, K29
 and K33 wait minutes each (their docstrings say how long): run them under
-the heavy lock.
+the heavy lock. Step r4 the second half: K34 to K45, K47 and K48, each a
+hold of the rig's own over the shipping verbs and keeper (held_job's
+`verb`, `kill_noop`, `holds` and `keeper_bad`); every row in both modes
+runs for hours, so a whole run raises RECORD_SCENARIO_LIMIT.
 
 SUBCOMMANDS
   check-tree         the gate's preflight: no player, no namespace entered
@@ -157,7 +160,8 @@ ROWS = ("K1", "K2", "K3", "K4", "K6", "K8", "K9", "K10", "K13", "K15", "K16", "K
         # cannot show (N1 to N6; N3, a recorded track off and on, is K19's)
         "K51", "K49", "K46", "K50", "K7", "K14", "K19", "K27", "K28", "N1", "N2", "N4", "N5", "N6",
         # step r3: the rows nobody had observed, first half
-        "K5", "K11", "K12", "K20", "K21", "K22", "K23", "K26", "K29", "K30", "K31", "K33")
+        "K5", "K11", "K12", "K20", "K21", "K22", "K23", "K26", "K29", "K30", "K31", "K33",
+        "K34", "K35", "K36", "K37", "K38", "K39", "K40", "K41", "K42", "K43", "K44", "K45", "K47", "K48")
 # The names a namespace or root built here must see; check-tree asks each.
 TOOLS = ("mpv", "ffmpeg", "ffprobe", "gdb", "unshare", "bwrap", "ip", "prlimit", "python3")
 MARK = ".made-by-record-rig"
@@ -2374,10 +2378,21 @@ def load_back(rig, S, name):
 _HOLDS = [0]
 
 
-def held_job(rig, S, name, base, hold="", start_hold="", fifo=False, start_fifo=False):
+def held_job(rig, S, name, base, hold="", start_hold="", fifo=False, start_fifo=False, verb="start", word="",
+             kill_noop=False, holds="", keeper_bad=False):
     """The shipping start verb in a process of the rig's own, its keeper the
     shipping class held at `hold` and the verb itself at `start_hold`
-    (J1062). -> (the control folder, the process)."""
+    (J1062). -> (the control folder, the process).
+
+    Step r4: `verb` names the shipping verb the process runs (start,
+    toggle, stop, ack) or `order`, the shipping record_order_stop with
+    `word` for the record's token (the stand-in for a load's or a ladder's
+    writer, which the rig cannot hold inside a shipped verb); `kill_noop`
+    makes the verb's pidfd_kill do nothing (a keeper that does not die);
+    `holds` replaces the descriptor reading of every environment object
+    the job makes (`delay:S` answers True for S seconds, `none` None,
+    `always` True); `keeper_bad` names a program that does not exist as
+    the keeper, so the keeper cannot exec."""
     _HOLDS[0] += 1
     ctl = os.path.join(rig.work, "hold-%s-%d" % (S.stamp, _HOLDS[0]))
     os.mkdir(ctl, 0o700)
@@ -2386,7 +2401,8 @@ def held_job(rig, S, name, base, hold="", start_hold="", fifo=False, start_fifo=
     if start_fifo:
         os.mkfifo(os.path.join(ctl, "go-start.fifo"), 0o600)
     job = {"tree": rig.tree, "sock": S.sock, "id": S.ids[name], "name": TITLE + CHANNELS[name][0],
-           "record_dir": base, "hold": hold, "start_hold": start_hold, "ctl": ctl}
+           "record_dir": base, "hold": hold, "start_hold": start_hold, "ctl": ctl, "verb": verb, "word": word,
+           "kill_noop": kill_noop, "holds": holds, "keeper_bad": keeper_bad}
     proc = subprocess.Popen([sys.executable, "-I", "-B", RIG, "held-start", json.dumps(job)], stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=S.env(), preexec_fn=no_core)
     return ctl, proc
@@ -4651,6 +4667,1379 @@ def row_K33(rig, S):
         clean_base(S, base)
 
 
+# ----------------------------------------------------------- step r4
+# The rows nobody had observed, second half: K34 to K45, K47 and K48. Each
+# hold is the rig's own (J1062): the shipping start verb, stop verb, toggle
+# or order (record_order_stop, the stand-in for a writer the rig cannot
+# hold inside a shipped verb) in a process of the rig's own, and the
+# shipping keeper CLASS in another, each with the rig's environment
+# object, against this mode's player. Nothing in the shipped helper holds.
+
+def go_file(ctl, name="go"):
+    with open(os.path.join(ctl, name), "w"):
+        pass
+
+
+def kill_child(S, proc, sig=signal.SIGKILL, what="held"):
+    """A signal to a process this rig started and has not reaped, through
+    a pidfd (its pid cannot have been reused while it is unreaped)."""
+    if proc.poll() is not None:
+        return False
+    try:
+        fd = os.pidfd_open(proc.pid)
+    except OSError:
+        return False
+    try:
+        signal.pidfd_send_signal(fd, sig)
+        S.log("SIGNL", pid=proc.pid, what=what, sig=int(sig))
+        return True
+    except OSError:
+        return False
+    finally:
+        os.close(fd)
+
+
+def bg_verb(S, verb, private=()):
+    """A helper verb started as the shell starts one, not waited for."""
+    argv, env = verb_argv(S, verb, private)
+    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            text=True, env=env, preexec_fn=no_core)
+    proc.rig_t0, proc.rig_verb = time.monotonic(), list(verb)
+    return proc
+
+
+def bg_done(S, proc, timeout=40):
+    """-> (the verb's reply, its seconds)."""
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        kill_child(S, proc, what="verb")
+        out, err = proc.communicate(timeout=10)
+    took = round(time.monotonic() - proc.rig_t0, 3)
+    S.log("HELP", argv=proc.rig_verb, rc=proc.returncode, stdout=out, stderr=err[-2000:], seconds=took)
+    try:
+        return json.loads(out.strip().splitlines()[-1]), took
+    except (ValueError, IndexError):
+        return {}, took
+
+
+def rec_stop_bg(S):
+    return bg_verb(S, ["player", "record", "stop", "--socket", S.sock])
+
+
+def rec_private(S, name, base):
+    return ["--id", S.ids[name], "--name", TITLE + CHANNELS[name][0], "--record-dir", base]
+
+
+def keeper_sent(ctl):
+    """The commands the held keeper sent, from its written lines."""
+    out = []
+    for _t, text in read_notes(ctl):
+        if text.startswith("SEND "):
+            for part in text[5:].split("\n"):
+                try:
+                    out.append(json.loads(part).get("command") or [])
+                except ValueError:
+                    pass
+    return out
+
+
+def keeper_dumps(ctl):
+    """Every dump the held keeper STARTED (a target named), not its stop."""
+    return [c for c in keeper_sent(ctl) if c[:1] == ["dump-cache"] and len(c) > 3 and c[3]]
+
+
+def keeper_shows(ctl):
+    return [c[1] for c in keeper_sent(ctl) if c[:1] == ["show-text"] and len(c) > 1]
+
+
+def hooks_seen(ctl):
+    return [t[5:] for _x, t in read_notes(ctl) if t.startswith("hook ")]
+
+
+def held_reached(ctl, proc=None, seconds=25.0, which="held"):
+    return wait_path(os.path.join(ctl, which), seconds, proc)
+
+
+def held_facts(ctl, which="held"):
+    try:
+        with open(os.path.join(ctl, which)) as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def ensure_playing(S, name="hls-path", settle=6):
+    """`name` playing through `player start` (a fresh stash, J1027)."""
+    return S.play(name, settle=settle)
+
+
+def view_of(reply):
+    record = reply.get("record") if isinstance(reply, dict) else None
+    return record if isinstance(record, dict) else {}
+
+
+def short(record):
+    record = record or {}
+    return {k: record.get(k) for k in ("state", "reason", "detail", "bytes", "unsettled", "keeperAlive")}
+
+
+def card_of(h, record):
+    record = record or {}
+    if not h.record_reason_carded(record.get("reason")):
+        return ""
+    return h.record_card_sentence(record.get("reason"), record.get("detail"))
+
+
+def finish_case(S, rbase, ctl=None):
+    """After a case: the ended record acknowledged, the hold's folder and
+    every recorded file removed (by literal path)."""
+    ack(S)
+    if keeper_of(S):
+        S.signal("keeper", signal.SIGKILL, keeper_of(S))
+    if ctl:
+        shutil.rmtree(ctl, ignore_errors=True)
+    clean_base(S, rbase)
+
+
+def leftover_check(S, rbase, label):
+    """No later ending is renamed by a leftover: a fresh recording stopped
+    by the user reads `stopped`."""
+    rec, _path, _ = rec_go(S, "hls-path", rbase)
+    if rec.get("state") != "recording":
+        return S.check("%s: a fresh recording after it records" % label, False, str(rec.get("state")))
+    time.sleep(2)
+    stop = S.rec_stop()
+    S.check("%s: and its stop reads stopped (no leftover renamed it)" % label,
+            view_of(stop).get("reason") == "stopped", str(view_of(stop).get("reason")))
+    ack(S)
+
+
+# -- K34: the intent's corners (J1007, J1021, J1028)
+
+def row_K34(rig, S):
+    """K34: another start's intent on disk (another name: never read, never
+    removed by this keeper; the writer writes its own); two writers of one
+    start (the first stands, the second finds it and leaves it); the
+    runtime folder unwritable before a zap (the zap's writer cannot write,
+    the load goes on, the keeper's own evidence names it); an intent written
+    by a process that is not the plugin's (the rig) ends the recording with
+    its word; a stop message held back until the next recording runs ends
+    that one as `stopped_elsewhere`."""
+    h = rig.helper_mod
+    rbase = rig.base("k34")
+    # 1. another start's intent
+    if not ensure_playing(S):
+        return S.check("the channel plays", False)
+    rec, path, _ = rec_go(S, "hls-path", rbase)
+    if S.check("other-intent: it records", rec.get("state") == "recording", str(rec.get("state"))):
+        other = h.record_new_token()
+        wrote = h.record_intent_write(S.sock, other, "player_quit")
+        s0 = size_of(path)
+        time.sleep(2 * h.RECORD_TICK_S + 1)
+        now = rec_now(S)
+        stop = S.rec_stop()
+        left = [os.path.basename(x) for x in intents(S)]
+        S.note("other-intent", {"wrote": wrote, "record_after_two_ticks": now, "grew": size_of(path) - s0,
+                                "stop": short(view_of(stop)), "order": stop.get("order"), "intents_after": left})
+        S.check("other-intent: the other start's intent is written under its own name", wrote == "written", wrote)
+        S.check("other-intent: two ticks later it still records (never read)", now["state"] == "recording",
+                str(now["state"]))
+        S.check("other-intent: the writer writes its own (the stop's intent `written`)",
+                (stop.get("order") or {}).get("intent") == "written", str(stop.get("order")))
+        S.check("other-intent: the record reads the writer's word, stopped", view_of(stop).get("reason") == "stopped",
+                str(view_of(stop).get("reason")))
+        S.check("other-intent: the keeper removed its own intent and left the other",
+                left == [os.path.basename(h.record_intent_path(S.sock, other))], str(left))
+        ack(S)
+        rec2, _p2, _ = rec_go(S, "hls-path", rbase)
+        S.check("other-intent: the next start sweeps it", not intents(S), str(intents(S)))
+        S.rec_stop()
+        ack(S)
+    clean_base(S, rbase)
+    # 2. two writers of one start: the stop first, then a zap; and an order
+    # (the stand-in writer, `channel_changed`) first, then the stop.
+    for first in ("stop", "order"):
+        if not ensure_playing(S):
+            S.check("two-writers %s: the channel plays" % first, False)
+            continue
+        rec, path, _ = rec_go(S, "hls-path", rbase)
+        if not S.check("two-writers %s: it records" % first, rec.get("state") == "recording"):
+            continue
+        token = (S.record_file() or {}).get("token")
+        if first == "stop":
+            ctl, proc = held_job(rig, S, "hls-path", rbase, start_hold="order:intent", verb="stop")
+        else:
+            ctl, proc = held_job(rig, S, "hls-path", rbase, start_hold="order:intent", verb="order",
+                                 word="channel_changed")
+        if not S.check("two-writers %s: the first writer stops after its intent" % first,
+                       held_reached(ctl, proc, 15, "held-start")):
+            finish_held(S, proc)
+            continue
+        found = h.record_intent_read(S.sock, token)
+        if first == "stop":
+            second = S.start("hls-b")
+            second_word = "channel_changed"
+        else:
+            sp = rec_stop_bg(S)
+            time.sleep(0.5)
+        after_second = h.record_intent_read(S.sock, token)
+        rec2 = ended_record(S, 15) or {}
+        go_file(ctl, "go-start")
+        first_reply = finish_held(S, proc)
+        if first == "order":
+            second, _ = bg_done(S, sp)
+            second_word = "stopped"
+        want = "stopped" if first == "stop" else "channel_changed"
+        S.note("two-writers-" + first, {"intent_at_hold": found, "intent_after_second": after_second,
+                                         "second": {"ok": second.get("ok"), "order": second.get("order"),
+                                                    "record": short(view_of(second))},
+                                         "record": short(rec2), "first_reply": {"ok": first_reply.get("ok"),
+                                                                                  "record": short(view_of(first_reply)),
+                                                                                  "intent": first_reply.get("intent")},
+                                         "card": card_of(h, rec2)})
+        S.check("two-writers %s: the first word is on disk" % first, found is not None and found[1] == want, str(found))
+        S.check("two-writers %s: the second writer (%s) left it" % (first, second_word),
+                after_second is None or after_second[1] == want, str(after_second))
+        S.check("two-writers %s: one record, the first word: %s" % (first, want), rec2.get("reason") == want
+                and rec2.get("token") == token, str(rec2.get("reason")))
+        if first == "order":
+            S.check("two-writers order: the user's stop prints it and does not acknowledge it",
+                    view_of(second).get("reason") == want and second.get("acked") is False, str(short(view_of(second))))
+        finish_case(S, rbase, ctl)
+    # 3. the zap's writer cannot write: (a) the runtime folder made 0500
+    # before the zap (observed: the zap's `player start` makes its own
+    # folder private again, ensure_private_dir, so the intent IS written);
+    # (b) a folder standing at the intent's own name, so the writer's link
+    # finds the name taken ("found") and the keeper reads no intent there.
+    for corner in ("mode-0500", "name-taken"):
+        if not ensure_playing(S):
+            continue
+        ctl, proc = held_job(rig, S, "hls-path", rbase, hold="keeper:over")
+        finish_held(S, proc)
+        rec = wait_state(S, ("recording",), 15) or {}
+        if not S.check("%s: it records" % corner, rec.get("state") == "recording", str(rec.get("state"))):
+            go_file(ctl)
+            finish_case(S, rbase, ctl)
+            continue
+        time.sleep(3)
+        rdir = os.path.join(S.runtime, "omarchy-iptv")
+        squat = h.record_intent_path(S.sock, rec.get("token"))
+        if corner == "mode-0500":
+            os.chmod(rdir, 0o500)
+        else:
+            os.mkdir(squat, 0o700)
+        try:
+            zap = S.start("hls-b")
+            mode_after = oct(os.stat(rdir).st_mode & 0o777)
+            reached = held_reached(ctl, None, 15)
+            written = [os.path.basename(x) for x in intents(S)]
+            readable = h.record_intent_read(S.sock, rec.get("token"))
+        finally:
+            os.chmod(rdir, 0o700)
+        go_file(ctl)
+        rec2 = ended_record(S, 15) or {}
+        if corner == "name-taken":
+            try:
+                os.rmdir(squat)
+            except OSError:
+                pass
+        S.note(corner, {"zap": {"ok": zap.get("ok"), "code": rcode(zap)}, "folder_mode_after_zap": mode_after,
+                        "keeper_over": reached, "intents_at_over": written, "intent_read": readable,
+                        "record": short(rec2), "hooks": hooks_seen(ctl), "card": card_of(h, rec2)})
+        S.check("%s: the load went on" % corner, bool(zap.get("ok")), str(rcode(zap)))
+        if corner == "mode-0500":
+            S.check("mode-0500: the zap made the folder private again (0o700) and wrote its intent",
+                    mode_after == "0o700" and len(written) == 1, "%s %s" % (mode_after, written))
+        else:
+            S.check("name-taken: no intent can be read under the name", readable is None, str(readable))
+        S.check("%s: channel_changed" % corner, rec2.get("reason") == "channel_changed", str(rec2.get("reason")))
+        finish_case(S, rbase, ctl)
+    # 4. an intent written by a process that is not the plugin's
+    if ensure_playing(S):
+        rec, path, _ = rec_go(S, "hls-path", rbase)
+        if S.check("foreign: it records", rec.get("state") == "recording"):
+            token = (S.record_file() or {}).get("token")
+            t = time.monotonic()
+            wrote = h.record_intent_write(S.sock, token, "player_quit")
+            rec2 = ended_record(S, h.RECORD_TICK_S + 5) or {}
+            S.note("foreign", {"wrote": wrote, "record": short(rec2), "seconds": round(time.monotonic() - t, 2),
+                               "card": card_of(h, rec2)})
+            S.check("foreign: it ends with the foreign intent's word inside a tick", rec2.get("reason") == "player_quit",
+                    str(rec2.get("reason")))
+        finish_case(S, rbase)
+    # 5. a stop message held back until the next recording runs
+    if ensure_playing(S):
+        rec, path, _ = rec_go(S, "hls-path", rbase)
+        if S.check("held-message: recording 1 records", rec.get("state") == "recording"):
+            token1 = (S.record_file() or {}).get("token")
+            ctl, proc = held_job(rig, S, "hls-path", rbase, start_hold="order:intent", verb="stop")
+            held_reached(ctl, proc, 15, "held-start")
+            rec1 = ended_record(S, h.RECORD_TICK_S + 5) or {}
+            ack(S)
+            rec_b, path_b, reply_b = rec_go(S, "hls-path", rbase)
+            token2 = (S.record_file() or {}).get("token")
+            time.sleep(2)
+            go_file(ctl, "go-start")
+            rec2 = ended_record(S, 15) or {}
+            verb = finish_held(S, proc)
+            S.note("held-message", {"record1": short(rec1), "token_differs": token1 != token2,
+                                    "record2_start": rec_b.get("state"), "record2": short(rec2),
+                                    "verb": {"ok": verb.get("ok"), "record": short(view_of(verb)),
+                                             "acked": verb.get("acked")}, "card": card_of(h, rec2)})
+            S.check("held-message: recording 1 ended by its intent at the keeper's tick (stopped)",
+                    rec1.get("reason") == "stopped", str(rec1.get("reason")))
+            S.check("held-message: recording 2 records", rec_b.get("state") == "recording", str(rec_b.get("state")))
+            S.check("held-message: the late stop message ends recording 2 as stopped_elsewhere",
+                    rec2.get("reason") == "stopped_elsewhere" and rec2.get("token") == token2, str(rec2.get("reason")))
+            finish_case(S, rbase, ctl)
+
+
+# -- K35: a stop that lands before the dump (J1007, J1025, J1050)
+
+def row_K35(rig, S):
+    """K35: `player record stop`, a zap and `player stop`, each sent while
+    the record reads `creating` (the start verb held at start:creating),
+    `starting` (the keeper held at keeper:handed, before its first look:
+    J1050's first half) and with the keeper past its id test (held at
+    keeper:before-dump: J1050's second half, its last look before the
+    send). The keeper sends no dump, the record ends with the intent's
+    word, the empty file is removed, the line on the picture and the
+    verb's reply say nothing was recorded, and a fresh recording after it
+    reads `stopped`."""
+    h = rig.helper_mod
+    rbase = rig.base("k35")
+    words_for = {"rec-stop": "stopped", "zap": "channel_changed", "player-stop": "player_ended"}
+    for where in ("creating", "starting", "before-dump"):
+        for action in ("rec-stop", "zap", "player-stop"):
+            label = "%s %s" % (where, action)
+            if not ensure_playing(S):
+                S.check("%s: the channel plays" % label, False)
+                continue
+            if where == "creating":
+                ctl, proc = held_job(rig, S, "hls-path", rbase, start_hold="start:creating")
+                which, go_name = "held-start", "go-start"
+            else:
+                ctl, proc = held_job(rig, S, "hls-path", rbase,
+                                     hold="keeper:handed" if where == "starting" else "keeper:before-dump")
+                which, go_name = "held", "go"
+            if not S.check("%s: held" % label, held_reached(ctl, proc, 25, which)):
+                go_file(ctl, go_name)
+                finish_held(S, proc)
+                finish_case(S, rbase, ctl)
+                continue
+            at_hold = rec_now(S)
+            stop_reply = None
+            sp = None
+            if action == "rec-stop":
+                sp = rec_stop_bg(S)
+                wait_path_glob(os.path.join(S.runtime, "omarchy-iptv", "mpv.sock.rec.intent*"), 5)
+                time.sleep(0.3)
+            elif action == "zap":
+                S.start("hls-b")
+            else:
+                S.player_stop()
+            intent = [os.path.basename(x) for x in intents(S)]
+            go_file(ctl, go_name)
+            start_reply = finish_held(S, proc)
+            if sp is not None:
+                stop_reply, _ = bg_done(S, sp)
+            rec = S.record_file() or (view_of(stop_reply) if stop_reply else {})
+            if rec.get("state") != "ended":
+                rec = ended_record(S, 20) or (view_of(stop_reply) if stop_reply else {})
+            time.sleep(0.5)
+            files = tree_files(rbase)
+            dumps = keeper_dumps(ctl)
+            shows = keeper_shows(ctl)
+            want = words_for[action]
+            osd = h.record_osd_text(want, 0, 0)
+            S.note(label, {"at_hold": at_hold, "intent": intent, "record": short(rec), "files_left": files,
+                           "dumps": dumps, "shows": shows, "osd_expected": osd,
+                           "start_reply": short(view_of(start_reply)),
+                           "stop_reply": stop_reply and {"record": short(view_of(stop_reply)), "acked": stop_reply.get("acked")},
+                           "hooks": hooks_seen(ctl), "card": card_of(h, rec)})
+            S.check("%s: held at the state %s" % (label, "creating" if where == "creating" else "starting"),
+                    at_hold["state"] == ("creating" if where == "creating" else "starting"), str(at_hold["state"]))
+            S.check("%s: the record ends %s" % (label, want), rec.get("reason") == want, str(rec.get("reason")))
+            S.check("%s: no dump was sent" % label, not dumps, str(dumps))
+            S.check("%s: the empty file is removed" % label, not files, str(files))
+            S.check("%s: nothing recorded (0 bytes)" % label, not rec.get("bytes"), str(rec.get("bytes")))
+            if action != "player-stop":
+                S.check("%s: the line on the picture says nothing was recorded" % label, shows == [osd],
+                        "%s vs %s" % (shows, osd))
+            if stop_reply is not None:
+                S.check("%s: the stop verb's reply prints it, no bytes" % label,
+                        view_of(stop_reply).get("reason") == want and not view_of(stop_reply).get("bytes"),
+                        str(short(view_of(stop_reply))))
+            finish_case(S, rbase, ctl)
+            if not ensure_playing(S):
+                S.check("%s: plays again" % label, False)
+                continue
+            leftover_check(S, rbase, label)
+            clean_base(S, rbase)
+
+
+# -- K36: an order the player never heard (J1007)
+
+def row_K36(rig, S):
+    """K36: the stop verb held after its intent and before its stop message
+    (order:intent): the keeper finds the intent at its next tick, sends the
+    stop itself, and the record reads `stopped` inside one tick; the verb,
+    let go, reads `stopped` and never `stopped_elsewhere`. The writer
+    killed after its intent: the same; and the stand-in writer of a zap's
+    word (`channel_changed`) killed after its intent."""
+    h = rig.helper_mod
+    rbase = rig.base("k36")
+    for case in ("withheld", "killed", "killed-order"):
+        if not ensure_playing(S):
+            S.check("%s: the channel plays" % case, False)
+            continue
+        rec, path, _ = rec_go(S, "hls-path", rbase)
+        if not S.check("%s: it records" % case, rec.get("state") == "recording"):
+            continue
+        time.sleep(3)
+        if case == "killed-order":
+            ctl, proc = held_job(rig, S, "hls-path", rbase, start_hold="order:intent", verb="order", word="channel_changed")
+        else:
+            ctl, proc = held_job(rig, S, "hls-path", rbase, start_hold="order:intent", verb="stop")
+        if not S.check("%s: the writer stops after its intent" % case, held_reached(ctl, proc, 15, "held-start")):
+            finish_held(S, proc)
+            finish_case(S, rbase, ctl)
+            continue
+        t = time.monotonic()
+        if case != "withheld":
+            kill_child(S, proc)
+        rec2 = ended_record(S, h.RECORD_TICK_S + 3) or {}
+        took = round(time.monotonic() - t, 2)
+        s_a = size_of(path)
+        time.sleep(2)
+        s_b = size_of(path)
+        if case == "withheld":
+            go_file(ctl, "go-start")
+        verb = finish_held(S, proc)
+        want = "channel_changed" if case == "killed-order" else "stopped"
+        S.note(case, {"record": short(rec2), "seconds_from_intent": took, "file_after": [s_a, s_b],
+                      "verb": {"ok": verb.get("ok"), "record": short(view_of(verb)), "acked": verb.get("acked")},
+                      "card": card_of(h, rec2)})
+        S.check("%s: the record reads %s within one tick of the intent" % (case, want),
+                rec2.get("reason") == want and took <= h.RECORD_TICK_S + 1.5, "%s in %.2f s" % (rec2.get("reason"), took))
+        S.check("%s: the keeper's own stop reached the player (the file stood)" % case, s_a == s_b, "%d %d" % (s_a, s_b))
+        if case == "withheld":
+            S.check("withheld: the user's stop prints stopped, never stopped_elsewhere, and acknowledges it",
+                    view_of(verb).get("reason") == "stopped" and verb.get("acked") is True, str(short(view_of(verb))))
+        finish_case(S, rbase, ctl)
+
+
+# -- K37: the first intent stands (J1007)
+
+def row_K37(rig, S):
+    """K37: the keeper held at keeper:ending (its word fixed, nothing
+    written): a record stop and then a zap; a zap and then a record stop; a
+    record stop and then the stream's end; a record stop and then SIGTERM
+    to the keeper. The first word each time, one record, the card by it."""
+    h = rig.helper_mod
+    rbase = rig.base("k37")
+    for case in ("stop-zap", "zap-stop", "stop-eof", "stop-term"):
+        if not ensure_playing(S):
+            S.check("%s: the channel plays" % case, False)
+            continue
+        ctl, proc = held_job(rig, S, "hls-path", rbase, hold="keeper:ending")
+        finish_held(S, proc)
+        rec = wait_state(S, ("recording",), 15) or {}
+        if not S.check("%s: it records" % case, rec.get("state") == "recording", str(rec.get("state"))):
+            go_file(ctl)
+            finish_case(S, rbase, ctl)
+            continue
+        token = rec.get("token")
+        time.sleep(3)
+        sp = None
+        if case == "zap-stop":
+            S.start("hls-b")
+            reached = held_reached(ctl, None, 10)
+            sp = rec_stop_bg(S)
+            time.sleep(0.5)
+        else:
+            sp = rec_stop_bg(S)
+            reached = held_reached(ctl, None, 10)
+            if case == "stop-zap":
+                S.start("hls-b")
+            elif case == "stop-eof":
+                if S.mode == "stub":
+                    S.control("eof")
+                else:
+                    rig.fx.end(CHANNELS["hls-path"][2])
+                time.sleep(2)
+            else:
+                S.signal("keeper", signal.SIGTERM)
+                time.sleep(0.5)
+        word = held_facts(ctl).get("facts", {}).get("word")
+        go_file(ctl)
+        stop_reply, took = bg_done(S, sp)
+        # The user's stop acknowledges the record it prints: read its reply
+        # when the record is gone from disk.
+        rec2 = S.record_file() or view_of(stop_reply)
+        if rec2.get("state") != "ended":
+            rec2 = ended_record(S, 15) or view_of(stop_reply)
+        rig.fx.ended.pop(CHANNELS["hls-path"][2], None)
+        want = "channel_changed" if case == "zap-stop" else "stopped"
+        S.note(case, {"held_word": word, "reached": reached, "record": short(rec2), "same_token": rec2.get("token") == token,
+                      "stop_reply": {"record": short(view_of(stop_reply)), "acked": stop_reply.get("acked"), "s": took,
+                                     "order": stop_reply.get("order")}, "card": card_of(h, rec2)})
+        S.check("%s: the keeper held with the first word, %s" % (case, want), reached and word == want, str(word))
+        S.check("%s: one record, the first word %s" % (case, want), rec2.get("reason") == want
+                and rec2.get("token") == token, str(rec2.get("reason")))
+        S.check("%s: the card by that word (%s)" % (case, card_of(h, rec2) or "none"),
+                bool(card_of(h, rec2)) == (want == "channel_changed"))
+        finish_case(S, rbase, ctl)
+
+
+# -- K38: the start against a zap (J973, J1008, J1003, J1023, J1042)
+
+def row_K38(rig, S):
+    """K38: a load between the start verb's checks and the keeper's first
+    read (the keeper held at keeper:handed): another client's bare load
+    (the id test) and a zap (its intent); a bare load between the keeper's
+    two reads (held at keeper:dump-sent, the dump already sent); a RELOAD of
+    the channel at both places (`reloaded`: our reload's intent over the id
+    test, J1042); and a user's stop just before a zap (`stopped`, no card).
+    Before the dump the empty file is removed; after it a file that holds a
+    byte is kept, named, and its channel read from its packets."""
+    h = rig.helper_mod
+    rbase = rig.base("k38")
+    cases = (("handed-bare", "keeper:handed", "channel_changed"), ("handed-zap", "keeper:handed", "channel_changed"),
+             ("sent-bare", "keeper:dump-sent", "channel_changed"), ("handed-reload", "keeper:handed", "reloaded"),
+             ("sent-reload", "keeper:dump-sent", "reloaded"), ("handed-stop-zap", "keeper:handed", "stopped"))
+    for case, hold, want in cases:
+        if not ensure_playing(S):
+            S.check("%s: the channel plays" % case, False)
+            continue
+        ctl, proc = held_job(rig, S, "hls-path", rbase, hold=hold)
+        if not S.check("%s: held at %s" % (case, hold), held_reached(ctl, proc, 25)):
+            go_file(ctl)
+            finish_held(S, proc)
+            finish_case(S, rbase, ctl)
+            continue
+        file_name = (S.record_file() or {}).get("file") or ""
+        path = os.path.join(rbase, "omarchy-iptv", file_name)
+        sp = None
+        loaded = None
+        if case.endswith("bare"):
+            got = bare_load(rig, S, "hls-b")
+            got["client"].close()
+            loaded = got.get("entry")
+        elif case.endswith("reload"):
+            loaded = S.start("hls-path").get("ok")
+        elif case == "handed-stop-zap":
+            sp = rec_stop_bg(S)
+            wait_path_glob(os.path.join(S.runtime, "omarchy-iptv", "mpv.sock.rec.intent*"), 5)
+            loaded = S.start("hls-b").get("ok")
+        else:
+            loaded = S.start("hls-b").get("ok")
+        go_file(ctl)
+        start_reply = finish_held(S, proc)
+        stop_reply = bg_done(S, sp)[0] if sp is not None else None
+        rec = S.record_file() or (view_of(stop_reply) if stop_reply else {})
+        if rec.get("state") != "ended":
+            rec = ended_record(S, 20) or (view_of(stop_reply) if stop_reply else {})
+        time.sleep(0.5)
+        facts = classify(rig, S, path, "k38-" + case) if os.path.exists(path) else {"exists": False}
+        S.note(case, {"loaded": loaded, "record": short(rec), "file": facts, "dumps": len(keeper_dumps(ctl)),
+                      "start_reply": short(view_of(start_reply)),
+                      "stop_reply": stop_reply and short(view_of(stop_reply)), "card": card_of(h, rec)})
+        S.check("%s: %s" % (case, want), rec.get("reason") == want, str(rec.get("reason")))
+        if hold == "keeper:handed":
+            S.check("%s: before the dump: no dump sent, the empty file removed" % case,
+                    not keeper_dumps(ctl) and not facts.get("exists"), "%s %s" % (len(keeper_dumps(ctl)), facts))
+        else:
+            kept_ok = (not facts.get("exists") and not rec.get("bytes")) or (facts.get("size", 0) > 0 and rec.get("bytes"))
+            S.check("%s: after the dump: a file with bytes kept and named, or none" % case, bool(kept_ok), str(facts)[:300])
+            if facts.get("video_b") and facts["video_b"][0]:
+                S.check("%s: a file holding the other channel carries the card" % case, bool(card_of(h, rec)))
+        if want == "stopped":
+            S.check("%s: no card" % case, not card_of(h, rec))
+        finish_case(S, rbase, ctl)
+
+
+# -- K39: the key during a settle (J1009, J1020)
+
+def row_K39(rig, S):
+    """K39: the toggle run while the record reads `ending` (the keeper held
+    at keeper:ending-written, the lock held): let go inside the toggle's 3 s
+    it waits and then starts a new recording, stopping nothing; held past
+    the 3 s it answers `busy` and never `already_recording`; on a live
+    record it stops; with no record it starts."""
+    h = rig.helper_mod
+    rbase = rig.base("k39")
+    for case in ("settle-let-go", "settle-held"):
+        if not ensure_playing(S):
+            S.check("%s: the channel plays" % case, False)
+            continue
+        ctl, proc = held_job(rig, S, "hls-path", rbase, hold="keeper:ending-written")
+        finish_held(S, proc)
+        rec = wait_state(S, ("recording",), 15) or {}
+        if not S.check("%s: it records" % case, rec.get("state") == "recording"):
+            go_file(ctl)
+            finish_case(S, rbase, ctl)
+            continue
+        old = rec.get("token")
+        time.sleep(3)
+        sp = rec_stop_bg(S)
+        reached = held_reached(ctl, None, 10)
+        stop_reply, stop_s = bg_done(S, sp)
+        at = rec_now(S)
+        tg = bg_verb(S, ["player", "record", "toggle", "--socket", S.sock], rec_private(S, "hls-path", rbase))
+        if case == "settle-let-go":
+            time.sleep(1.0)
+            go_file(ctl)
+        toggle, toggle_s = bg_done(S, tg)
+        if case == "settle-held":
+            go_file(ctl)
+        now = wait_state(S, ("recording", "ended"), 15) or {}
+        S.note(case, {"reached": reached, "record_at_toggle": at, "stop_reply": short(view_of(stop_reply)),
+                      "stop_s": stop_s, "toggle": {"ok": toggle.get("ok"), "code": rcode(toggle),
+                                                   "state": toggle.get("state"), "previous": short(toggle.get("previous")),
+                                                   "action": toggle.get("action")},
+                      "toggle_s": toggle_s, "after": short(now), "new_token": now.get("token") != old})
+        S.check("%s: the toggle ran over `ending`" % case, at["state"] == "ending", str(at["state"]))
+        if case == "settle-let-go":
+            S.check("settle-let-go: it waited and started a new recording", toggle.get("ok") is True
+                    and now.get("state") == "recording" and now.get("token") != old, str(short(now)))
+            S.check("settle-let-go: it stopped nothing (the ended record it carries reads stopped)",
+                    (toggle.get("previous") or {}).get("reason") == "stopped", str(toggle.get("previous")))
+            S.rec_stop()
+        else:
+            S.check("settle-held: busy, never already_recording", toggle.get("ok") is False and rcode(toggle) == "busy"
+                    and toggle_s >= h.RECORD_LOCK_WAIT_S, "%s after %.2f s" % (rcode(toggle), toggle_s))
+        finish_case(S, rbase, ctl)
+    # live, then none
+    if ensure_playing(S):
+        none = S.rec_start("hls-path", rbase, verb="toggle")
+        rec = wait_state(S, ("recording",), 15) or {}
+        S.check("none: the toggle starts", none.get("ok") is True and rec.get("state") == "recording",
+                "%s %s" % (rcode(none), rec.get("state")))
+        time.sleep(3)
+        live = S.rec_start("hls-path", rbase, verb="toggle")
+        S.note("toggle", {"none": short(view_of(none)), "live": {"action": live.get("action"), "record": short(view_of(live)),
+                                                                  "acked": live.get("acked")}})
+        S.check("live: the toggle stops it", view_of(live).get("reason") == "stopped", str(short(view_of(live))))
+        finish_case(S, rbase)
+
+
+# -- K40: the card's trigger (J1010, J1022)
+
+class Reader(threading.Thread):
+    """A reader standing in for the shell's: `status` every `every` s; an
+    ended record whose token it has not carded is carded once and then
+    acknowledged by `player record ack --token`."""
+
+    def __init__(self, S, label, every=1.0):
+        super().__init__(daemon=True)
+        self.S, self.label, self.every = S, label, every
+        self.carded, self.acks, self.reads = [], [], 0
+        self.stopped = False
+        self.start()
+
+    def run(self):
+        while not self.stopped:
+            self.step()
+            time.sleep(self.every)
+
+    def step(self):
+        reply = self.S.status()
+        self.reads += 1
+        record = reply.get("record") if isinstance(reply, dict) else None
+        if isinstance(record, dict) and record.get("state") == "ended" and record.get("token"):
+            token = record["token"]
+            if token not in [c[0] for c in self.carded]:
+                h = self.S.rig.helper_mod
+                self.carded.append((token, record.get("reason"), card_of(h, record)))
+            got = self.S.helper_run(["player", "record", "ack", "--socket", self.S.sock], ["--token", token])[1]
+            self.acks.append((token, got.get("acked"), got.get("state")))
+        return record
+
+    def stop(self):
+        self.stopped = True
+        self.join(10)
+
+
+def row_K40(rig, S):
+    """K40: the stream ends with a reader attached and no verb waiting: the
+    ended record is in the next `status`, carded once and acknowledged; the
+    same after `player stop` (no player left, the health tick's conditions
+    gone); a record that ended while no reader ran is read at the reader's
+    start; two readers that both see it: one removal, the second `ack`
+    answers none."""
+    h = rig.helper_mod
+    rbase = rig.base("k40")
+    key = CHANNELS["hls-path"][2]
+    for case in ("stream-end", "player-stop", "no-reader", "two-readers"):
+        rig.fx.ended.pop(key, None)
+        if not ensure_playing(S):
+            S.check("%s: the channel plays" % case, False)
+            continue
+        rec, path, _ = rec_go(S, "hls-path", rbase)
+        if not S.check("%s: it records" % case, rec.get("state") == "recording"):
+            continue
+        token = rec.get("token")
+        time.sleep(3)
+        readers = []
+        if case in ("stream-end", "player-stop"):
+            readers.append(Reader(S, case))
+        if case in ("stream-end", "no-reader"):
+            if S.mode == "stub":
+                S.control("eof")
+            else:
+                rig.fx.end(key)
+        else:
+            S.player_stop()
+        if case in ("no-reader", "two-readers"):
+            ended_record(S, 30)
+            time.sleep(1)
+        if case == "no-reader":
+            readers.append(Reader(S, "late"))
+        deadline = time.monotonic() + 40
+        while time.monotonic() < deadline and S.record_file() is not None and case != "two-readers":
+            time.sleep(0.5)
+        if case == "two-readers":
+            r1, r2 = S.status().get("record") or {}, S.status().get("record") or {}
+            a1 = S.helper_run(["player", "record", "ack", "--socket", S.sock], ["--token", token])[1]
+            a2 = S.helper_run(["player", "record", "ack", "--socket", S.sock], ["--token", token])[1]
+            S.note(case, {"r1": short(r1), "r2": short(r2), "ack1": {k: a1.get(k) for k in ("acked", "state")},
+                          "ack2": {k: a2.get(k) for k in ("acked", "state")}, "left": S.record_file()})
+            S.check("two-readers: both see the ended record", r1.get("token") == token == r2.get("token")
+                    and r1.get("state") == "ended", "%s %s" % (short(r1), short(r2)))
+            S.check("two-readers: one removal; the second ack answers none", a1.get("acked") is True
+                    and a2.get("acked") is False and a2.get("state") == "none" and S.record_file() is None,
+                    "%s %s" % (a1.get("acked"), a2.get("state")))
+        else:
+            time.sleep(2)
+            for r in readers:
+                r.stop()
+            rd = readers[0]
+            mine = [c for c in rd.carded if c[0] == token]
+            S.note(case, {"carded": rd.carded, "acks": rd.acks, "reads": rd.reads, "left": S.record_file()})
+            S.check("%s: carded once (%s)" % (case, mine and mine[0][2]), len(mine) == 1 and bool(mine[0][2]),
+                    str(rd.carded))
+            S.check("%s: acknowledged, the record gone" % case, any(a[1] is True for a in rd.acks if a[0] == token)
+                    and S.record_file() is None, str(rd.acks))
+        rig.fx.ended.pop(key, None)
+        clean_base(S, rbase)
+
+
+# -- K41: a start over a dead keeper's record (J1010, J1003, J1019, J1023)
+
+def row_K41(rig, S):
+    """K41: the keeper killed while it records, then `player record start`
+    before any `status`: the old record settled `keeper_lost`, carried in
+    the start's reply as `previous`, and only then replaced; a start verb
+    killed after `creating` (held at start:creating, no file yet, and at
+    start:file, the empty file made): the next start carries `start_failed`
+    `no_keeper` and the empty file is removed; a keeper killed before it
+    reported (held at keeper:handed): the start verb itself settles
+    `start_failed`, `no_keeper`, the empty file removed."""
+    h = rig.helper_mod
+    rbase = rig.base("k41")
+    if ensure_playing(S):
+        rec, path, _ = rec_go(S, "hls-path", rbase)
+        if S.check("keeper-killed: it records", rec.get("state") == "recording"):
+            time.sleep(3)
+            S.signal("keeper", signal.SIGKILL, keeper_of(S))
+            time.sleep(0.3)
+            reply = S.rec_start("hls-path", rbase)
+            prev = reply.get("previous") or {}
+            now = wait_state(S, ("recording",), 15) or {}
+            S.note("keeper-killed", {"previous": short(prev), "reply_state": reply.get("state"), "now": short(now),
+                                     "old_file": size_of(path), "card": card_of(h, prev)})
+            S.check("keeper-killed: the start carries keeper_lost", prev.get("reason") == "keeper_lost", str(short(prev)))
+            S.check("keeper-killed: and then records", now.get("state") == "recording" and now.get("token") != rec.get("token"))
+            S.check("keeper-killed: the old file is kept with its bytes", size_of(path) > 0, str(size_of(path)))
+            S.rec_stop()
+        finish_case(S, rbase)
+    for hold in ("start:creating", "start:file"):
+        if not ensure_playing(S):
+            continue
+        ctl, proc = held_job(rig, S, "hls-path", rbase, start_hold=hold)
+        if not S.check("verb-killed %s: held" % hold, held_reached(ctl, proc, 20, "held-start")):
+            go_file(ctl, "go-start")
+            finish_held(S, proc)
+            finish_case(S, rbase, ctl)
+            continue
+        at = rec_now(S)
+        files0 = {f: os.stat(f).st_ino for f in tree_files(rbase)}
+        kill_child(S, proc)
+        finish_held(S, proc)
+        reply = S.rec_start("hls-path", rbase)
+        prev = reply.get("previous") or {}
+        time.sleep(1)
+        # By inode: the next start can name its file the same within the
+        # same second, once the empty one is gone (seen in stub mode).
+        files1 = []
+        for f in tree_files(rbase):
+            try:
+                if files0.get(f) == os.stat(f).st_ino:
+                    files1.append(f)
+            except OSError:
+                pass
+        files0 = sorted(files0)
+        S.note("verb-killed " + hold, {"at": at, "files_at_hold": files0, "previous": short(prev),
+                                       "old_files_left": files1, "card": card_of(h, prev)})
+        S.check("verb-killed %s: start_failed, no_keeper" % hold, prev.get("reason") == "start_failed"
+                and prev.get("detail") == "no_keeper", str(short(prev)))
+        S.check("verb-killed %s: the empty file is removed" % hold, not files1, str(files1))
+        S.rec_stop()
+        finish_case(S, rbase, ctl)
+    if ensure_playing(S):
+        ctl, proc = held_job(rig, S, "hls-path", rbase, hold="keeper:handed")
+        if S.check("keeper-before-report: held", held_reached(ctl, proc, 25)):
+            files0 = tree_files(rbase)
+            S.signal("keeper", signal.SIGKILL)
+            reply = finish_held(S, proc)
+            time.sleep(0.5)
+            S.note("keeper-before-report", {"files_at_hold": files0, "reply": short(view_of(reply)),
+                                            "left": tree_files(rbase), "card": card_of(h, view_of(reply))})
+            S.check("keeper-before-report: the start verb settles start_failed, no_keeper",
+                    view_of(reply).get("reason") == "start_failed" and view_of(reply).get("detail") == "no_keeper",
+                    str(short(view_of(reply))))
+            S.check("keeper-before-report: the empty file is removed", files0 and not tree_files(rbase),
+                    "%s -> %s" % (files0, tree_files(rbase)))
+        else:
+            go_file(ctl)
+            finish_held(S, proc)
+        finish_case(S, rbase, ctl)
+
+
+# -- K42: a quit, and the ladder's words (J1011, J1023)
+
+def row_K42(rig, S):
+    """K42: another client's `quit`; SIGTERM to the player; `player stop
+    --asked`; `player stop`; the orphan check (a claim of the rig's own pid
+    and token, then the check with no grace); `player start` of another
+    channel over a player that no longer answers (the replace branch's
+    ladder); and the site that KEEPS the answering player (a second process
+    holding the socket's token, the decoy, laddered with no word) under a
+    `player start` of the channel being recorded: `reloaded` from the load,
+    nothing from the keep site."""
+    h = rig.helper_mod
+    rbase = rig.base("k42")
+    cases = (("quit", "player_quit"), ("sigterm", None), ("stop-asked", "player_stopped"), ("stop", "player_ended"),
+             ("orphan", "player_ended"), ("replace-other", "channel_changed"), ("keep-site", "reloaded"))
+    for case, want in cases:
+        S.player_stop()
+        S.gone(5)
+        if not ensure_playing(S, settle=8):
+            S.check("%s: the channel plays" % case, False)
+            continue
+        rec, path, _ = rec_go(S, "hls-path", rbase)
+        if not S.check("%s: it records" % case, rec.get("state") == "recording"):
+            continue
+        time.sleep(3)
+        old = S.pid("player")
+        extra = {}
+        if case == "quit":
+            c = S.conn("k42-quit")
+            extra["reply"] = c.ask(["quit"], 3)
+            c.close()
+        elif case == "sigterm":
+            S.signal("player", signal.SIGTERM, old)
+        elif case == "stop-asked":
+            S.player_stop(asked=True)
+        elif case == "stop":
+            S.player_stop()
+        elif case == "orphan":
+            token = os.urandom(h.OWNER_TOKEN_LENGTH // 2).hex()
+            mine = str(os.getpid())
+            pr = S.helper_run(["player", "probe", "--socket", S.sock, "--owner-pid", mine, "--owner-token", token])[1]
+            oc = S.helper_run(["player", "orphan-check", "--socket", S.sock, "--owner-pid", mine, "--owner-token", token,
+                               "--grace", "0"])[1]
+            extra.update(probe={k: pr.get(k) for k in ("ok", "running", "claim")}, orphan={k: oc.get(k) for k in
+                                                                                            ("ok", "stopped", "reason")})
+        elif case == "replace-other":
+            S.signal("player", signal.SIGSTOP, old)
+            time.sleep(1)
+            extra["start"] = {k: S.start("hls-b").get(k) for k in ("ok", "replaced")}
+        else:
+            decoy = subprocess.Popen([sys.executable, "-I", "-c", "import time; time.sleep(120)",
+                                      "--input-ipc-server=" + S.sock], stdin=subprocess.DEVNULL, preexec_fn=no_core)
+            time.sleep(0.5)
+            reply = S.start("hls-path")
+            time.sleep(1)
+            extra.update(start={k: reply.get(k) for k in ("ok", "replaced", "warnings")}, decoy=decoy.poll())
+            if decoy.poll() is None:
+                kill_child(S, decoy, what="decoy")
+            decoy.wait(5)
+        rec2 = ended_record(S, 20) or {}
+        S.note(case, {"record": short(rec2), "old_player": [old, proc_state(old)], "card": card_of(h, rec2), **extra})
+        S.say("  K42 %s: %s" % (case, rec2.get("reason")))
+        if want:
+            S.check("%s: %s" % (case, want), rec2.get("reason") == want, str(rec2.get("reason")))
+        else:
+            S.check("sigterm: player_quit (the quit read) or player_gone (only the close)",
+                    rec2.get("reason") in ("player_quit", "player_gone"), str(rec2.get("reason")))
+        S.check("%s: the card as the word gives it (%s)" % (case, card_of(h, rec2) or "none"),
+                bool(card_of(h, rec2)) == h.record_reason_carded(rec2.get("reason")))
+        if case == "keep-site":
+            S.check("keep-site: the decoy beside the kept player was laddered", extra.get("decoy") is not None,
+                    str(extra.get("decoy")))
+        if proc_state(old) == "T":
+            S.signal("player", signal.SIGKILL, old)
+        finish_case(S, rbase)
+
+
+# -- K43: a dead keeper is seen at once (S2 (b); J1012, J1018, J1023, J1043)
+
+def row_K43(rig, S):
+    """K43: the keeper SIGKILLed: the file stops growing, the next `status`
+    says the keeper is not alive, the stop verb finds the lock free and
+    settles `keeper_lost` at once, not after 30 s. A keeper stopped
+    (SIGSTOP) before its first write is still a recorded, live pid. The
+    stale path's kill withheld (the stand-in for a keeper that does not
+    die in 2 s): `busy`, the record untouched, settled once it is gone. And
+    J1043: a keeper that comes back between the pin and the kill is never
+    signalled. NOT REACHED: a keeper blocked in a file-system call (no
+    uninterruptible wait the rig can make without root)."""
+    h = rig.helper_mod
+    rbase = rig.base("k43")
+    if ensure_playing(S):
+        rec, path, _ = rec_go(S, "hls-path", rbase)
+        if S.check("killed: it records", rec.get("state") == "recording"):
+            time.sleep(3)
+            S.signal("keeper", signal.SIGKILL, keeper_of(S))
+            time.sleep(1.0)
+            s_a = size_of(path)
+            time.sleep(3)
+            s_b = size_of(path)
+            st = S.status().get("record") or {}
+            t = time.monotonic()
+            stop = S.rec_stop()
+            took = round(time.monotonic() - t, 2)
+            S.note("killed", {"file": [s_a, s_b], "status": short(st), "stop": short(view_of(stop)), "stop_s": took,
+                              "card": card_of(h, view_of(stop))})
+            S.check("killed: the file stops growing", s_a == s_b, "%d %d" % (s_a, s_b))
+            S.check("killed: the next status says the keeper is not alive", st.get("keeperAlive") is False, str(short(st)))
+            S.check("killed: the stop settles keeper_lost at once (under 3 s)", view_of(stop).get("reason") == "keeper_lost"
+                    and took < h.RECORD_STOP_WAIT_S, "%s in %.2f s" % (view_of(stop).get("reason"), took))
+        finish_case(S, rbase)
+    if ensure_playing(S):
+        ctl, proc = held_job(rig, S, "hls-path", rbase, hold="keeper:handed")
+        if S.check("stopped-early: held", held_reached(ctl, proc, 25)):
+            pid = S.pid("keeper")
+            S.signal("keeper", signal.SIGSTOP, pid)
+            st1 = S.status().get("record") or {}
+            S.signal("keeper", signal.SIGKILL, pid)
+            time.sleep(0.5)
+            st2 = S.status().get("record") or {}
+            reply = finish_held(S, proc)
+            stop = S.rec_stop()
+            S.note("stopped-early", {"status_stopped": short(st1), "status_killed": short(st2),
+                                     "start_reply": short(view_of(reply)), "stop": short(view_of(stop))})
+            S.check("stopped-early: a stopped keeper before its first write reads alive", st1.get("state") == "starting"
+                    and st1.get("keeperAlive") is True, str(short(st1)))
+            S.check("stopped-early: killed, it reads not alive", st2.get("keeperAlive") is False or st2.get("state") == "ended",
+                    str(short(st2)))
+        else:
+            go_file(ctl)
+            finish_held(S, proc)
+        finish_case(S, rbase, ctl)
+    for case in ("kill-withheld", "came-back"):
+        if not ensure_playing(S):
+            continue
+        rec, path, _ = rec_go(S, "hls-path", rbase)
+        if not S.check("%s: it records" % case, rec.get("state") == "recording"):
+            continue
+        pid = keeper_of(S)
+        S.signal("keeper", signal.SIGSTOP, pid)
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline and (stamp_age(S) or 0) <= h.RECORD_STALE_S + 1:
+            time.sleep(0.5)
+        before = h.record_read(S.sock)
+        if case == "kill-withheld":
+            ctl, proc = held_job(rig, S, "hls-path", rbase, verb="stop", kill_noop=True)
+            verb = finish_held(S, proc)
+            after = h.record_read(S.sock)
+            S.signal("keeper", signal.SIGKILL, pid)
+            time.sleep(0.5)
+            stop = S.rec_stop()
+            S.note(case, {"verb": {"ok": verb.get("ok"), "code": rcode(verb)}, "record_untouched": after == before,
+                          "verb_notes": [x for _t, x in read_notes(ctl, "start.out") if "pidfd_kill" in x or "hook" in x],
+                          "then": short(view_of(stop))})
+            S.check("kill-withheld: busy", verb.get("ok") is False and rcode(verb) == "busy", str(rcode(verb)))
+            S.check("kill-withheld: the record untouched", after == before)
+            S.check("kill-withheld: settled keeper_lost once the keeper is gone",
+                    view_of(stop).get("reason") == "keeper_lost", str(short(view_of(stop))))
+        else:
+            ctl, proc = held_job(rig, S, "hls-path", rbase, verb="stop", start_hold="stop:pinned")
+            reached = held_reached(ctl, proc, 15, "held-start")
+            S.signal("keeper", signal.SIGCONT, pid)
+            came = ended_record(S, h.RECORD_TICK_S + 3) or {}
+            go_file(ctl, "go-start")
+            verb = finish_held(S, proc)
+            S.note(case, {"pinned": reached, "record": short(came), "verb": {"ok": verb.get("ok"), "code": rcode(verb),
+                                                                             "record": short(view_of(verb))},
+                          "keeper_after": proc_state(pid)})
+            S.check("came-back: the keeper continued and obeyed the intent (not killed: stopped)",
+                    came.get("reason") == "stopped", str(came.get("reason")))
+            S.check("came-back: the verb sent no signal and prints it", view_of(verb).get("reason") == "stopped",
+                    str(short(view_of(verb))))
+        finish_case(S, rbase, ctl)
+    S.note("blocked-in-fs", "NOT REACHED: no uninterruptible file-system wait the rig can make without root")
+
+
+# -- K44: a start that fails (J1013, J1007, J1023)
+
+def other_build_player(S):
+    """The player replaced by one whose launch argv names another build
+    (the stand-in for another release's player, started by the rig, idle):
+    the same argv but the build token, no --include file, --idle=yes."""
+    old = S.pid("player")
+    argv = cmdline(old)
+    if not argv:
+        return None
+    S.signal("player", signal.SIGKILL, old)
+    deadline = time.monotonic() + 5
+    while proc_state(old) != "gone" and time.monotonic() < deadline:
+        time.sleep(0.05)
+    try:
+        os.unlink(S.sock)
+    except OSError:
+        pass
+    mark = "--script-opts-append=omarchy_iptv-build="
+    out = []
+    for item in argv[1:]:
+        if item.startswith(mark):
+            item = mark + "0.0.1+00000000"
+        if item.startswith("--include="):
+            continue
+        out.append(item)
+    exe = argv[0] if os.path.isabs(argv[0]) else shutil.which(argv[0], path=S.env()["PATH"])
+    proc = subprocess.Popen([exe] + out + ["--idle=yes"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, env=S.env(), preexec_fn=no_core)
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline and not os.path.exists(S.sock):
+        time.sleep(0.05)
+    return proc
+
+
+def row_K44(rig, S):
+    """K44: `start_failed` with each detail, its sentence, no file left:
+    the player killed between the start verb's checks and the keeper's
+    connect (`no_player`); another build's player there (`outdated`); the
+    cache dropped at the keeper's read (`no_range`); the folder made
+    unwritable before the create (`no_file`); the recordings folder renamed
+    between the create and the dump (`no_file`, no dump); a target the
+    player cannot open (`dump_refused`); a keeper that cannot exec and one
+    killed before it reports (`no_keeper`); and the user's `player stop
+    --asked` during the start: `player_stopped`, no card. `no_bytes` is
+    K33's (BR3-2: not reachable at mpv)."""
+    h = rig.helper_mod
+    rbase = rig.base("k44")
+    sub = os.path.join(rbase, "omarchy-iptv")
+    cases = (("no_player", "handed"), ("outdated", "handed"), ("no_range", "handed"), ("no_file-mode", "creating"),
+             ("no_file-renamed", "before-dump"), ("dump_refused", "before-dump"), ("no_keeper-exec", None),
+             ("no_keeper-killed", "handed"), ("player_stopped", "handed"))
+    for case, where in cases:
+        S.player_stop()
+        S.gone(5)
+        if not ensure_playing(S, settle=8):
+            S.check("%s: the channel plays" % case, False)
+            continue
+        kw = {}
+        if where == "handed":
+            kw["hold"] = "keeper:handed"
+        elif where == "before-dump":
+            kw["hold"] = "keeper:before-dump"
+        elif where == "creating":
+            kw["start_hold"] = "start:creating"
+        else:
+            kw["keeper_bad"] = True
+        os.makedirs(sub, mode=0o700, exist_ok=True)
+        ctl, proc = held_job(rig, S, "hls-path", rbase, **kw)
+        which = "held-start" if where == "creating" else "held"
+        if where and not S.check("%s: held" % case, held_reached(ctl, proc, 25, which)):
+            go_file(ctl, "go-start" if where == "creating" else "go")
+            finish_held(S, proc)
+            finish_case(S, rbase, ctl)
+            continue
+        extra = {}
+        decoy = None
+        moved = sub + ".moved"
+        file_name = (S.record_file() or {}).get("file") or ""
+        if case == "no_player":
+            S.signal("player", signal.SIGKILL)
+            time.sleep(0.5)
+        elif case == "outdated":
+            decoy = other_build_player(S)
+            extra["decoy_up"] = bool(decoy) and decoy.poll() is None and os.path.exists(S.sock)
+        elif case == "no_range" and S.mode == "stub":
+            # The stub answers `drop-buffers` with `invalid parameter`
+            # (step r4); its own no-range lever stands in.
+            S.control("no-range")
+            extra["drop"] = "the stub's no-range lever"
+        elif case == "no_range":
+            c = S.conn("k44-drop")
+            extra["drop"] = c.ask(["drop-buffers"], 3)
+            c.close()
+        elif case == "no_file-mode":
+            os.chmod(sub, 0o500)
+        elif case == "no_file-renamed":
+            os.rename(sub, moved)
+        elif case == "dump_refused":
+            os.chmod(os.path.join(sub, file_name), 0)
+        elif case == "no_keeper-killed":
+            S.signal("keeper", signal.SIGKILL)
+        elif case == "player_stopped":
+            S.player_stop(asked=True)
+        if where:
+            go_file(ctl, "go-start" if where == "creating" else "go")
+        reply = finish_held(S, proc)
+        rec = ended_record(S, 20) or {}
+        if case == "no_file-mode":
+            os.chmod(sub, 0o700)
+        time.sleep(0.5)
+        left = tree_files(rbase)
+        if case == "no_file-renamed" and os.path.isdir(moved):
+            left += tree_files(moved)
+            drop_tree(S, moved)
+        if case == "dump_refused" and file_name and os.path.exists(os.path.join(sub, file_name)):
+            os.chmod(os.path.join(sub, file_name), 0o600)
+        want_detail = case.split("-")[0]
+        S.note(case, {"record": short(rec), "reply": short(view_of(reply)), "files_left": left,
+                      "dumps": keeper_dumps(ctl), "card": card_of(h, rec), **extra})
+        S.say("  K44 %s: %s/%s" % (case, rec.get("reason"), rec.get("detail")))
+        if case == "player_stopped":
+            S.check("player_stopped: player_stopped, no card", rec.get("reason") == "player_stopped" and not card_of(h, rec),
+                    str(short(rec)))
+        else:
+            S.check("%s: start_failed, detail %s (%s)" % (case, want_detail, h.record_detail_sentence(want_detail)),
+                    rec.get("reason") == "start_failed" and rec.get("detail") == want_detail, str(short(rec)))
+        S.check("%s: no file left" % case, not left, str(left))
+        if case == "no_file-renamed":
+            S.check("no_file-renamed: no dump sent", not keeper_dumps(ctl), str(keeper_dumps(ctl)))
+        if decoy is not None:
+            kill_child(S, decoy, what="other-build")
+            decoy.wait(5)
+        finish_case(S, rbase, ctl)
+
+
+# -- K45: the final size (J1014, J1020)
+
+def row_K45(rig, S):
+    """K45: the final size read once the player has let the file go and
+    equal to the size on disk afterwards, on HLS and on the low-bitrate
+    audio channel; with the close delayed (the keeper's descriptor reading
+    answering `held` for 1.5 s, a stand-in) an empty file is not removed
+    before the player lets it go; with the list unreadable (the reading
+    answering None) the two equal reads settle the size and an empty file
+    is kept; with the close delayed past 2 s the record is `unsettled`, its
+    size the last read, and nothing is removed."""
+    h = rig.helper_mod
+    rbase = rig.base("k45")
+    for name, secs in (("hls-path", 10), ("hls-audio", 25)):
+        if not ensure_playing(S, name, settle=8):
+            S.check("%s: plays" % name, False)
+            continue
+        rec, path, _ = rec_go(S, name, rbase, seconds=30)
+        if not S.check("%s: it records" % name, rec.get("state") == "recording", str(rec.get("state"))):
+            finish_case(S, rbase)
+            continue
+        time.sleep(secs)
+        stop = S.rec_stop()
+        facts = wait_released(S, path)
+        time.sleep(1)
+        disk = size_of(path)
+        S.note("size-" + name, {"record": short(view_of(stop)), "released": facts, "disk": disk})
+        S.check("%s: the record's size is the size on disk afterwards, settled" % name,
+                view_of(stop).get("bytes") == disk and disk > 0 and view_of(stop).get("unsettled") is False,
+                "%s vs %d" % (view_of(stop).get("bytes"), disk))
+        finish_case(S, rbase)
+    for case, holds in (("delayed-empty", "delay:1.5"), ("unreadable-empty", "none"), ("unreadable", "none"),
+                        ("past-2s", "always"), ("past-2s-empty", "always")):
+        if not ensure_playing(S):
+            continue
+        empty = case.endswith("empty")
+        ctl, proc = held_job(rig, S, "hls-path", rbase, hold="keeper:handed" if empty else "", holds=holds)
+        if empty:
+            if not S.check("%s: held" % case, held_reached(ctl, proc, 25)):
+                go_file(ctl)
+                finish_held(S, proc)
+                finish_case(S, rbase, ctl)
+                continue
+            file_name = (S.record_file() or {}).get("file") or ""
+            path = os.path.join(rbase, "omarchy-iptv", file_name)
+            sp = rec_stop_bg(S)
+            wait_path_glob(os.path.join(S.runtime, "omarchy-iptv", "mpv.sock.rec.intent*"), 5)
+            go_file(ctl)
+            seen = []
+            t0 = time.monotonic()
+            while time.monotonic() - t0 < 4:
+                seen.append((round(time.monotonic() - t0, 2), (S.record_file() or {}).get("state"), os.path.exists(path)))
+                time.sleep(0.05)
+            finish_held(S, proc)
+            stop, _ = bg_done(S, sp)
+            # The user's stop acknowledges what it prints: its reply.
+            rec = S.record_file() or view_of(stop)
+            if rec.get("state") != "ended":
+                rec = ended_record(S, 10) or view_of(stop)
+            exists = os.path.exists(path)
+            while_ending = [s for s in seen if s[1] == "ending"]
+            S.note(case, {"record": short(rec), "exists_after": exists, "seen": seen[:60]})
+            if case == "delayed-empty":
+                S.check("delayed-empty: the file stays while the close is delayed (record ending)",
+                        bool(while_ending) and all(s[2] for s in while_ending), str(while_ending[:5]))
+                S.check("delayed-empty: and is removed once let go", not exists and rec.get("unsettled") is False)
+            elif case == "unreadable-empty":
+                S.check("unreadable-empty: settled by two equal reads, the empty file kept (never seen let go)",
+                        exists and rec.get("unsettled") is False, "%s %s" % (exists, short(rec)))
+            else:
+                S.check("past-2s-empty: unsettled, nothing removed", exists and rec.get("unsettled") is True,
+                        "%s %s" % (exists, short(rec)))
+        else:
+            finish_held(S, proc)
+            rec = wait_state(S, ("recording",), 15) or {}
+            path = os.path.join(rbase, "omarchy-iptv", rec.get("file") or "x")
+            time.sleep(6)
+            t = time.monotonic()
+            stop = S.rec_stop()
+            took = round(time.monotonic() - t, 2)
+            facts = wait_released(S, path)
+            time.sleep(1)
+            disk = size_of(path)
+            S.note(case, {"record": short(view_of(stop)), "stop_s": took, "released": facts, "disk": disk})
+            if case == "unreadable":
+                S.check("unreadable: two equal reads settle it; the size is the size on disk",
+                        view_of(stop).get("unsettled") is False and view_of(stop).get("bytes") == disk,
+                        "%s vs %d" % (short(view_of(stop)), disk))
+            else:
+                S.check("past-2s: unsettled, the size as last read, the file kept",
+                        view_of(stop).get("unsettled") is True and disk > 0 and (view_of(stop).get("bytes") or 0) > 0,
+                        "%s vs %d" % (short(view_of(stop)), disk))
+        finish_case(S, rbase, ctl)
+
+
+# -- K47: a keeper lost at an ending (J1019, J1021)
+
+def row_K47(rig, S):
+    """K47: the keeper killed after it wrote `ending` with the user's
+    `stopped` (held at keeper:ending-written): the stop verb, which waits on
+    the lock, settles it and keeps `stopped`, no card; killed while the
+    record reads `recording` with the user's intent already on disk (the
+    keeper stopped first, the intent written by the rig standing in for a
+    stop whose message was lost): `keeper_lost`, with the card, and the
+    intent removed by the settler."""
+    h = rig.helper_mod
+    rbase = rig.base("k47")
+    if ensure_playing(S):
+        ctl, proc = held_job(rig, S, "hls-path", rbase, hold="keeper:ending-written")
+        finish_held(S, proc)
+        rec = wait_state(S, ("recording",), 15) or {}
+        if S.check("ending: it records", rec.get("state") == "recording"):
+            time.sleep(3)
+            sp = rec_stop_bg(S)
+            reached = held_reached(ctl, None, 10)
+            at = rec_now(S)
+            S.signal("keeper", signal.SIGKILL)
+            stop, took = bg_done(S, sp)
+            S.note("ending", {"reached": reached, "at": at, "stop": short(view_of(stop)), "acked": stop.get("acked"),
+                              "stop_s": took, "card": card_of(h, view_of(stop))})
+            S.check("ending: held at ending with stopped", at["state"] == "ending" and at["reason"] == "stopped", str(at))
+            S.check("ending: the settler keeps stopped, no card", view_of(stop).get("reason") == "stopped"
+                    and not card_of(h, view_of(stop)), str(short(view_of(stop))))
+        else:
+            go_file(ctl)
+        finish_case(S, rbase, ctl)
+    if ensure_playing(S):
+        rec, path, _ = rec_go(S, "hls-path", rbase)
+        if S.check("recording: it records", rec.get("state") == "recording"):
+            time.sleep(3)
+            pid = keeper_of(S)
+            S.signal("keeper", signal.SIGSTOP, pid)
+            wrote = h.record_intent_write(S.sock, rec.get("token"), "stopped")
+            S.signal("keeper", signal.SIGKILL, pid)
+            time.sleep(0.5)
+            stop = S.rec_stop()
+            S.note("recording", {"wrote": wrote, "stop": short(view_of(stop)), "acked": stop.get("acked"),
+                                 "intents_after": [os.path.basename(x) for x in intents(S)], "card": card_of(h, view_of(stop))})
+            S.check("recording: keeper_lost, with the card", view_of(stop).get("reason") == "keeper_lost"
+                    and bool(card_of(h, view_of(stop))), str(short(view_of(stop))))
+            S.check("recording: the settler removed the intent", not intents(S), str(intents(S)))
+        finish_case(S, rbase)
+
+
+# -- K48: the lock is free before the picture's line (J1020)
+
+def row_K48(rig, S):
+    """K48: the line on the picture held back (the keeper held at
+    keeper:unlocked, after the lock is released and before its show-text;
+    in stub mode also the stub's `withhold show-text` lever): the record
+    reads `ended` and a start run at once is not `already_recording`; and
+    a stop right after an ending and the key pressed right after it, under
+    two busy loops, three times."""
+    h = rig.helper_mod
+    rbase = rig.base("k48")
+    if ensure_playing(S):
+        ctl, proc = held_job(rig, S, "hls-path", rbase, hold="keeper:unlocked")
+        finish_held(S, proc)
+        rec = wait_state(S, ("recording",), 15) or {}
+        if S.check("held-line: it records", rec.get("state") == "recording"):
+            time.sleep(3)
+            stop = S.rec_stop()
+            reached = held_reached(ctl, None, 10)
+            at = rec_now(S)
+            again = S.rec_start("hls-path", rbase)
+            now = wait_state(S, ("recording",), 15) or {}
+            shows_before = [x for x in keeper_shows(ctl) if x != h.RECORD_OSD_START]
+            go_file(ctl)
+            time.sleep(1)
+            S.note("held-line", {"stop": short(view_of(stop)), "reached": reached, "at": at,
+                                 "again": {"ok": again.get("ok"), "code": rcode(again), "state": again.get("state")},
+                                 "now": short(now), "shows_while_held": shows_before, "shows_after": keeper_shows(ctl)})
+            S.check("held-line: the keeper is past the lock with no line sent yet", reached and not shows_before)
+            S.check("held-line: the stop verb answered (the record ended and acknowledged) while the keeper is held",
+                    view_of(stop).get("state") == "ended" and at["state"] in ("ended", None), "%s %s" % (
+                        short(view_of(stop)), at["state"]))
+            S.check("held-line: a start at once is not already_recording", again.get("ok") is True
+                    and now.get("state") == "recording", "%s %s" % (rcode(again), now.get("state")))
+            S.rec_stop()
+        else:
+            go_file(ctl)
+        finish_case(S, rbase, ctl)
+    if S.mode == "stub" and ensure_playing(S):
+        rec, path, _ = rec_go(S, "hls-path", rbase)
+        if rec.get("state") == "recording":
+            time.sleep(3)
+            S.control("withhold show-text")
+            stop = S.rec_stop()
+            again = S.rec_start("hls-path", rbase)
+            S.note("withheld-lever", {"stop": short(view_of(stop)), "again": {"ok": again.get("ok"), "code": rcode(again)}})
+            S.check("withheld-lever: a start at once is not already_recording", again.get("ok") is True, str(rcode(again)))
+            S.control("answer show-text")
+            S.rec_stop()
+        finish_case(S, rbase)
+    load = Load()
+    try:
+        for n in range(3):
+            if not ensure_playing(S):
+                continue
+            rec, path, _ = rec_go(S, "hls-path", rbase)
+            if not S.check("load %d: it records" % (n + 1), rec.get("state") == "recording"):
+                continue
+            time.sleep(3)
+            t = time.monotonic()
+            stop = S.rec_stop()
+            t1 = time.monotonic()
+            key = S.rec_start("hls-path", rbase, verb="toggle")
+            t2 = time.monotonic()
+            now = wait_state(S, ("recording",), 15) or {}
+            S.note("load-%d" % (n + 1), {"stop": short(view_of(stop)), "stop_s": round(t1 - t, 2),
+                                         "key": {"ok": key.get("ok"), "code": rcode(key), "action": key.get("action")},
+                                         "key_s": round(t2 - t1, 2), "now": short(now), "load": loadavg()})
+            S.check("load %d: the key right after the stop starts a new recording" % (n + 1),
+                    key.get("ok") is True and now.get("state") == "recording", "%s %s" % (rcode(key), now.get("state")))
+            S.rec_stop()
+            finish_case(S, rbase)
+    finally:
+        load.stop()
+
+
 ROW_FUNCS = {"K1": row_K1, "K2": row_K2, "K3": row_K3, "K4": row_K4, "K6": row_K6, "K8": row_K8, "K9": row_K9,
              "K10": row_K10, "K13": row_K13, "K15": row_K15, "K16": row_K16, "K17": row_K17, "K18": row_K18,
              "K25": row_K25, "HOLD": row_HOLD,
@@ -4658,7 +6047,10 @@ ROW_FUNCS = {"K1": row_K1, "K2": row_K2, "K3": row_K3, "K4": row_K4, "K6": row_K
              "K19": row_K19, "K27": row_K27, "K28": row_K28, "N1": row_N1, "N2": row_N2, "N4": row_N4,
              "N5": row_N5, "N6": row_N6,
              "K5": row_K5, "K11": row_K11, "K12": row_K12, "K20": row_K20, "K21": row_K21, "K22": row_K22,
-             "K23": row_K23, "K26": row_K26, "K29": row_K29, "K30": row_K30, "K31": row_K31, "K33": row_K33}
+             "K23": row_K23, "K26": row_K26, "K29": row_K29, "K30": row_K30, "K31": row_K31, "K33": row_K33,
+             "K34": row_K34, "K35": row_K35, "K36": row_K36, "K37": row_K37, "K38": row_K38, "K39": row_K39,
+             "K40": row_K40, "K41": row_K41, "K42": row_K42, "K43": row_K43, "K44": row_K44, "K45": row_K45,
+             "K47": row_K47, "K48": row_K48}
 
 
 # --------------------------------------------------------- the hold (J1062)
@@ -4703,6 +6095,26 @@ def rig_env_class(helper):
                 time.sleep(0.02)
             return None
 
+        def holds(self, pid, started, ident):
+            """Step r4 (K45): RIG_HOLDS replaces the reading -- `delay:S`
+            True for S seconds from its first call, `none` None, `always`
+            True -- and anything else is the shipping reading."""
+            mode = os.environ.get("RIG_HOLDS", "")
+            if mode == "none":
+                self.note("holds -> None (rig)")
+                return None
+            if mode == "always":
+                self.note("holds -> True (rig)")
+                return True
+            if mode.startswith("delay:"):
+                first = getattr(self, "_holds_t0", None)
+                if first is None:
+                    first = self._holds_t0 = time.monotonic()
+                if time.monotonic() - first < float(mode[6:]):
+                    self.note("holds -> True (rig delay)")
+                    return True
+            return super().holds(pid, started, ident)
+
         def connect(self, sock_path, timeout):
             """The shipping connect, its socket wrapped so every line the
             keeper sends and gets is written down with its time (step r2)."""
@@ -4746,12 +6158,22 @@ def held_start(job):
     shipped = helper.record_keeper_argv
 
     def rig_argv(*args):
+        if job.get("keeper_bad"):
+            return [os.path.join(job["ctl"], "no-such-keeper")] + shipped(*args)[2:]
         return [sys.executable, "-I", "-B", RIG, "held-keeper", job["tree"]] + shipped(*args)[2:]
     helper.record_keeper_argv = rig_argv
     os.environ["RIG_HOLD"], os.environ["RIG_CTL"] = job["hold"], job["ctl"]
     os.environ["RIG_START_HOLD"] = job.get("start_hold", "")
-    args = helper.build_parser().parse_args(["player", "record", "start", "--socket", job["sock"], "--id", job["id"],
-                                             "--name", job["name"], "--record-dir", job["record_dir"]])
+    os.environ["RIG_HOLDS"] = job.get("holds", "")
+    verb = job.get("verb", "start")
+    if verb in ("start", "toggle"):
+        argv = ["player", "record", verb, "--socket", job["sock"], "--id", job["id"], "--name", job["name"],
+                "--record-dir", job["record_dir"]]
+    elif verb == "ack":
+        argv = ["player", "record", "ack", "--socket", job["sock"], "--token", job.get("word") or "-"]
+    else:
+        argv = ["player", "record", "stop", "--socket", job["sock"]]
+    args = helper.build_parser().parse_args(argv)
     base_env = rig_env_class(helper)
 
     class StartEnv(base_env):
@@ -4770,8 +6192,22 @@ def held_start(job):
                 fh.write("read_line(%d, %.3f) -> %r\n" % (fd, seconds, line))
             return line
 
+        def pidfd_kill(self, fd):
+            if job.get("kill_noop"):
+                self.note("pidfd_kill withheld (rig)")
+                return None
+            self.note("pidfd_kill")
+            return super().pidfd_kill(fd)
+
     try:
-        reply = helper.record_start(args, StartEnv())
+        if verb == "order":
+            sock = helper.socket_path(job["sock"])
+            record = helper.record_read(sock) or {}
+            reply = helper.record_order_stop(sock, str(record.get("token")), job.get("word") or "stopped", None,
+                                             helper.RECORD_CONNECT_S, StartEnv())
+        else:
+            reply = {"start": helper.record_start, "toggle": helper.record_toggle, "stop": helper.record_stop,
+                     "ack": helper.record_ack}[verb](args, StartEnv())
     except helper.HelperError as error:
         reply = helper.error_payload("player", error)
     print(json.dumps(reply, default=str), flush=True)
