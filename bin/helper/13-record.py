@@ -2025,13 +2025,18 @@ class RecordKeeper:
 
     def same_file(self) -> bool:
         """The name still means the device and inode the start verb
-        created, and the file is still linked (J1003)."""
+        created, and the file is still linked (J1003); and the PATH the
+        player is handed means them too (J1041): a recordings folder or a
+        base renamed or swapped leaves the folder's descriptor on the old
+        folder while the path names another, so both are asked."""
         try:
             named = os.stat(self.name, dir_fd=self.folder_fd, follow_symlinks=False)
+            reached = os.stat(self.path, follow_symlinks=False)
             held = os.fstat(self.file_fd)
         except OSError:
             return False
-        return (named.st_dev, named.st_ino) == self.ident and held.st_nlink > 0
+        return ((named.st_dev, named.st_ino) == self.ident and (reached.st_dev, reached.st_ino) == self.ident
+                and held.st_nlink > 0)
 
     def look(self) -> str:
         """The word of an intent that carries this recording's token."""
@@ -2265,8 +2270,11 @@ class RecordKeeper:
         if start is None:
             return self.end(failed, "no_range")
         self.last_end = cache[1].get("cache-end")
-        # 5. the dump, RECORD_BACK_S back (J986).
+        # 5. the dump, RECORD_BACK_S back (J986), once the path is asked
+        # again directly before it is sent (J1041): nothing was started.
         self.env.hook("keeper:before-dump")
+        if not self.same_file():
+            return self.end(failed, "no_file")
         try:
             self.dump_id = self.client.post(["dump-cache", "%.3f" % start, "no", self.path], True)
         except HelperError:
@@ -2664,6 +2672,11 @@ def record_start(args: argparse.Namespace, env: Any = None, verb: str = "start")
             if not (stat.S_ISREG(made.st_mode) and made.st_uid == os.getuid()
                     and stat.S_IMODE(made.st_mode) == 0o600 and made.st_size == 0):
                 raise OSError(errno.EPERM, "not the file this start made")
+            # The path the keeper hands the player means the file made
+            # through the folder's descriptor (J1041).
+            reached = os.stat(path, follow_symlinks=False)
+            if (reached.st_dev, reached.st_ino) != ident:
+                raise OSError(errno.EPERM, "the path names another file")
         except OSError:
             if ident is not None:
                 record_remove_empty(folder_fd, file_name, ident)

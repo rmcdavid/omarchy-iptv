@@ -2337,6 +2337,90 @@ class SpawnTest(unittest.TestCase):
         self.assertIn("bad_arguments", done.stdout + done.stderr)
 
 
+class PathCheckTest(unittest.TestCase):
+    """J1041: the keeper's file check asks the PATH the player is handed as
+    well as the folder's descriptor, after the create, at step 1, directly
+    before the dump and at every tick."""
+
+    HOOKS = ("start:creating", "start:file", "start:starting", "start:handed", "keeper:handed", "keeper:before-dump")
+
+    def test_a_recordings_folder_renamed_mid_recording_ends_file_gone_and_keeps_its_bytes(self):
+        rig = Rig(self)
+        rig.recording()
+        rig.ticks(2)
+        name = rig.record()["file"]
+        os.rename(rig.folder, rig.folder + "-x")
+        moved = os.path.join(rig.folder + "-x", name)
+        size = os.stat(moved).st_size
+        record = rig.finish()
+        self.assertEqual((record["state"], record["reason"]), ("ended", "file_gone"), record)
+        self.assertEqual(helper.record_card_sentence(record["reason"], record.get("detail")),
+                         "Its file was moved or removed.")
+        self.assertTrue(size > 0 and os.stat(moved).st_size >= size)     # the bytes are kept where it went
+
+    def test_the_base_renamed_mid_recording_ends_file_gone(self):
+        rig = Rig(self)
+        rig.recording()
+        rig.ticks(1)
+        name = rig.record()["file"]
+        os.rename(rig.base, rig.base + "-x")
+        record = rig.finish()
+        self.assertEqual((record["state"], record["reason"]), ("ended", "file_gone"), record)
+        self.assertTrue(os.stat(os.path.join(rig.base + "-x", helper.RECORD_SUBDIR, name)).st_size > 0)
+
+    def test_a_folder_swapped_before_the_dump_sends_no_dump_and_ends_no_file(self):
+        for hook in self.HOOKS:
+            for kind in ("folder", "link"):
+                with self.subTest(hook=hook, kind=kind):
+                    rig = Rig(self)
+                    away, other = rig.folder + ".away", os.path.join(rig.root, "other")
+                    seen = {}
+
+                    def swap(rig=rig, away=away, other=other, kind=kind, seen=seen):
+                        name = rig.record()["file"]
+                        seen["name"] = name
+                        os.rename(rig.folder, away)
+                        os.mkdir(other, 0o700)
+                        # an empty file of the same name where the path now leads
+                        with open(os.path.join(other, name), "wb"):
+                            pass
+                        if kind == "folder":
+                            os.rename(other, rig.folder)
+                        else:
+                            os.symlink(other, rig.folder)
+                    rig.env.once(hook, swap)
+                    rig.start()
+                    record = rig.finish() if rig.env.party is not None and not rig.env.party.done else rig.record()
+                    self.assertEqual((record["state"], record["reason"], record.get("detail")),
+                                     ("ended", "start_failed", "no_file"), record)
+                    self.assertNotIn("keeper:dump-sent", rig.env.seen)
+                    if hook == "start:creating":
+                        self.assertEqual(rig.spawned, [])                # the start verb's own check: no keeper
+                    self.assertNotIn(("command", "dump-cache"), rig.stub.seen)
+                    self.assertEqual(os.listdir(away), [])               # the empty file made is removed
+                    there = rig.folder if kind == "folder" else other
+                    self.assertEqual(os.listdir(there), [seen["name"]])   # the other file is not touched
+
+    def test_a_base_reached_through_a_link_and_a_plain_run_never_end_falsely(self):
+        for linked in (False, True):
+            with self.subTest(linked=linked):
+                rig = Rig(self)
+                if linked:
+                    real = os.path.join(rig.root, "real")
+                    os.rename(rig.base, real)
+                    os.symlink(real, rig.base)                            # the path holds a link of this account
+                rig.recording()
+                rig.stub.byte_rate = 1000.0                               # 200 ticks write little
+                rig.ticks(200)
+                record = rig.record()
+                self.assertEqual(helper.record_state(record), "recording", record)
+                self.assertTrue(record["bytes"] > 0)
+                said = rig.stop()
+                if not rig.env.party.done:
+                    rig.finish()
+                self.assertEqual((said.get("record") or {}).get("reason", "stopped"), "stopped", said)
+
+
 class RigDoubleTest(unittest.TestCase):
     """J1046 (rule 10): the rig's keeper waits for its hand-over line as a
     real keeper does, so a party that steps the keeper before the start
