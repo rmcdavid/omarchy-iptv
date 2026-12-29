@@ -147,6 +147,10 @@ transcripts of tests/fixtures/stub-mpv-ipc.json:
     writes what was held (6,291,456 bytes while off, 8,489,704 once let
     go): step r2's K19, mpv 0.42.0 (J1082 (b)). A dump STARTED with no
     audio track selected was not measured; the stub holds it the same way.
+  * `drop-buffers` answers `success`, and the next read of the cache state
+    holds no seekable range (step r4's K44, every run, mpv 0.42.0; J1082
+    (c)); how soon a range comes back was not measured, and the stub gives
+    none until the next load.
   * while nothing is read (a pause past the forward quota), the cache's
     end, the total and the file stand still and `raw-input-rate` is
     absent from `demuxer-cache-state`.
@@ -217,7 +221,9 @@ transcripts `a-write-that-fails` and `a-write-that-blocks` pull them after
 whole blocks are written, J1039); `input-stop` and `input-resume` stop and start the
 reading (the pause past the quota); `provider-stop` and `provider-resume`
 stop and start it as a provider that sends nothing does (the rate held,
-`underrun` true while unpaused); `no-range` and `range` empty the seekable ranges;
+`underrun` true while unpaused); `no-range` and `range` empty the seekable ranges; `drop-buffers` does
+what the command does (the surface table refuses the command over the
+socket, since the helper never sends it: J1082 (c));
 `load-window <seconds> [<seconds>]` sets the load's window and the cache
 state's part of it, and `load-window 0` makes a load instant again;
 `edge-lag <seconds>` sets how far the last range ends behind the live
@@ -931,6 +937,7 @@ class Stub(object):
         self.refuse_dump = False
         self.hold_close = False
         self.no_range = False
+        self.dropped = False
         self.cache_fault = ""
         self.held_files = []
         self.withhold = set()
@@ -1091,9 +1098,10 @@ class Stub(object):
                     "idle": True, "eof": False, "eof-cached": False, "bof-cached": False}
         reader = pos if pos is not None else floor
         state = self._cache_leaves(end, floor, reader)
-        if self.no_range:
+        if self.no_range or self.dropped:
             # The no-range lever: a cache with nothing to seek in. The
             # shape (an empty list) is the manual's, not a measurement.
+            # After `drop-buffers` the same (J1082 (c)).
             state["seekable-ranges"] = []
         if self.input_on():
             # mpv's own key for the bytes a second it reads, absent while it
@@ -1332,6 +1340,7 @@ class Stub(object):
             self.paused_since = self.clock() if self.props.get("pause") else None
             self.input_off_total = 0.0
             self.input_off_since = None if self.input_off_since is None else self.clock()
+            self.dropped = False
             return {"playlist_entry_id": n}
 
     # ---- the recording: dump-cache, as mpv 0.42.0 was measured (the header)
@@ -1634,6 +1643,14 @@ class Stub(object):
             out["_after"] = [lambda: self.finish_dump(old, "success")]
             return out
 
+    def drop_buffers(self):
+        """`drop-buffers` (J1082 (c), step r4's K44, mpv 0.42.0): answered
+        `success`, and the keeper's next read of the cache state found no
+        range (every run). How soon a range came back was not measured: the
+        stub gives none until the next load."""
+        with self.lock:
+            self.dropped = True
+
     def selects_new_track(self, name, value):
         """Whether writing `aid` or `sid` selects a track the running dump's
         file does not hold: mpv then ends the dump with `error running
@@ -1724,6 +1741,8 @@ class Stub(object):
                 self.set_input(word == "provider-resume")
             elif word in ("refuse-dump", "accept-dump"):
                 self.refuse_dump = word == "refuse-dump"
+            elif word == "drop-buffers":
+                self.drop_buffers()
             elif word in ("no-range", "range"):
                 self.no_range = word == "no-range"
             elif word == "load-window" and rest:
@@ -2006,6 +2025,8 @@ class Stub(object):
             out["_after"] = [lambda: self.file_turn(d, ended, "stop", started)]
         elif verb == "dump-cache":
             return self.dump_cache(req, conn, out)
+        elif verb == "drop-buffers":
+            self.drop_buffers()
         elif verb == "seek":
             # Success whether or not anything moved: that is what mpv says.
             # What follows the reply is what mpv sends next (F-RWD-15): the
@@ -3028,7 +3049,21 @@ def self_test():
                 elif "send" in step:
                     command = [c.replace("@DIR@", self.dir) if isinstance(c, str) else c for c in step["command"]]
                     more = {"async": True} if step.get("async") else {}
-                    self.ask(step["send"], step["id"], *command, **more)
+                    # `untabled`: a command the helper never sends, which the
+                    # surface table refuses over the socket; mpv's answer to
+                    # it is replayed with the table set aside for that step.
+                    table, self.stub.surface = self.stub.surface, (None if step.get("untabled") else self.stub.surface)
+                    try:
+                        self.ask(step["send"], step["id"], *command, **more)
+                    finally:
+                        self.stub.surface = table
+                elif "ranges" in step:
+                    # The cache state's seekable ranges, read as a client
+                    # reads them (the other leaves are the clock's).
+                    self.ask(step["ranges"], step["id"], "get_property", "demuxer-cache-state")
+                    lines = self.conn(step["ranges"]).take()
+                    self.assertEqual([(l.get("request_id"), l.get("error")) for l in lines], [(step["id"], "success")], where)
+                    self.assertEqual(len(lines[0]["data"]["seekable-ranges"]), step["count"], where)
                 elif "expect" in step:
                     self.assertEqual(self.conn(step["expect"]).take(), step["lines"], where)
                 elif "quiet" in step:
@@ -3057,7 +3092,7 @@ def self_test():
             "a-start-whose-position-is-no-number", "a-stop-from-another-connection", "a-stop-from-the-holder",
             "a-stop-while-the-audio-track-is-off-writes-what-was-held",
             "a-stop-with-no-dump-running", "a-write-that-blocks", "a-write-that-fails", "an-end-other-than-no",
-            "an-extension-other-than-ts", "the-cache-state-read-that-errors", "the-entry-id-is-new-at-every-load",
+            "an-extension-other-than-ts", "drop-buffers-leaves-no-range", "the-cache-state-read-that-errors", "the-entry-id-is-new-at-every-load",
             "the-entry-id-of-an-idle-player", "the-first-load-of-an-idle-player", "the-holder-closes",
             "the-idle-ending", "the-idle-ending-under-idle-yes", "the-loaders-own-lines-at-a-load",
             "the-streams-end-ends-the-dump", "the-tracks-set-to-auto-before-a-load"]
@@ -3089,7 +3124,7 @@ def self_test():
             # Every transcript, by name: one that left the fixture would
             # otherwise leave the replay green and shorter.
             self.assertEqual(sorted(row["name"] for row in section["transcripts"]), self.MEASURED)
-            self.assertEqual(self.replay_all(section["transcripts"]), 352)
+            self.assertEqual(self.replay_all(section["transcripts"]), 359)
 
         def test_the_stubs_own_answers_say_they_are_unmeasured_and_replay(self):
             section = self.section()
@@ -3126,6 +3161,22 @@ def self_test():
             self.assertEqual(len(self.conn("other").take()), 10)       # the reply and every line at once
             self.dump("other", 4, "a.ts", at="0")
             self.assertEqual(self.conn("other").take(), [])            # runs
+
+        def test_the_drop_buffers_lever_is_the_command_and_a_load_brings_a_range_back(self):
+            # J1082 (c): over the socket the surface table refuses the
+            # command the helper never sends, so the lever stands in for it,
+            # through the same function; a later load has a cache again
+            # (the stub's own answer: how soon mpv refills was not measured).
+            self.playing()
+            self.assertTrue(self.stub.lever("drop-buffers"))
+            self.assertEqual(self.stub.cache_state()["seekable-ranges"], [])
+            self.clock.tick(5.0)
+            self.assertEqual(self.stub.cache_state()["seekable-ranges"], [])
+            self.ask("other", 3, "drop-buffers")
+            self.assertEqual(self.conn("other").take(), [{"request_id": 3, "error": "invalid parameter", "data": None}])
+            self.stub.dispatch({"command": ["loadfile", "http://127.0.0.1:9/b.m3u8", "replace"], "request_id": 4})
+            self.clock.tick(5.0)
+            self.assertEqual(len(self.stub.cache_state()["seekable-ranges"]), 1)
 
         def test_the_last_idle_token_decides_whether_the_idle_ending_quits(self):
             # J1081: the helper launches `--idle=once`, and mpv QUITS after

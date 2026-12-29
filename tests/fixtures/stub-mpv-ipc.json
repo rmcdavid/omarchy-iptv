@@ -8701,6 +8701,58 @@
     ]
    },
    {
+    "name": "drop-buffers-leaves-no-range",
+    "what": "`drop-buffers` from another client: `success`, and the next read of the cache state holds no seekable range (J1082 (c)). The helper never sends it, so the surface table refuses it over the socket; the stub's `drop-buffers` lever does what the command does.",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "ranges": "keeper",
+      "id": 1,
+      "count": 1
+     },
+     {
+      "send": "other",
+      "id": 1001,
+      "command": [
+       "drop-buffers"
+      ],
+      "untabled": true
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 1001,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "ranges": "keeper",
+      "id": 2,
+      "count": 0
+     },
+     {
+      "send": "keeper",
+      "id": 3,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     }
+    ],
+    "evidence": "Real player, K44 (step r4, BR4-2): workflow-scripts/recording/build/r/evidence/K44-real-1228-185158-232-2-transcript.log lines 34-37 (`drop-buffers` answered `success`; the record's start then failed `no_range`, every run). What a dump started then writes was not measured; the stub's dump runs on the cache it still has."
+   },
+   {
     "name": "a-write-that-blocks",
     "what": "The whole player answers nothing, on any connection, the stop included; when the write returns every owed reply arrives.",
     "steps": [

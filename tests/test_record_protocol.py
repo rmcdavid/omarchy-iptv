@@ -2276,6 +2276,19 @@ class KeeperPidTest(unittest.TestCase):
 class FailedStartTest(unittest.TestCase):
     """U26: a start that fails, who writes it and what is left."""
 
+    def test_a_drop_buffers_while_the_keeper_is_handed_the_start_is_no_range(self):
+        # K44 at the real player (step r4, BR4-2, J1082 (c)): another
+        # client's `drop-buffers` at keeper:handed is answered `success` and
+        # the keeper's read finds no range. The surface table refuses the
+        # command over the socket (the helper never sends it), so the
+        # stub's lever, which runs the same function, stands in.
+        rig = Rig(self)
+        rig.env.script["keeper:handed"] = lambda: rig.lever("drop-buffers")
+        reply = rig.start()
+        self.assertEqual((reply["state"], reply["record"]["reason"], reply["record"]["detail"]),
+                         ("ended", "start_failed", "no_range"))
+        self.assertEqual(rig.files(), [])
+
     def test_the_keeper_s_details(self):
         def outdated(rig):
             def gate(client, vouched_pid=None):
