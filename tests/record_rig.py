@@ -89,7 +89,14 @@ and only the new channel; K19 gains the audio switched off past the stall
 bound, `tracks_changed` (J1105); K27, K29 and K33 expect the no-data mark
 no earlier than RECORD_NO_DATA_MARK_S (J1107); and K29 records, at the real
 player, the keeper's ticks at the live edge of an HLS channel of 10 s
-segments (media T10), noted whichever way it reads (J1107).
+segments (media T10), noted whichever way it reads (J1107). After sh2's
+runs: K51 judges each kept file by the order its keeper's lines came in
+(J1102; one of 37 had its dump's reply first and kept its name, run g7);
+K33 judges the mark from before the start verb, and its no-bytes case is
+reached only once the lever's segment goes back (the route's clock past
+segment 150); K3's stub reads ffprobe's tags NOT REACHED (its bytes are no
+media); K19 gains a control that records across media B's loop with the
+audio left on (SH2-1, noted).
 
 SUBCOMMANDS
   check-tree         the gate's preflight: no player, no namespace entered
@@ -1924,10 +1931,17 @@ def row_K3(rig, S):
         S.check("%s: no login or place in the record or intent file" % name, not rec_hits, str(rec_hits))
         S.check("%s: no login or place in any reply" % name, not reply_hits, str(reply_hits))
         S.check("%s: no needle in the recorded bytes" % name, not byte_hits, str(list(byte_hits)))
-        # CR-6: ffprobe's tags are judged only when ffprobe opened the file.
-        S.check("%s: no needle in ffprobe's tags (ffprobe opened the file)" % name,
-                bool(info.get("opens")) and not info.get("tag_hits"),
-                "opens %s, ffprobe %s, hits %s" % (info.get("opens"), info.get("ffprobe"), info.get("tag_hits")))
+        # CR-6: ffprobe's tags are judged only when ffprobe opened the file;
+        # the real player's file must open, the stub's bytes are no media
+        # (fix3's run g8: ffprobe exit 1 on all nine), so there it reads
+        # NOT REACHED.
+        if S.mode == "stub" and not info.get("opens") and not info.get("tag_hits"):
+            S.not_reached("%s: ffprobe's tags" % name, "the stub's bytes are no media (ffprobe %s)"
+                          % info.get("ffprobe"))
+        else:
+            S.check("%s: no needle in ffprobe's tags (ffprobe opened the file)" % name,
+                    bool(info.get("opens")) and not info.get("tag_hits"),
+                    "opens %s, ffprobe %s, hits %s" % (info.get("opens"), info.get("ffprobe"), info.get("tag_hits")))
         clean_base(S, base)
     met = sorted(n for n in K3_CHANNELS if S.results.get("%s_past_range_end_before_start" % n))
     S.note("live_edge_met", met if met else "NOT REACHED in this run: no picture read before a start was past its "
@@ -2859,6 +2873,7 @@ def k51_once(rig, S, kind, A, B, delay, n, base):
         "record": {k: rec.get(k) for k in ("state", "reason", "detail", "bytes", "file")},
         "loader_entry": loaded.get("entry"), "loader_error": loaded.get("error"),
         "keeper_after_dump": got[:20],
+        "order": dump_order(notes),
         "listener": words(listener, t_load or 0)[:30],
         "file": classify(rig, S, path, "k51-%s-%d-%d" % (kind, delay, n + 1)) if path else {"exists": False},
         "name_after": rec.get("file"), "renameFailed": rec.get("renameFailed"),
@@ -2921,32 +2936,51 @@ def row_K51(rig, S):
     S.check("every run's record reads channel_changed",
             all((r.get("record") or {}).get("reason") == "channel_changed" for r in ran),
             str(sorted({(r.get("record") or {}).get("reason") for r in ran}, key=str)))
-    # J1076: whenever the id changed across the dump, a kept file loses its
-    # channel part (IPTV <date> <time>[ (n)].ts), in the same folder, and
-    # the record follows the new name.
+    # J1102: the rename is decided by the order of the keeper's lines. A
+    # kept file whose start-file reached the keeper while its dump's reply
+    # was owed loses its channel part (IPTV <date> <time>[ (n)].ts), in the
+    # same folder, the record following the new name, and holds only the
+    # new channel; one whose dump's reply came first (the load ended a dump
+    # already running, K38's `sent` order; 1 of 37 kept in fix3's run g7)
+    # keeps its name and holds only the old channel. An order that cannot
+    # be read is red.
     kept = [r for r in ran if (r.get("file") or {}).get("exists") and (r.get("file") or {}).get("size")]
+    by_order = {"start-file": [r for r in kept if r.get("order") == "start-file"],
+                "reply": [r for r in kept if r.get("order") == "reply"]}
+    unread = [(r["kind"], r["delay_ms"], r["run"]) for r in kept if r.get("order") not in by_order]
     bad = [(r["kind"], r["delay_ms"], r["run"], r.get("name_after"), r.get("renameFailed"), r.get("old_name_left"))
-           for r in kept if not r.get("bare_name") or not r.get("renamed") or r.get("renameFailed")
-           or r.get("old_name_left")]
-    held = {"a_only": 0, "b_only": 0, "both": 0, "neither": 0}
-    for r in kept:
-        f = r["file"]
-        a, b = (f.get("video_a") or [0])[0], (f.get("video_b") or [0])[0]
-        held["both" if a and b else "a_only" if a else "b_only" if b else "neither"] += 1
+           for r in by_order["start-file"] if not r.get("bare_name") or not r.get("renamed")
+           or r.get("renameFailed") or r.get("old_name_left")]
+    bad += [(r["kind"], r["delay_ms"], r["run"], r.get("name_after"), "renamed after its dump's reply", None)
+            for r in by_order["reply"] if r.get("renamed") or r.get("bare_name")]
+    held = {}
+    for order, rows in by_order.items():
+        held[order] = {"a_only": 0, "b_only": 0, "both": 0, "neither": 0}
+        for r in rows:
+            f = r["file"]
+            a, b = (f.get("video_a") or [0])[0], (f.get("video_b") or [0])[0]
+            held[order]["both" if a and b else "a_only" if a else "b_only" if b else "neither"] += 1
     S.note("k51_kept", {"runs": len(ran), "kept": len(kept), "renamed": sum(1 for r in kept if r.get("renamed")),
-                        "bare_named": sum(1 for r in kept if r.get("bare_name")), "held": held if S.mode == "real"
-                        else "the stub's bytes carry no channel", "bad": bad})
-    S.check("every kept file lost its channel part (renamed, IPTV <date> <time>[ (n)].ts, no renameFailed, "
-            "the old name gone): %d kept" % len(kept), not bad, str(bad))
-    # J1102: in K51 the new entry's start-file reaches the keeper while its
-    # dump's reply is owed, so the dump holds the new channel: every kept
-    # (renamed) file holds only media B's packets.
+                        "bare_named": sum(1 for r in kept if r.get("bare_name")),
+                        "orders": {k: len(v) for k, v in by_order.items()}, "unread": unread,
+                        "held": held if S.mode == "real" else "the stub's bytes carry no channel", "bad": bad})
+    S.check("every kept file's order was read from the keeper's lines: %d start-file first, %d reply first" % (
+        len(by_order["start-file"]), len(by_order["reply"])), not unread, str(unread))
+    S.check("a kept file lost its channel part exactly when its start-file came first (J1102): %d kept"
+            % len(kept), not bad, str(bad))
     if S.mode == "real":
-        if kept:
-            S.check("every kept file holds only the new channel's packets (J1102)",
-                    held["a_only"] == 0 and held["both"] == 0 and held["neither"] == 0, str(held))
+        if by_order["start-file"]:
+            h = held["start-file"]
+            S.check("every renamed file holds only the new channel's packets (J1102)",
+                    h["a_only"] == 0 and h["both"] == 0 and h["neither"] == 0, str(h))
         else:
-            S.not_reached("the kept files' content", "no run kept a file")
+            S.not_reached("a renamed file's content", "no kept file's start-file came first")
+        if by_order["reply"]:
+            h = held["reply"]
+            S.check("every file kept by name holds only the old channel's packets (J1102)",
+                    h["b_only"] == 0 and h["both"] == 0 and h["neither"] == 0, str(h))
+        else:
+            S.not_reached("a file kept by name", "no kept file's dump reply came first")
     clean_base(S, base)
 
 
@@ -3555,7 +3589,10 @@ def row_K19(rig, S):
     # helper: a newly selected track
     hb = rig.base("k19rec")
     h = rig.helper_mod
-    for case in ("newly-selected", "zap-on-chosen", "audio-off"):
+    for case in ("newly-selected", "zap-on-chosen", "audio-off", "wrap-control"):
+        if case == "wrap-control" and S.mode == "stub":
+            S.not_reached("helper wrap-control", "the stub's stream has no timestamps to wrap")
+            continue
         S.player_stop()
         S.gone(5)
         if not S.play("ts-b", settle=10):
@@ -3570,6 +3607,41 @@ def row_K19(rig, S):
             o.close()
             continue
         time.sleep(4)
+        if case == "wrap-control":
+            # fix3 (SH2): audio-off's file stood from the moment media B's
+            # loop sent the cache's end back (about 32 s in, both runs), and
+            # no clock ran after it. The same recording with the audio left
+            # on, followed as long: does the file stand at the wrap too, and
+            # does the record end?
+            path = os.path.join(hb, "omarchy-iptv", (S.record_file() or {}).get("file") or "x")
+            t = time.monotonic()
+            cs = S.conn("k19-cache", quiet=True)
+
+            def cache2():
+                st = cs.get("demuxer-cache-state", 2.0)
+                st = st if isinstance(st, dict) else {}
+                return (st.get("raw-input-rate"), st.get("cache-end"), st.get("underrun"), cs.get("aid", 2.0))
+            seen = follow(S, path, h.RECORD_STALL_MIN_S + 120, 1.0, True, cache2)
+            cs.close()
+            took = round(time.monotonic() - t, 1)
+            rec = S.record_file() or {}
+            ends = [r[6][1] for r in seen if isinstance(r[6], tuple) and isinstance(r[6][1], (int, float))]
+            back = next((r[0] for i, r in enumerate(seen) if i and isinstance(r[6], tuple)
+                         and isinstance(r[6][1], (int, float)) and ends and r[6][1] < max(ends[:1] or [0]) - 60), None)
+            grew_after = [r[5] for r in seen if back is not None and r[0] > back + 10]
+            S.note("helper-" + case, {"record": short(rec), "seconds": took, "end_went_back_at_s": back,
+                                      "size_at_end": size_of(path), "seen": seen[::4]})
+            S.say("  K19 helper wrap-control: %s after %.1f s; the end went back at %s s; size %s -> %s after it" % (
+                rec.get("reason") or rec.get("state"), took, back, grew_after[:1], grew_after[-1:]))
+            if back is None:
+                S.not_reached("helper wrap-control: the cache's end going back", "no wrap was seen in %.0f s" % took)
+            else:
+                S.note("wrap-control-verdict", {"file_grew_after_the_wrap": bool(grew_after)
+                                                and grew_after[-1] > grew_after[0]})
+            o.close()
+            ack(S)
+            clean_base(S, hb)
+            continue
         if case == "audio-off":
             # J1105 (BH2b-2): the audio switched off while it records holds
             # the dump (no byte more) while the cache's end moves; at the
@@ -3578,7 +3650,14 @@ def row_K19(rig, S):
             path = os.path.join(hb, "omarchy-iptv", (S.record_file() or {}).get("file") or "x")
             t = time.monotonic()
             o.ask(["set_property", "aid", "no"])
-            seen = follow(S, path, h.RECORD_STALL_MIN_S + 120, 1.0, True)
+            cs = S.conn("k19-cache", quiet=True)
+
+            def cache():
+                st = cs.get("demuxer-cache-state", 2.0)
+                st = st if isinstance(st, dict) else {}
+                return (st.get("raw-input-rate"), st.get("cache-end"), st.get("underrun"), cs.get("aid", 2.0))
+            seen = follow(S, path, h.RECORD_STALL_MIN_S + 120, 1.0, True, cache)
+            cs.close()
             took = round(time.monotonic() - t, 1)
             rec = S.record_file() or {}
             size = size_of(path)
@@ -5073,6 +5152,15 @@ def row_K33(rig, S):
         S.gone(5)
         if S.mode == "stub":
             S.extra_env = {"STUB_BYTE_RATE": str(AUDIO_RATE_GUESS)}
+        elif case == "nobytes":
+            # fix3 (SH2-4): `back150` goes back only once the route's clock
+            # has passed segment 150; before it the segment index wraps into
+            # the loop's END, a jump FORWARD (cache end 631 s, runs g2 and
+            # g5), and every packet is taken. Wait for the clock, bounded.
+            deadline = time.monotonic() + 330
+            while rig.fx.cur(key) < 152 and time.monotonic() < deadline:
+                time.sleep(1)
+            S.note("nobytes-clock", {"segment": rig.fx.cur(key)})
         if not S.play("hls-audio", settle=12):
             S.check("%s: the channel plays" % case, False)
             continue
@@ -5101,6 +5189,10 @@ def row_K33(rig, S):
         def rate():
             st = c.get("demuxer-cache-state") or {}
             return (st.get("raw-input-rate"), st.get("cache-end")) if isinstance(st, dict) else (None, None)
+        # The follow's clock starts after the start verb has returned (8.4 s
+        # at the stub, fix3's run g2); the mark is judged from `t`, before
+        # the verb, so the keeper (started inside it) cannot have run longer.
+        lag = time.monotonic() - t
         seen = follow(S, path, 140 if case == "paused" else 230, 1.0, True, rate)
         rig.fx.lever(key, "")
         if S.mode == "stub" and case == "nodata-first":
@@ -5119,6 +5211,7 @@ def row_K33(rig, S):
         folder = os.path.join(base, "omarchy-iptv")
         left = [(n, size_of(os.path.join(folder, n))) for n in (os.listdir(folder) if os.path.isdir(folder) else [])]
         rates = [r[6][0] for r in seen if isinstance(r[6][0], (int, float))]
+        ends = [r[6][1] for r in seen if isinstance(r[6][1], (int, float))]
         mid = sorted(rates)[len(rates) // 2] if rates else None
         S.note(case, {"wall_s": took, "reply": {k: reply.get(k) for k in ("ok", "state")}, "code": rcode(reply),
                       "record": {k: rec2.get(k) for k in ("state", "reason", "detail", "bytes")},
@@ -5135,6 +5228,11 @@ def row_K33(rig, S):
             # range below the picture and h2c reached it (BH2c-2); a run
             # whose start is still refused says so rather than fail.
             S.note("nobytes_at_the_player", "NOT REACHED: the start was refused cannot_record (BR3-2's reason)")
+        elif case == "nobytes" and S.mode == "real" and not (ends and min(ends) < -100):
+            # The case is the player refusing packets from 300 s back: reached
+            # only when the cache's end went back (h2c's run B read -262 s).
+            S.not_reached("nobytes: a start whose packets are 300 s back", "the cache's end never went back "
+                          "(lowest %s); the lever's segment wrapped forward" % (min(ends) if ends else None))
         elif case == "nobytes":
             S.check("nobytes: start_failed, no_bytes", rec2.get("reason") == "start_failed"
                     and rec2.get("detail") == "no_bytes", "%s %s" % (rec2.get("reason"), rec2.get("detail")))
@@ -5142,7 +5240,7 @@ def row_K33(rig, S):
                     (not left and not rec2.get("bytes")) or (left and left[0][1] > 0 and left[0][0] == name),
                     str(left))
         elif case == "nodata-first":
-            nodata_at = next((r[0] for r in seen if r[4]), None)
+            nodata_at = next((round(r[0] + lag, 1) for r in seen if r[4]), None)
             S.check("nodata-first: the record shows no data before it ends (J1078)", nodata_at is not None,
                     str(nodata_at))
             S.check("nodata-first: the mark no earlier than %d s (J1107)" % h.RECORD_NO_DATA_MARK_S,
@@ -5782,6 +5880,36 @@ def row_K38(rig, S):
             S.check("%s: no card" % case, not card_of(h, rec))
         finish_case(S, rbase, ctl)
     k38_start_in_load(rig, S, rbase)
+
+
+def dump_order(notes):
+    """J1102's order, read from a held keeper's own lines (read_notes):
+    "start-file" when a start-file event reached the keeper while its
+    dump's reply was owed, "reply" when the dump's reply came first, None
+    when neither can be read (no dump sent, or neither line arrived)."""
+    rid = None
+    for _t, text in notes:
+        if rid is None:
+            if text.startswith("SEND ") and '"dump-cache"' in text and '""' not in text:
+                try:
+                    rid = json.loads(text[5:]).get("request_id")
+                except (ValueError, AttributeError):
+                    return None
+            continue
+        if not text.startswith("RECV "):
+            continue
+        for part in text[5:].split(" | "):
+            try:
+                msg = json.loads(part)
+            except ValueError:
+                continue
+            if not isinstance(msg, dict):
+                continue
+            if msg.get("event") == "start-file":
+                return "start-file"
+            if "event" not in msg and msg.get("request_id") == rid:
+                return "reply"
+    return None
 
 
 def cache_answers(notes):

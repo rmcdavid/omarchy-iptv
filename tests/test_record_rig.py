@@ -258,6 +258,41 @@ class CacheAnswersTest(unittest.TestCase):
         self.assertEqual(rig.cache_answers(notes), ["success"])
 
 
+class DumpOrderTest(unittest.TestCase):
+    """J1102's order in K51, read from the held keeper's own lines."""
+
+    SEND = 'SEND {"command": ["dump-cache", 9.8, "no", "/rr/f.ts"], "request_id": 7, "async": true}'
+
+    def test_start_file_while_the_reply_is_owed(self):
+        notes = [(1.0, 'SEND {"command": ["get_property", "playlist/0/id"], "request_id": 6}'),
+                 (1.1, 'RECV {"data":2,"request_id":6,"error":"success"}'), (1.2, self.SEND),
+                 (1.3, 'RECV {"event":"end-file","reason":"stop"} | {"event":"start-file","playlist_entry_id":2} | '
+                       '{"request_id":7,"error":"error running command","data":null}')]
+        self.assertEqual(rig.dump_order(notes), "start-file")
+
+    def test_the_reply_first(self):
+        notes = [(1.2, self.SEND), (1.3, 'RECV {"data":6,"request_id":8,"error":"success"}'),
+                 (1.4, 'RECV {"request_id":7,"error":"success","data":null}'),
+                 (1.5, 'RECV {"event":"end-file","reason":"stop"} | {"event":"start-file","playlist_entry_id":6}')]
+        self.assertEqual(rig.dump_order(notes), "reply")
+
+    def test_another_requests_reply_is_not_the_dumps(self):
+        notes = [(1.2, self.SEND), (1.3, 'RECV {"data":6,"request_id":8,"error":"success"}'),
+                 (1.4, 'RECV {"event":"start-file","playlist_entry_id":6} | {"request_id":7,"error":"success"}')]
+        self.assertEqual(rig.dump_order(notes), "start-file")
+
+    def test_a_stop_is_not_the_dump(self):
+        notes = [(1.0, 'SEND {"command": ["dump-cache", 0, "no", ""], "request_id": 5}'),
+                 (1.1, 'RECV {"request_id":5,"error":"success"}')]
+        self.assertIsNone(rig.dump_order(notes))
+
+    def test_lines_before_the_dump_and_the_stop_are_not_read(self):
+        notes = [(1.0, 'RECV {"event":"start-file","playlist_entry_id":2}'), (1.2, self.SEND),
+                 (1.3, 'SEND {"command": ["dump-cache", 0, "no", ""], "request_id": 9}')]
+        self.assertIsNone(rig.dump_order(notes))
+        self.assertIsNone(rig.dump_order([(1.0, 'RECV {"request_id":7,"error":"success"}')]))
+
+
 class TickRowsTest(unittest.TestCase):
     def test_one_row_a_tick_the_first_sample_after_it(self):
         samples = [{"t": 0.0, "tick": None}, {"t": 1.0, "tick": 10.0, "underrun": False, "cache_end": 5.0, "rate": 9,
