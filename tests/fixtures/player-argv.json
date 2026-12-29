@@ -2152,6 +2152,8 @@
         "bytes": 1048576,
         "age": 0.4,
         "stale": false,
+        "maxSeconds": 14400,
+        "maxBytes": 21474836480,
         "keeperAlive": true
       }
     }

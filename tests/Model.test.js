@@ -10164,7 +10164,7 @@ check("parsePlayerProbe: the shared vector names `record` and the parser reads i
   })(),
   [true, true, null, null, null, { state: "other" },
    { state: "recording", token: "0123456789abcdef0123456789abcdef", file: "IPTV 2026-12-27 10.15.33 BBC One HD.ts", folder: "~/Videos/omarchy-iptv",
-     name: "BBC One HD", startedAt: 1798405533, bytes: 1048576, age: 0.4, keeperAlive: true }])
+     name: "BBC One HD", startedAt: 1798405533, bytes: 1048576, age: 0.4, maxSeconds: 14400, maxBytes: 21474836480, keeperAlive: true }])
 // D-SINK-102: the probe's additive `relay` field is true, false or null --
 // null for a helper too old to say, and for anything that is not a boolean.
 check("parsePlayerProbe: `relay` keeps true and false and reads anything else as null",
