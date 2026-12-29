@@ -57774,3 +57774,152 @@ scripts/dev-harness): pip-scenario's P11 waits for a nonzero pid after a
 restart over this tree's own player, which is adopted and never replaced;
 player-scenario judges its adoptions by the shell's log lines and the
 player count, not by `qa_adopted` (READ, not run).
+
+## Recording: the rig and the two fix rounds (2026-12-28 and 2026-12-29)
+
+The recording build after the helper's side (M2-06, docs/ARCHITECTURE-RECORDING.md): lane R
+built the rig and ran it at the real player and the stub player, lane M built the model and
+the service, and a check-and-fix round and a settle round fixed what they found (the lead's
+calls J1073 to J1118, docs/STATUS.md's decisions log). The real player is mpv 0.42.0 on
+FFmpeg n9.1, headless, in the rig's namespace (`unshare -rn`, then bwrap with every capability
+dropped, the rig's base bound at its own path), a scratch socket, synthetic logins only. The
+crash journal read 7 before and after every run below. The lanes' transcripts are kept
+outside the tree (the round's evidence folders); each transcript stamp is named in the lane's
+hand-back.
+
+### The rig
+
+`scripts/dev-harness/record-scenario.sh` starting `tests/record_rig.py`, its unit rows in
+`tests/test_record_rig.py`. 55 rows: K1 to K51 (K24 and K32 are moved rows) in two modes, the
+real player and the stub player. `check.sh` runs `record-scenario.sh check-tree` (the step
+"record-scenario.sh check-tree (M2-06)"), which holds the rows to a literal list and is red
+on 77 unless `RECORD_PREFLIGHT_SKIP_OK=1`. The live run is `record-scenario.sh live ...
+--modes real,stub all`.
+
+### Lane R's three whole runs (tree 2e4fc559, 2026-12-28)
+
+| Run | Checks | Passed | Failed | Wall |
+|---|---|---|---|---|
+| 1 | 1,208 | 1,194 | 14 | 11,368 s |
+| 2 | 1,208 | 1,195 | 13 | 11,371 s |
+| 3 | 1,208 | 1,195 | 13 | 11,363 s |
+
+Every red check, each a finding the next round settled:
+
+- K25 real, a start at the live edge (run 1 only): refused, no file. The start's own reading
+  landed past the last range's end; which side was the moment (J1073).
+- K27 real, an HLS channel whose segments 404 (two checks): no `end-file` in 60.1 s, and the
+  service's reload ended the recording `reloaded` (J1078, J1080).
+- K29 real (three checks) and stub (four): the no-data reading never fired, because mpv holds
+  its last input rate through a stall (one value for 170 s) and the stub copied it (J1078).
+- K33 real, no first bytes: `write_failed`, never `no_bytes` (J1078, J1080).
+- K33 real and stub, no data before a first byte (two checks): `stream_ended` at 238.6 s at the
+  player, no ending at the stub (J1078).
+- K6 stub: the stub held a second unix socket before the dump (the stub corrected since).
+
+Only K25's verdict moved between runs. Each run took about 3 h 9 to 10 min, which is J1084's
+reason: a cut that changes a recording file or follows a host round runs the whole rig once
+in both modes, any other cut runs only the gate's `check-tree`.
+
+### The check-and-fix round (2026-12-28 and 2026-12-29)
+
+Two independent checks of the merged tree (reci 9ce09cfa), three helper lanes, two model
+lanes and a verifier. The helper lanes' reruns at the real player and the stub (tree
+9b93542d, run E on 4c8d56c0):
+
+| Run | Rows | Passed | Failed | Wall |
+|---|---|---|---|---|
+| A | K1 K3 K25 K28 K44 K6 | 289 | 1 | 1,086 s |
+| B | K27 K29 K33 | the K27, K29 and K33 lines below | | |
+| C | K51 | 10 | 0 | 721 s |
+| D | K7 K19 K30 K38 K42 K49 K44 K33 | 180 | 1 | 2,245 s |
+
+- K1: a 1,024-byte folder (a file path of 1,092 bytes) records, `stopped`, 0600 (J1075).
+- K3 and K25: no start refused on any scheme; udp, rtp, srt and rtsp met the live edge and
+  recorded (J1073).
+- K27 at the player: a reset connection and a 404 at the reset read `stream_ended` (3.0 to
+  7.0 s); HLS whose segments 404: the no-data mark at 11.0 s and `no_data` at 126.0 s. The
+  `error` ending at the player NOT REACHED (J1080).
+- K29 at the player: TS, the mark at 6.0 s, then mpv's own end-of-file at 60.3 s and
+  `stream_ended`; HLS, the mark at 11.0 s and `no_data` at 126.1 s.
+- K33 at the player: no first bytes REACHED, `start_failed`/`no_bytes` at 126.7 s (run B) and
+  126.5 s (run D), and the stop flushed 221,464 and 200,408 bytes, so the file was KEPT (J1104).
+- K51 (80 runs at the player, 8 at the stub): every record `channel_changed`, none
+  `start_failed`; 23 kept files, all renamed, all holding only the new channel's packets.
+- K44 at the player: the refused dump ended `tracks_changed` once (run A) and
+  `start_failed`/`dump_refused` once (run D) (J1103).
+- K42 at the player: SIGTERM to the player read `player_quit`, never the close alone.
+- The rig over the helper before the round was red where the round fixed it: K1's long folder
+  3, K3's live edge 6, K29 3 at the player and 2 at the stub, K51 at the stub 3 (K25 cannot show
+  red by itself: no live-edge start met the edge in that run).
+
+The model lanes' node counts: lane M 4,803 then 4,835 checks, 0 failures (m1, m3); the round's
+two model lanes 4,849 and 4,864, 0 failures. The verifier mutated each call J1073 to J1093
+(15 helper mutants, 18 model mutants): every one went red.
+
+### The settle round (2026-12-29, the calls J1102 to J1118)
+
+The helper settle (S-H1): `test_record*` 341 tests OK, the stub's self-test 80. The rig settle
+(S-H2) runs, at the player and the stub:
+
+| Run | Rows | Passed | Failed | Not reached |
+|---|---|---|---|---|
+| g1 | K38 K44 | 103 | 0 | 0 |
+| g2 | K19 K27 K29 K33 | 66 | 4 | 1 |
+| g3, g4 | K19 (g4 with a wrap control) | 5 each | 1 each | 0 |
+| g5 | K33 | 14 | 1 | 0 |
+| g6 | K33 (the lever reached) | 7 | 1 | 0 |
+| g7 | K51 | 10 | 2 | 0 |
+| g8 | K1 K3 K25 K6 | 224 | 9 | 10 |
+| g9 (64ed89b7) | K51 | 14 | 0 | 1 |
+| g10 (64ed89b7) | K3 (stub) | 73 | 0 | 9 |
+| g11 (64ed89b7) | K33 (the lever reached) | 7 | 1 | 0 |
+
+- K38 (g1): 25 checks at the player and 23 at the stub, all passed; a start inside a zap's load
+  reads the cache unavailable twice and then records (J1106). A load after a dump already
+  running keeps the file's name and its old channel (J1102: 5 of 5 kept files only the old
+  channel, read from K7's holder; see D-REC-17).
+- K51: g7, 37 kept files, 1 whose dump's reply came first (name kept, the old channel only) and
+  36 whose new entry's start came first (renamed, the new channel only); g9, 34 kept, every one
+  renamed and holding only the new channel. J1102 holds 37 of 37 and 34 of 34.
+- The 10 s segment run (J1107, K29 at the player): over 124 s at the live edge `underrun` read
+  true at the first two ticks only, the cache's end moved once a segment, and the no-data mark
+  was never set.
+- g2, g3, g4, g6, g11: D-REC-1 and D-REC-3 below. g5's, g7's and g8's reds were rig bugs, fixed
+  in 64ed89b7 (K33's mark timed from after the start verb; K51 expecting every kept file
+  renamed; K3's ffprobe check at the stub, where nothing opens).
+
+The model settle (S-M): node 4,873 checks, 0 failures, and a fuzz of 300 sequences. The merge
+of the two branches over dev d1adf369 (f5dd340a): node 4,873 checks, 0 failures; `test_record*`
+363 tests OK; `record-scenario.sh check-tree` PASS, 55 rows; `qa-lib-test.sh` 934 passed, 1
+failed (D-REC-2).
+
+### Findings (ids on the board)
+
+1. **D-REC-1: a recording across a backward jump of the stream's timestamps stops writing and
+   never ends.** OBSERVED four times (K19 g3, g4; K33 g6, g11). P2, open.
+2. **D-REC-2: `qa-lib-test.sh`'s F-M3-18 (b) is red: `record-scenario.sh` refuses an empty mode
+   before its tool check.** P2, open.
+3. **D-REC-3: J1105's premise fails at mpv 0.42.0: with the audio off the file stands about 8
+   to 12 s and grows on.** P3, open; the stub is kinder.
+4. **D-REC-4: a timed-out record verb of the user's loses what only its reply carried.** P3,
+   open (the fuzz: 10 and 20 of 300).
+5. **D-REC-5: a J1112 reading resolved by its timer is not asked again.** P4, open.
+6. **D-REC-6: a no-card record could be told twice in one race.** P4, open, READ.
+7. **D-REC-7: the J1112 reading is a second status in an interval.** P4, open.
+8. **D-REC-8: a stall's sum survives readings other than `recording`.** P4, open, PLAUSIBLE.
+9. **D-REC-9: `stream_failed` and `player_gone` after SIGTERM never produced at the player.**
+   P4, accepted by J1080.
+10. **D-REC-10: a bidi control in the folder setting reaches the passing line and the
+    tooltip.** P4, accepted by J1113.
+11. **D-REC-11: a same-account swap at the rename.** P4, accepted by J1113.
+12. **D-REC-12: `renameFailed` read by nothing in the shell.** P4, accepted by J1113.
+13. **D-REC-13: no limit on how far past the last range the picture may be.** P4, accepted by
+    J1113.
+14. **D-REC-14: the stub's load and cache windows are earlier than mpv's.** P4, accepted by
+    J1113.
+15. **D-REC-15: the IPC `record stop` over no record says nothing.** P4, accepted by J1113.
+16. **D-REC-16: rig rows no run has reached.** P4, open.
+17. **D-REC-17: K38's transcripts hold no keeper-socket lines.** P4, open.
+18. **D-REC-18: a late dump refusal ends as the start's word after `Recording` was shown.** P4,
+    open.
