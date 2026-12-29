@@ -737,7 +737,11 @@ class KeeperEndingsTest(unittest.TestCase):
         self.assertEqual(record["reason"], "channel_changed")
 
     def test_a_stop_that_a_new_entry_follows_inside_the_event_wait_is_a_changed_channel(self):
+        # Only a player launched `--idle=yes` is still there after its own
+        # `stop` for an entry to follow (J1081, K28: the helper's
+        # `--idle=once` player quits); the keeper's branch stays for one.
         def act(rig):
+            rig.lever("idle-yes")
             rig.lever("idle")
             rig.env.once("keeper:over", lambda: rig.env.once("wait", rig.load))
         _rig, record = self.ending(act)
@@ -780,6 +784,70 @@ class KeeperEndingsTest(unittest.TestCase):
                 (False, 1000, False, False, "")):
             self.assertEqual(reading(pause, rate, moved, grew), said, (pause, rate, moved, grew))
 
+    def test_a_held_rate_with_the_cache_s_end_standing_and_underrun_is_no_data(self):
+        # J1078 (BR3-1): mpv 0.42 holds its last rate through a provider's
+        # stall, so unpaused, the end unmoved and `underrun` true is no data
+        # whatever the rate says; paused stays `waiting` (or nothing, with a
+        # rate); `underrun` read as anything but true is not it.
+        reading = helper.record_tick_reading
+        for pause, rate, moved, grew, underrun, said in (
+                (False, 494797, False, False, True, "no_data"),
+                (False, None, False, False, True, "no_data"),
+                (False, None, False, False, False, "no_data"),
+                (False, 494797, False, False, False, ""),
+                (False, 494797, False, False, None, ""),
+                (False, 494797, False, False, 1, ""),
+                (False, 494797, False, False, "true", ""),
+                (False, 494797, True, False, True, "stall"),
+                (False, 494797, False, True, True, "recording"),
+                (True, 494797, False, False, True, ""),
+                (True, None, False, False, True, "waiting"),
+                (None, 494797, False, False, True, "")):
+            with self.subTest(pause=pause, rate=rate, moved=moved, grew=grew, underrun=underrun):
+                self.assertEqual(reading(pause, rate, moved, grew, underrun), said)
+
+    def test_a_provider_that_sends_nothing_marks_no_data_after_15_s_and_ends_at_120_s(self):
+        # J1078 at the stub's `provider-stop` (mpv's measured answer: the
+        # rate held, the cache's end standing, `underrun` true): the mark
+        # once no data has lasted RECORD_NO_DATA_MARK_S (three ticks, J1107),
+        # never before, `no_data` at J997's bound by the keeper's stepped
+        # clock, and J1045's judging (the bound only at a no-data tick) as
+        # before.
+        rig = Rig(self)
+        rig.recording()
+        rig.ticks(1)
+        rig.lever("provider-stop")
+        state = rig.stub.cache_state()
+        self.assertEqual((state["raw-input-rate"] > 0, state["underrun"]), (True, True))
+        lasted = []
+        for _ in range(6):
+            rig.ticks(1)
+            lasted.append((rig.env.keeper.nodata_s, rig.record()["noData"]))
+            if lasted[-1][1]:
+                break
+        self.assertTrue(lasted[-1][1], lasted)
+        self.assertTrue(lasted[-1][0] >= helper.RECORD_NO_DATA_MARK_S, lasted)
+        self.assertTrue(all(not mark and held < helper.RECORD_NO_DATA_MARK_S for held, mark in lasted[:-1]), lasted)
+        self.assertTrue(any(held > 0 for held, _ in lasted[:-1]), lasted)      # a quiet tick that raised no mark
+        self.assertEqual(helper.RECORD_NO_DATA_MARK_S, 3 * helper.RECORD_TICK_S)
+        self.assertEqual(rig.record()["state"], "recording")
+        record = rig.finish()
+        self.assertEqual(record["reason"], "no_data")
+        self.assertTrue(120 <= record["seconds"] <= 130, record["seconds"])
+        self.assertEqual(len(rig.files()), 1)
+
+    def test_a_paused_provider_stall_waits_and_ends_nothing(self):
+        # J1078: paused, the same stall is no clock's (no `noData`, no end).
+        rig = Rig(self)
+        rig.recording()
+        rig.send("set_property", "pause", True)
+        rig.lever("provider-stop")
+        rig.ticks(40)
+        record = rig.record()
+        self.assertEqual((record["state"], record["noData"]), ("recording", False))
+        rig.lever("eof")
+        self.assertEqual(rig.finish()["reason"], "stream_ended")
+
     def test_a_write_that_fails_ends_as_write_failed_after_what_is_owed(self):
         for rate, low, high in ((RATE, 60, 66), (5000.0, 157, 164)):
             with self.subTest(rate):
@@ -791,6 +859,52 @@ class KeeperEndingsTest(unittest.TestCase):
                 self.assertEqual(record["reason"], "write_failed")
                 self.assertTrue(low <= record["seconds"] <= high, record["seconds"])
                 self.assertEqual(len(rig.files()), 1)
+
+    def test_a_stall_while_no_audio_track_is_selected_ends_as_tracks_changed(self):
+        # J1105 (BH2b-2): another client sets the audio track off while the
+        # recording runs; the player holds the dump while the cache moves
+        # on (K19, the stub's audio-off hold), and at the stall's bound the
+        # keeper's one `aid` read says why: `tracks_changed`, not a disk.
+        # Both the stall reading's bound and J1029's unusable-reads bound.
+        for fault in (None, "cache-error"):
+            with self.subTest(fault=fault):
+                rig = Rig(self)
+                rig.recording(max_seconds=1800)
+                rig.ticks(1)
+                if fault:
+                    rig.lever(fault)
+                rig.send("set_property", "aid", "no")
+                asked = []
+                plain = rig.env.keeper.ask
+
+                def ask(command, *more, plain=plain, asked=asked):
+                    if tuple(command) == ("get_property", "aid"):
+                        asked.append(command)
+                    return plain(command, *more)
+                rig.env.keeper.ask = ask
+                record = rig.finish()
+                self.assertEqual((record["reason"], record.get("detail")), ("tracks_changed", None))
+                self.assertEqual(len(asked), 1)                          # one read, at the bound
+                self.assertEqual(helper.record_card_sentence("tracks_changed"), "The tracks changed.")
+                self.assertEqual(len(rig.files()), 1)                    # it holds bytes: kept
+
+    def test_a_stall_with_an_audio_track_selected_stays_write_failed(self):
+        # The same bound with the track on, and with the `aid` read refused:
+        # `write_failed` as before.
+        for refuse in (False, True):
+            with self.subTest(refuse=refuse):
+                rig = Rig(self)
+                rig.recording()
+                rig.lever("write-fail")
+                if refuse:
+                    plain = rig.env.keeper.ask
+
+                    def ask(command, *more, plain=plain):
+                        if tuple(command) == ("get_property", "aid"):
+                            return "refused", "property unavailable"
+                        return plain(command, *more)
+                    rig.env.keeper.ask = ask
+                self.assertEqual(rig.finish()["reason"], "write_failed")
 
     def test_no_first_bytes_is_a_failed_start_and_leaves_no_file(self):
         rig = Rig(self)
@@ -1071,7 +1185,9 @@ class ForeignRecordViewTest(unittest.TestCase):
                 ("gap", True, True), ("gap", "yes", None), ("waiting", 1, None), ("unsettled", False, False),
                 ("reason", "stopped", "stopped"), ("reason", LOGIN, "ended"), ("reason", 7, "ended"),
                 ("reason", None, None), ("detail", "no_bytes", "no_bytes"), ("detail", "qqqqqq", None),
-                ("detail", "", None), ("state", "ended", "ended"), ("state", "x", None), ("other", 1, None)):
+                ("detail", "", None), ("state", "ended", "ended"), ("state", "x", None), ("other", 1, None),
+                ("maxSeconds", 1800, 1800), ("maxSeconds", -60, None), ("maxSeconds", "60", None),
+                ("maxBytes", 2 ** 36, 2 ** 36), ("maxBytes", True, None), ("maxBytes", float("inf"), None)):
             with self.subTest(key=key, given=given):
                 self.assertEqual(value(key, given), shown)
 
@@ -1190,6 +1306,111 @@ class HandOverTest(unittest.TestCase):
         self.assertNotIn(CHANNEL_ID.encode(), rig.env.hand_line)
         self.assertNotIn(CHANNEL_ID, json.dumps(record))
         self.assertEqual(record["channel"]["hash"], helper.record_channel_hash(record["token"], CHANNEL_ID))
+
+
+class StartedBoundsTest(unittest.TestCase):
+    """J1079 (BM1-2): the record carries the bounds its recording was
+    started with, as the keeper holds them, and every reply prints them."""
+
+    def test_the_record_and_the_replies_carry_the_bounds_as_started(self):
+        rig = Rig(self)
+        reply = rig.recording(max_seconds=1800, max_bytes=3 * helper.RECORD_GIB)
+        record = rig.record()
+        self.assertEqual((record["maxSeconds"], record["maxBytes"]), (1800, 3 * helper.RECORD_GIB))
+        self.assertEqual((reply["record"]["maxSeconds"], reply["record"]["maxBytes"]), (1800, 3 * helper.RECORD_GIB))
+        self.assertEqual((rig.env.keeper.max_seconds, rig.env.keeper.max_bytes), (1800, 3 * helper.RECORD_GIB))
+        rig.ticks(1)
+        self.assertEqual(helper.record_reading(rig.sock, rig.env)["maxSeconds"], 1800)   # every tick keeps them
+        ended = rig.stop()["record"]
+        self.assertEqual((ended["state"], ended["maxSeconds"], ended["maxBytes"]), ("ended", 1800, 3 * helper.RECORD_GIB))
+
+    def test_the_bounds_are_the_clamped_ones_the_keeper_runs_by(self):
+        rig = Rig(self)
+        rig.recording(max_seconds=5, max_bytes=1)
+        record = rig.record()
+        self.assertEqual((record["maxSeconds"], record["maxBytes"]),
+                         (helper.RECORD_MAX_SECONDS_MIN, helper.RECORD_MAX_BYTES_MIN))
+        rig = Rig(self)
+        rig.recording()
+        record = rig.record()
+        self.assertEqual((record["maxSeconds"], record["maxBytes"]),
+                         (helper.RECORD_MAX_SECONDS_DEFAULT, helper.RECORD_MAX_BYTES_DEFAULT))
+
+
+class HandBoundTest(unittest.TestCase):
+    """J1075 (BR1-1): the keeper reads a hand-over line as long as the
+    longest one the start verb can write, and the start verb refuses, before
+    any folder, record or file is made, a start whose line could pass it."""
+
+    def long_base(self, rig, size):
+        """A folder under the rig's root whose absolute path is `size`
+        bytes, made of components the filesystem takes (at most 200 bytes)."""
+        path = rig.root
+        while len(path) < size:
+            piece = min(200, size - len(path) - 1)
+            if size - len(path) - 1 - piece == 1:
+                piece -= 1                                      # leave room for "/" and one byte
+            path = os.path.join(path, "d" * piece)
+            os.mkdir(path, 0o700)
+        self.assertEqual(len(path.encode("utf-8")), size)
+        return path
+
+    def test_the_bound_holds_the_longest_line_and_the_pipe_reads_it_whole(self):
+        # The longest of each part as the bound counts it: a path and a
+        # folder of two-byte characters (\u00e9, six bytes of JSON each), a
+        # name of astral letters (twelve each), the longest numbers.
+        wide, astral = chr(0xE9), chr(0x1D400)
+        folder = "/" + wide * ((helper.RECORD_HAND_FOLDER_BYTES - 1) // 2)
+        path = folder + "/" + wide * ((helper.RECORD_HAND_PATH_BYTES - len(folder.encode("utf-8")) - 1) // 2)
+        hand = {"path": path, "dev": 2 ** 64 - 1, "ino": 2 ** 64 - 1, "entryId": -(2 ** 63),
+                "name": astral * helper.RECORD_HAND_NAME_POINTS, "hash": "f" * 64, "folder": folder,
+                "token": "a" * 32}
+        line = helper.record_hand_line(hand)
+        self.assertLessEqual(len(line) - 1, helper.RECORD_HAND_BYTES)
+        self.assertGreater(len(line), 12000)
+        self.assertGreater(helper.RECORD_HAND_BYTES, helper.RECORD_INTENT_BYTES)
+        read_end, write_end = os.pipe()
+        self.addCleanup(os.close, read_end)
+        writer = threading.Thread(target=lambda: (os.write(write_end, line), os.close(write_end)))
+        writer.start()
+        got = helper.record_pipe_line(read_end, 10)
+        writer.join(10)
+        self.assertEqual(got, line[:-1])
+        self.assertEqual(json.loads(got.decode("utf-8")), hand)
+
+    def test_a_start_into_a_folder_at_the_setting_s_full_length_records(self):
+        rig = Rig(self)
+        base = self.long_base(rig, helper.RECORD_DIR_BYTES)
+        rig.recording(record_dir=base)
+        record = rig.record()
+        self.assertEqual(json.loads(rig.env.hand_line.decode("utf-8"))["token"], record["token"])
+        folder = os.path.join(base, helper.RECORD_SUBDIR)
+        self.assertEqual(os.listdir(folder), [record["file"]])
+        rig.ticks(2)
+        record = rig.stop()["record"]
+        self.assertEqual((record["state"], record["reason"]), ("ended", "stopped"))
+        self.assertGreater(os.path.getsize(os.path.join(folder, record["file"])), 0)
+
+    def test_a_folder_whose_real_path_passes_the_bound_is_refused_before_anything_is_made(self):
+        rig = Rig(self)
+        deep = self.long_base(rig, 3 * helper.RECORD_HAND_FOLDER_BYTES + 100)
+        link = os.path.join(rig.root, "L")
+        os.symlink(deep, link)
+        with self.assertRaises(helper.HelperError) as caught:
+            rig.start(record_dir=link)
+        self.assertEqual(caught.exception.code, "folder_unusable")
+        self.assertEqual(os.listdir(deep), [])                  # no subfolder, no file
+        self.assertIsNone(rig.record())
+        self.assertEqual(rig.spawned, [])
+
+    def test_a_channel_name_whose_line_passes_the_bound_is_refused_before_anything_is_made(self):
+        rig = Rig(self)
+        with self.assertRaises(helper.HelperError) as caught:
+            rig.start(name="a" * (helper.RECORD_HAND_BYTES + 1))
+        self.assertEqual(caught.exception.code, "cannot_record")
+        self.assertFalse(os.path.exists(rig.folder))
+        self.assertIsNone(rig.record())
+        self.assertEqual(rig.spawned, [])
 
 
 class IntentWritersTest(unittest.TestCase):
@@ -1464,11 +1685,57 @@ class SurvivorRowsTest(unittest.TestCase):
         for position, ranges in ((True, [{"start": 0, "end": 2}]), ("50", [{"start": 10.0, "end": 100.0}]),
                                  (50.0, [{"start": "10", "end": 100.0}]), (50.0, [{"start": 10.0, "end": "100"}]),
                                  (1, [{"start": True, "end": 2}]), (1, [{"start": 0, "end": True}]),
-                                 (200.0, [{"start": 10.0, "end": 100.0}]), (5.0, [{"start": 10.0, "end": 100.0}])):
+                                 (5.0, [{"start": 10.0, "end": 100.0}]), (50.0, []),
+                                 (float("nan"), [{"start": 10.0, "end": 100.0}]),
+                                 (float("inf"), [{"start": 10.0, "end": 100.0}]),
+                                 (50.0, [{"start": 60.0, "end": 40.0}])):
             with self.subTest(position=position, ranges=ranges):
                 self.assertIsNone(helper.record_dump_start(position, {"seekable-ranges": ranges}))
         self.assertIsNone(helper.record_dump_start(50.0, None))
         self.assertIsNone(helper.record_dump_start(50.0, [cache]))
+
+    def test_a_picture_past_the_last_range_s_end_starts_in_that_range(self):
+        # J1073 (BR1-2): at the live edge mpv's last range ends behind the
+        # picture. The start is the position less RECORD_BACK_S, not below
+        # the last range that starts at or before it and not past its end.
+        # The first four are the record rig's measured cache states (r1:
+        # udp, srt and rtsp, rtp, HLS after `seek --live`).
+        back = helper.RECORD_BACK_S
+        for position, ranges, start in (
+                (11.2187, [{"start": 0, "end": 11.1387}], 11.2187 - back),
+                (10.8, [{"start": 0, "end": 9.96}], 10.8 - back),
+                (11.096, [{"start": 0, "end": 10.856}], 11.096 - back),
+                (83.04, [{"start": 6.0, "end": 81.96}], 83.04 - back),
+                (200.0, [{"start": 10.0, "end": 100.0}], 100.0),
+                (12.0, [{"start": 10.0, "end": 11.0}], 10.0),
+                (15.0, [{"start": 0.0, "end": 10.0}, {"start": 20.0, "end": 30.0}], 10.0),
+                (32.0, [{"start": 0.0, "end": 10.0}, {"start": 20.0, "end": 30.0}], 27.0),
+                (32.0, [{"start": 20.0, "end": 30.0}, {"start": 0.0, "end": 10.0}], 27.0),
+                (32.0, [{"start": 0.0, "end": 10.0}, {"start": 31.0, "end": 20.0}], 10.0)):
+            with self.subTest(position=position, ranges=ranges):
+                self.assertAlmostEqual(helper.record_dump_start(position, {"seekable-ranges": ranges}), start)
+
+    def test_the_start_verb_s_check_takes_a_picture_past_the_range_s_end(self):
+        # J1073: the start verb's check reads the same function, so the
+        # live edge is not `cannot_record`; a picture before every range is.
+        class Client:
+            timeout = 1.0
+
+            def __init__(self, position, ranges):
+                self.found = {helper.USER_DATA_STASH: {"id": CHANNEL_ID, "entryId": 2, "name": "N"},
+                              "idle-active": False, "pause": False, "time-pos": position, "playlist/0/id": 2,
+                              "demuxer-cache-state": {"seekable-ranges": ranges, "fw-bytes": 7}}
+
+            def try_command(self, *command):
+                return True, self.found[command[1]]
+
+        checks = helper.record_start_checks(Client(11.2187, [{"start": 0, "end": 11.1387}]), CHANNEL_ID)
+        self.assertEqual((checks["entry"], checks["forward"]), (2, 7))
+        for position, ranges in ((5.0, [{"start": 10.0, "end": 20.0}]), (5.0, [])):
+            with self.subTest(position=position, ranges=ranges):
+                with self.assertRaises(helper.HelperError) as caught:
+                    helper.record_start_checks(Client(position, ranges), CHANNEL_ID)
+                self.assertEqual(caught.exception.code, "cannot_record")
 
     def test_an_idle_player_or_an_entry_that_is_not_a_number_is_not_playing(self):
         class Client:
@@ -1900,16 +2167,19 @@ class StatesToggleTest(unittest.TestCase):
         self.assertEqual(rig.record()["state"], "ending")
 
     def test_the_key_over_an_ending_record_starts_once_the_keeper_has_settled(self):
+        # An ending that leaves a player to start on (J1081: the helper's
+        # `--idle=once` player quits at its own `stop`, K28): a newly
+        # selected track ends the dump and the picture plays on.
         rig = Rig(self)
         rig.recording()
-        rig.lever("idle")
+        rig.lever("track")
         rig.env.party.run_until("keeper:ending-written")
         self.assertEqual(rig.record()["state"], "ending")
         old = token_of(rig)
         rig.play()                                                # the next channel is playing
         reply = helper.record_toggle(rig.args(), rig.env)
         self.assertEqual((reply["state"], reply["previous"]["reason"], reply["previous"]["token"]),
-                         ("recording", "player_idle", old))
+                         ("recording", "tracks_changed", old))
         self.assertNotEqual(token_of(rig), old)
 
 
@@ -2062,6 +2332,19 @@ class KeeperPidTest(unittest.TestCase):
 class FailedStartTest(unittest.TestCase):
     """U26: a start that fails, who writes it and what is left."""
 
+    def test_a_drop_buffers_while_the_keeper_is_handed_the_start_is_no_range(self):
+        # K44 at the real player (step r4, BR4-2, J1082 (c)): another
+        # client's `drop-buffers` at keeper:handed is answered `success` and
+        # the keeper's read finds no range. The surface table refuses the
+        # command over the socket (the helper never sends it), so the
+        # stub's lever, which runs the same function, stands in.
+        rig = Rig(self)
+        rig.env.script["keeper:handed"] = lambda: rig.lever("drop-buffers")
+        reply = rig.start()
+        self.assertEqual((reply["state"], reply["record"]["reason"], reply["record"]["detail"]),
+                         ("ended", "start_failed", "no_range"))
+        self.assertEqual(rig.files(), [])
+
     def test_the_keeper_s_details(self):
         def outdated(rig):
             def gate(client, vouched_pid=None):
@@ -2212,9 +2495,12 @@ class FinalSizeTest(unittest.TestCase):
             seen.update(state=rig.record()["state"], lock=lock is not None, shown=rig.env.keeper.client.sent)
             os.close(lock)
         rig.env.script["keeper:unlocked"] = unlocked
-        rig.lever("idle")
+        # An ending that leaves a picture for the line (J1081: the helper's
+        # `--idle=once` player quits at its own `stop`, K28): a newly
+        # selected track ends the dump and the picture plays on.
+        rig.lever("track")
         record = rig.finish()
-        self.assertEqual((seen["state"], seen["lock"], record["reason"]), ("ended", True, "player_idle"))
+        self.assertEqual((seen["state"], seen["lock"], record["reason"]), ("ended", True, "tracks_changed"))
         self.assertEqual(rig.env.keeper.client.sent, seen["shown"] + 1)    # the show-text came after
 
 
@@ -3046,6 +3332,297 @@ class KeeperIdLookTest(unittest.TestCase):
                         self.assertEqual(rig.files(), [])
 
 
+class KeeperRenameTest(unittest.TestCase):
+    """J1076, J1102 (BR2-1, CR-1): the kept file loses its channel part --
+    `IPTV <date> <time>[ (n)].ts`, J1044's counter, no file replaced -- and
+    the record follows, exactly when a `start-file` of an entry other than
+    the one read before the dump is read while the dump's own reply has not
+    arrived: the dump outlived the new entry's start (K51: 127 of 127 kept
+    files held only the new channel). A dump whose reply came before that
+    `start-file` was the old entry's and keeps its name (K7's holder and the
+    spike: reply first; K38's sent cases held only the old channel). Step
+    6's id read decides the word only. A rename that cannot be made leaves
+    the name and marks the record. What the stub cannot show: WHICH
+    channel's bytes are in the file (it writes its own filler, the same for
+    every entry)."""
+
+    def run_with(self, before_dump=None, after_dump=None, setup=None):
+        rig = Rig(self)
+        if setup is not None:
+            setup(rig)
+        if before_dump is not None:
+            rig.env.once("keeper:before-dump", lambda: before_dump(rig))
+        if after_dump is not None:
+            rig.env.once("keeper:dump-sent", lambda: after_dump(rig))
+        rig.start()
+        record = rig.finish() if rig.env.party is not None and not rig.env.party.done else rig.record()
+        return rig, record
+
+    @staticmethod
+    def bare(name):
+        found = helper.record_name_read(name)
+        return helper.record_file_name(found["when"], "", 1)
+
+    @staticmethod
+    def load_into_dump(rig, more=None):
+        """K51's kept file: another client's load lands after step 4's read
+        and the dump reaches the player after the new file has started
+        (every dump that came after `start-file` ran; one sent inside the
+        load's window is refused, J1082 (a)): the stub's clock is stepped
+        over the window and its `start-file` sent before the keeper goes
+        on, so the keeper reads that line while its dump's reply is
+        outstanding (the reply comes with the keeper's own stop)."""
+        if more is not None:
+            more(rig)
+        rig.load()
+        rig.clock.tick(rig.stub.load_window_s)
+        rig.stub.flush_owed()
+        # Time for the new entry's dump to write before the keeper's stop.
+        rig.env.once("keeper:ending", lambda: rig.clock.tick(5.0))
+
+    @staticmethod
+    def load_after_dump(rig):
+        """A load that lands while the dump runs, its later lines (`end-file`,
+        `start-file`) sent at once; the events the keeper reads are noted
+        in `rig.env.heard`."""
+        keeper = rig.env.keeper
+        plain = keeper.heard
+        rig.env.heard = []
+
+        def heard(found):
+            rig.env.heard.extend(e.get("event") for e in found)
+            return plain(found)
+        keeper.heard = heard
+        rig.load()
+        rig.clock.tick(rig.stub.load_window_s)
+        rig.stub.flush_owed()
+
+    def assert_renamed(self, rig, record):
+        self.assertEqual((record["state"], record["reason"]), ("ended", "channel_changed"))
+        self.assertGreater(record["bytes"], 0)
+        self.assertEqual(helper.record_name_read(record["file"])["channel"], "")
+        self.assertEqual(rig.files(), [record["file"]])
+        self.assertNotIn("renameFailed", record)
+        found = os.stat(os.path.join(rig.folder, record["file"]))
+        self.assertEqual((found.st_dev, found.st_ino), (record["fileId"]["dev"], record["fileId"]["ino"]))
+        self.assertEqual(found.st_size, record["bytes"])
+        self.assertEqual(stat.S_IMODE(found.st_mode), 0o600)
+
+    def assert_kept_named(self, rig, record, word):
+        self.assertEqual((record["state"], record["reason"]), ("ended", word), record)
+        self.assertGreater(record["bytes"], 0)
+        self.assertEqual(rig.files(), [record["file"]])
+        self.assertEqual(helper.record_name_read(record["file"])["channel"], helper.record_name_part(CHANNEL_NAME))
+        self.assertNotIn("renameFailed", record)
+
+    def test_a_load_before_the_dump_renames_the_kept_file(self):
+        rig, record = self.run_with(before_dump=self.load_into_dump)
+        self.assert_renamed(rig, record)
+
+    def test_a_start_file_read_before_the_send_renames_the_kept_file(self):
+        # The new entry's `start-file` is read by the keeper itself before
+        # it sends the dump (its own reader, as step 4's asks would read
+        # it), and looked at only after the send: read before the dump's
+        # reply all the same.
+        def load_and_read(rig):
+            self.load_into_dump(rig)
+            for _ in range(20):                      # one line a read; bounded
+                if any(e.get("event") == "start-file" for e in rig.env.keeper.events):
+                    break
+                rig.env.keeper.pull(0.01)
+            self.assertTrue(any(e.get("event") == "start-file" for e in rig.env.keeper.events))
+        rig, record = self.run_with(before_dump=load_and_read)
+        self.assert_renamed(rig, record)
+
+    def test_a_load_after_the_dump_began_keeps_the_channel_s_name(self):
+        # K38's sent-bare at the stub: the load ends the dump, whose reply
+        # comes before the new entry's `start-file` (as at mpv: K7's
+        # holder, the spike's s2c); the file holds the old channel. The
+        # load's later lines are sent before step 6 reads, so the keeper
+        # reads the `start-file` too, after the reply.
+        rig, record = self.run_with(after_dump=lambda rig: self.load_after_dump(rig))
+        self.assert_kept_named(rig, record, "channel_changed")
+        self.assertIn("start-file", rig.env.heard)
+
+    def test_a_reload_after_the_dump_began_keeps_the_channel_s_name(self):
+        # K38's sent-reload: our own reload's intent, then the load.
+        def reload_same(rig):
+            helper.record_say_why(rig.sock, "channel_changed", None, 2.0, channel_id=CHANNEL_ID, same_word="reloaded")
+            self.load_after_dump(rig)
+        rig, record = self.run_with(after_dump=reload_same)
+        self.assert_kept_named(rig, record, "reloaded")
+        self.assertIn("start-file", rig.env.heard)
+
+    def test_a_step_6_read_that_does_not_answer_is_renamed_by_the_order(self):
+        # V-6 (a): step 6's id read answers nothing usable while a load
+        # lands in the window; the order of the lines still renames.
+        def refuse_the_id_read(rig):
+            keeper = rig.env.keeper
+            plain = keeper.ask
+
+            def ask(command, *more):
+                got = plain(command, *more)
+                if tuple(command) == ("get_property", "playlist/0/id") and "refused" not in rig.env.seen:
+                    rig.env.seen.append("refused")
+                    return "refused", "property unavailable"
+                return got
+            keeper.ask = ask
+            self.load_into_dump(rig)
+        rig, record = self.run_with(before_dump=refuse_the_id_read)
+        self.assertIn("refused", rig.env.seen)
+        self.assert_renamed(rig, record)
+
+    def test_no_load_keeps_the_channel_s_name(self):
+        rig = Rig(self)
+        rig.recording()
+        rig.ticks(1)
+        record = rig.stop()["record"]
+        self.assertEqual(record["reason"], "stopped")
+        self.assertEqual(helper.record_name_read(record["file"])["channel"], helper.record_name_part(CHANNEL_NAME))
+        self.assertEqual(rig.files(), [record["file"]])
+
+    def test_a_name_that_is_taken_takes_the_next_counter_and_nothing_is_replaced(self):
+        made = {}
+
+        def take(rig):
+            name = self.bare(rig.record()["file"])
+            with open(os.path.join(rig.folder, name), "wb") as handle:
+                handle.write(b"theirs")
+            made["name"] = name
+        rig, record = self.run_with(before_dump=lambda rig: self.load_into_dump(rig, take))
+        self.assertEqual(helper.record_name_read(record["file"])["counter"], 2)
+        self.assertEqual(helper.record_name_read(record["file"])["channel"], "")
+        with open(os.path.join(rig.folder, made["name"]), "rb") as handle:
+            self.assertEqual(handle.read(), b"theirs")
+        self.assertEqual(sorted(rig.files()), sorted([made["name"], record["file"]]))
+
+    def test_a_rename_that_cannot_be_made_keeps_the_name_and_marks_the_record(self):
+        made = []
+
+        def take_all(rig):
+            found = helper.record_name_read(rig.record()["file"])
+            for counter in range(1, helper.RECORD_NAME_COUNTER_MAX + 1):
+                name = helper.record_file_name(found["when"], "", counter)
+                with open(os.path.join(rig.folder, name), "wb") as handle:
+                    handle.write(b"x")
+                made.append(name)
+        rig, record = self.run_with(before_dump=lambda rig: self.load_into_dump(rig, take_all))
+        self.assertEqual((record["reason"], record["renameFailed"]), ("channel_changed", True))
+        self.assertEqual(helper.record_name_read(record["file"])["channel"], helper.record_name_part(CHANNEL_NAME))
+        self.assertGreater(os.path.getsize(os.path.join(rig.folder, record["file"])), 0)
+        self.assertEqual(sorted(rig.files()), sorted(made + [record["file"]]))
+        view = helper.record_view(rig.sock, rig.record(), rig.env)
+        self.assertIs(view["renameFailed"], True)
+
+    def test_a_file_with_no_byte_is_still_removed(self):
+        # The load lands before the dump and the clock stands: the new
+        # entry's dump has written nothing at the keeper's stop.
+        rig, record = self.run_with(before_dump=lambda rig: rig.load())
+        self.assertEqual((record["reason"], record["bytes"]), ("channel_changed", 0))
+        self.assertEqual(rig.files(), [])
+        self.assertNotIn("renameFailed", record)
+
+
+class KeeperRefusedIdTest(unittest.TestCase):
+    """J1077 (BR2-3): after a refusal line the keeper reads the entry id
+    once: a changed id is `channel_changed`, the same id `start_failed`,
+    `dump_refused`; a refusal of a running dump with a changed id is
+    `channel_changed` too, else `tracks_changed`."""
+
+    def test_a_refused_start_reads_the_id_once(self):
+        for load, word, detail in ((True, "channel_changed", None), (False, "start_failed", "dump_refused")):
+            with self.subTest(load=load):
+                rig = Rig(self)
+
+                def act(rig=rig, load=load):
+                    rig.lever("refuse-dump")
+                    if load:
+                        rig.load()
+                rig.env.once("keeper:before-dump", act)
+                rig.start()
+                record = rig.finish() if not rig.env.party.done else rig.record()
+                self.assertEqual((record["state"], record["reason"], record.get("detail")), ("ended", word, detail))
+                self.assertEqual(rig.files(), [])
+
+    def test_a_dump_sent_inside_a_loads_window_is_refused_and_read_as_a_changed_channel(self):
+        # K51 at 0 and 5 ms (BR2-3, J1082 (a)): another client's load lands
+        # after the keeper's id read and the dump reaches the player before
+        # the new file has started; the player refuses it, nothing is
+        # written, and the id read once after the refusal names the change.
+        rig = Rig(self)
+        seen = {}
+        rig.env.once("keeper:before-dump", rig.load)
+        rig.env.once("keeper:dump-sent", lambda: seen.update(running=rig.stub.dump is not None))
+        # Time for a dump that ran to write whole blocks before the ending.
+        rig.env.once("keeper:ending", lambda: rig.clock.tick(5.0))
+        rig.start()
+        record = rig.finish() if not rig.env.party.done else rig.record()
+        self.assertEqual(seen, {"running": False})
+        self.assertEqual((record["state"], record["reason"], record.get("detail")), ("ended", "channel_changed", None))
+        self.assertEqual(record["bytes"], 0)
+        self.assertEqual(rig.files(), [])
+
+    def test_a_refused_start_whose_id_reads_the_same_is_a_refused_dump_even_when_the_load_came_first(self):
+        # The refusal line read with no load at all: the id read once is the
+        # same, so the word stays the start's own.
+        rig = Rig(self)
+        rig.lever("refuse-dump")
+        rig.start()
+        record = rig.finish() if not rig.env.party.done else rig.record()
+        self.assertEqual((record["reason"], record.get("detail")), ("start_failed", "dump_refused"))
+
+    def test_a_refusal_read_after_step_6_before_any_byte_is_the_start_s(self):
+        # J1103 (BH2c-1, K44's dump_refused at the real player): the refusal
+        # line is read only after step 6's exchange, so the keeper has gone
+        # on to its tick; no byte was written and the recording never
+        # started, so the word is the start's -- or a changed channel when
+        # the id read once after the refusal names another entry.
+        for load, word, detail in ((False, "start_failed", "dump_refused"), (True, "channel_changed", None)):
+            with self.subTest(load=load):
+                rig = Rig(self)
+                late = {}
+
+                def refuse(rig=rig):
+                    rig.lever("refuse-dump")
+
+                def read_it_late(rig=rig):
+                    keeper = rig.env.keeper
+                    plain = keeper.client.take_answer
+
+                    def take(request_id):
+                        if request_id == keeper.dump_id and not late:
+                            late["held"] = True             # its line not yet read
+                            return None
+                        return plain(request_id)
+                    keeper.client.take_answer = take
+                rig.env.once("keeper:before-dump", refuse)
+                rig.env.once("keeper:dump-sent", read_it_late)
+                if load:
+                    # After step 6's id read, before the refusal is read.
+                    rig.env.once("keeper:started", rig.load)
+                rig.start()
+                record = rig.finish() if not rig.env.party.done else rig.record()
+                self.assertEqual(late, {"held": True})
+                self.assertIn("keeper:started", rig.env.seen)              # it went on to the tick
+                self.assertEqual((record["state"], record["reason"], record.get("detail")), ("ended", word, detail))
+                self.assertEqual((record["bytes"], rig.files()), (0, []))
+
+    def test_a_running_dump_refused_after_a_load_is_a_changed_channel(self):
+        rig = Rig(self)
+        rig.recording()
+        rig.ticks(1)
+        with rig.stub.lock:
+            rig.stub.entry_id += 1                  # a new entry, its lines not yet sent
+        rig.lever("track")
+        record = rig.finish()
+        self.assertEqual(record["reason"], "channel_changed")
+        rig = Rig(self)
+        rig.recording()
+        rig.ticks(1)
+        rig.lever("track")
+        self.assertEqual(rig.finish()["reason"], "tracks_changed")
+
+
 class KeeperLastLookTest(unittest.TestCase):
     """J1050: the keeper looks for an intent once more directly before it
     sends the dump. The user's stop with no load after it passes the id
@@ -3112,6 +3689,144 @@ class KeeperLastLookTest(unittest.TestCase):
                     self.assertEqual(record["bytes"], os.stat(os.path.join(rig.folder, files[0])).st_size)
                 else:
                     self.assertEqual((rig.files(), record["bytes"]), ([], 0))    # empty: removed
+
+
+class NoDataMarkTest(unittest.TestCase):
+    """J1107 and J1108 through the shipping tick, the cache state scripted
+    per tick (verify-files' j1078.py shape): the mark only once no data has
+    lasted RECORD_NO_DATA_MARK_S, and the cache's end moves only past the
+    highest end seen since the dump began."""
+
+    def run_script(self, script, ticks):
+        rig = Rig(self)
+        rig.recording(max_seconds=7200)
+        rig.lever("write-fail")
+        keeper = rig.env.keeper
+        plain = keeper.ask
+        now = {"k": 0}
+
+        def at_tick():
+            now["k"] += 1
+            now["s"] = script(now["k"])
+        def ask(command, *rest):
+            s = now.get("s")
+            if s is not None and tuple(command) == ("get_property", "pause"):
+                return "ok", False
+            if s is not None and tuple(command) == ("get_property", "demuxer-cache-state"):
+                return "ok", {"cache-end": s["end"], "underrun": s["underrun"], "raw-input-rate": 500000,
+                              "seekable-ranges": [{"start": 0.0, "end": s["end"]}]}
+            return plain(command, *rest)
+        keeper.ask = ask
+        rig.env.script["keeper:tick"] = at_tick
+        # The hook opens a tick; its record is written at the tick's end,
+        # so the record read at tick k+1's hook is tick k's.
+        marks = []
+        rig.env.party.run_until("keeper:tick", "done")
+        for _ in range(ticks):
+            rig.env.party.run_until("keeper:tick", "done")
+            if rig.env.party.done:
+                break
+            marks.append(bool(rig.record()["noData"]))
+        reason = rig.record()["reason"] if rig.env.party.done else None
+        if not rig.env.party.done:
+            rig.stop()
+        return marks, reason
+
+    def test_a_live_edge_s_quiet_ticks_between_segments_raise_no_mark(self):
+        # 10 s segments at the live edge: every other tick reads no data
+        # (the end stands, `underrun` true), never two in a row.
+        def edge(k):
+            return {"end": 10000.0 + 10 * (k // 2), "underrun": k % 2 == 1}
+        marks, reason = self.run_script(edge, 14)
+        self.assertEqual((any(marks), reason), (False, None), marks)
+
+    def test_an_end_that_jitters_under_its_highest_is_not_movement(self):
+        # mpv's HLS cache end jittered 23.984 <-> 23.88 in a stall's first
+        # seconds (CR-7): the jitter under the highest end is no data, so
+        # the mark comes at the third such tick, not three ticks after the
+        # jitter stops.
+        # Tick 1 moves the end to its highest; ticks 2 on stand under it,
+        # jittering, `underrun` true: no data from tick 2, the mark at 4.
+        ends = [10024.0, 10023.88, 10023.984, 10023.88, 10023.984, 10023.88, 10023.984]
+
+        def jitter(k):
+            return {"end": ends[min(k, len(ends)) - 1], "underrun": k > 1}
+        marks, reason = self.run_script(jitter, 6)
+        self.assertEqual(marks, [False, False, False, True, True, True], marks)
+
+
+class OpeningFileTest(unittest.TestCase):
+    """J1106 (BH2b-1): while the player answers the cache state with an
+    error (a file still opening: about 25 ms of `property unavailable` in a
+    load, K50; the stub's load window, J1082 (a)), the start verb asks
+    again inside RECORD_CHECKS_S. Past the bound: `not_playing` ("Nothing
+    is playing.") when there is no playback position, `cannot_record`
+    otherwise."""
+
+    def zap_now(self, rig, window=None, startup=None):
+        if window is not None:
+            rig.lever("load-window %s %s" % (window, window))
+        if startup is not None:
+            rig.stub.startup_s = startup
+        rig.play(seconds=0.0)
+        self.assertEqual(rig.stub.get("demuxer-cache-state"), (None, "property unavailable"))
+
+    def test_a_start_inside_a_load_s_cache_window_waits_it_out_and_records(self):
+        rig = Rig(self)
+        self.zap_now(rig)
+        # The keeper's own start (an exec, a connection, the build gate)
+        # takes far longer than the load's 50 ms refusal window at mpv; the
+        # rig's stepped clock is moved over it before the dump is sent.
+        rig.env.once("keeper:handed", lambda: rig.clock.tick(rig.stub.load_window_s))
+        reply = rig.start()
+        self.assertEqual(reply["state"], "recording", reply)
+        self.assertEqual(rig.stop()["record"]["reason"], "stopped")
+
+    def test_a_window_longer_than_the_bound_refuses_by_the_playback_position(self):
+        for startup, code in ((None, "cannot_record"), (30.0, "not_playing")):
+            with self.subTest(code=code):
+                rig = Rig(self)
+                self.zap_now(rig, window=5.0, startup=startup)
+                begun = rig.clock.now
+                with self.assertRaises(helper.HelperError) as caught:
+                    rig.start()
+                self.assertEqual(caught.exception.code, code)
+                self.assertEqual(helper.record_refusal_sentence(code),
+                                 {"cannot_record": "This channel cannot be recorded.",
+                                  "not_playing": "Nothing is playing."}[code])
+                # Asked again until the bound (the rig charges a read that
+                # ends at its deadline unanswered that deadline as well).
+                self.assertTrue(rig.clock.now - begun >= helper.RECORD_CHECKS_S - helper.RECORD_CHECKS_AGAIN_S,
+                                rig.clock.now - begun)
+                self.assertEqual((rig.files(), rig.record()), ([], None))
+
+    def test_the_checks_ask_only_the_cache_state_and_the_position_again(self):
+        clock = [10.0]
+        asked = []
+
+        class Env:
+            def monotonic(self):
+                return clock[0]
+
+            def sleep(self, seconds):
+                clock[0] += seconds
+
+        class Client:
+            timeout = 1.0
+
+            def try_command(self, *command):
+                asked.append(command[1])
+                if command[1] == "demuxer-cache-state":
+                    if asked.count(command[1]) < 4:
+                        return False, None
+                    return True, {"seekable-ranges": [{"start": 0.0, "end": 9.0}], "fw-bytes": 3}
+                return True, {helper.USER_DATA_STASH: {"id": CHANNEL_ID, "entryId": 2, "name": "N"},
+                              "idle-active": False, "pause": False, "time-pos": 9.5, "playlist/0/id": 2}[command[1]]
+
+        checks = helper.record_start_checks(Client(), CHANNEL_ID, Env())
+        self.assertEqual((checks["entry"], checks["forward"]), (2, 3))
+        self.assertEqual(asked[6:], ["time-pos", "demuxer-cache-state"] * 3)
+        self.assertAlmostEqual(clock[0] - 10.0, 3 * helper.RECORD_CHECKS_AGAIN_S)
 
 
 class PathCheckTest(unittest.TestCase):

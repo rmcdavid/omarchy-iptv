@@ -1100,12 +1100,69 @@ class RecordEnv:
         return record_spawn_keeper(sock_path, limits, environ, lock_fd, folder_fd, file_fd)
 
 
+# The hand-over line's bound (2.2, J1075): as long as the longest line the
+# start verb can write, JSON's escapes counted, and never RECORD_INTENT_BYTES
+# (a 196-byte base made the keeper read a cut line and every start end
+# `start_failed`, `no_keeper`: BR1-1). json.dumps writes every character
+# outside ASCII as \uXXXX, and one outside the BMP as two, so a byte of
+# UTF-8 costs at most three bytes of the line (a 2-byte character, 6; a
+# 4-byte one, 12), a `"` or a `\` two, and a code point at most twelve.
+# - the path: the recordings folder, at most the setting's RECORD_DIR_BYTES
+#   with `/` and RECORD_SUBDIR (1,037 bytes), `/` and a name of at most
+#   RECORD_NAME_BYTES: 1,150 bytes, so 3,450 and its quotes;
+# - the folder as shown: at most 1,037 bytes, so 3,111 and its quotes;
+# - the channel's name as shown: M3U_MAX_NAME (512) code points, so 6,144
+#   and its quotes;
+# - the hash, 64 hex digits; the token, 32; device and inode, at most 20
+#   digits each (an unsigned 64-bit number); the entry id, at most 20
+#   characters (a signed 64-bit number);
+# - the keys and their punctuation, RECORD_HAND_SKELETON.
+# Sum: 69 + 3,452 + 3,113 + 6,146 + 66 + 34 + 60 = 12,940 bytes. A start
+# whose line would pass it -- a recordings folder whose real path is longer
+# than the setting allows, reached through a link, or a channel's name past
+# its share -- is refused before any file is made (record_hand_refusal).
+RECORD_HAND_SKELETON = '{"path":,"dev":,"ino":,"entryId":,"name":,"hash":,"folder":,"token":}'
+RECORD_HAND_FOLDER_BYTES = RECORD_DIR_BYTES + 1 + len(RECORD_SUBDIR)
+RECORD_HAND_PATH_BYTES = RECORD_HAND_FOLDER_BYTES + 1 + RECORD_NAME_BYTES
+RECORD_HAND_NAME_POINTS = M3U_MAX_NAME
+RECORD_HAND_NUMBER_CHARS = 20
+RECORD_HAND_BYTES = (len(RECORD_HAND_SKELETON) + (3 * RECORD_HAND_PATH_BYTES + 2) + (3 * RECORD_HAND_FOLDER_BYTES + 2)
+                     + (12 * RECORD_HAND_NAME_POINTS + 2) + (64 + 2) + (2 * RECORD_TOKEN_BYTES + 2)
+                     + 3 * RECORD_HAND_NUMBER_CHARS)
+
+
+def record_hand_line(hand: dict[str, Any]) -> bytes:
+    """The hand-over line the start verb writes, its newline included."""
+    return (json.dumps(hand, separators=(",", ":")) + "\n").encode("utf-8")
+
+
+def record_hand_refusal(folder_path: str, shown: str, name: str) -> str | None:
+    """Whether a start into the recordings folder `folder_path` (its real
+    path), shown as `shown`, for the channel's name `name` as the record
+    holds it, could write a hand-over line longer than RECORD_HAND_BYTES:
+    the line is measured with the longest name the rule can make and the
+    longest numbers, before any name is chosen or file made. -> None, or
+    the refusal's word: `folder_unusable` when the folder alone passes its
+    share, `cannot_record` when the line passes the bound for its name."""
+    worst_name = chr(0xE9) * (RECORD_NAME_BYTES // 2)
+    path = folder_path.rstrip("/") + "/" + worst_name
+    if (len(json.dumps(path)) > 3 * RECORD_HAND_PATH_BYTES + 2
+            or len(json.dumps(shown)) > 3 * RECORD_HAND_FOLDER_BYTES + 2):
+        return "folder_unusable"
+    hand = {"path": path, "dev": 2 ** 64 - 1, "ino": 2 ** 64 - 1, "entryId": -(2 ** 63), "name": name,
+            "hash": "0" * 64, "folder": shown, "token": "0" * (2 * RECORD_TOKEN_BYTES)}
+    if len(record_hand_line(hand)) - 1 > RECORD_HAND_BYTES:
+        return "cannot_record"
+    return None
+
+
 def record_pipe_line(fd: int, seconds: float) -> bytes | None:
     """RecordEnv.read_line. Read a byte at a time, so nothing past the
-    line's end is taken from the pipe; a line is short (a pid, a word)."""
+    line's end is taken from the pipe: a pid line, a word, or the hand-over
+    line, which is read up to RECORD_HAND_BYTES (J1075)."""
     deadline = time.monotonic() + seconds
     line = b""
-    while len(line) < RECORD_INTENT_BYTES:
+    while len(line) < RECORD_HAND_BYTES:
         # A bound already spent is still one look: what is there is read.
         remaining = max(0.0, deadline - time.monotonic())
         try:
@@ -1234,11 +1291,15 @@ def record_stamp_age(record: dict[str, Any], env: Any) -> float:
 
 
 RECORD_VIEW_FIELDS = ("state", "token", "file", "folder", "startedAt", "seconds", "bytes", "unsettled",
-                      "waiting", "noData", "gap", "unanswered", "reason", "detail")
+                      "waiting", "noData", "gap", "unanswered", "reason", "detail", "maxSeconds", "maxBytes",
+                      "renameFailed")
 
 
-RECORD_VIEW_NUMBERS = ("startedAt", "seconds", "bytes")
-RECORD_VIEW_MARKS = ("unsettled", "waiting", "noData", "gap", "unanswered")
+# `maxSeconds` and `maxBytes` are the bounds the recording was started with,
+# as its keeper holds them (J1079): the card's limit phrase reads these, not
+# the settings of the moment it is read.
+RECORD_VIEW_NUMBERS = ("startedAt", "seconds", "bytes", "maxSeconds", "maxBytes")
+RECORD_VIEW_MARKS = ("unsettled", "waiting", "noData", "gap", "unanswered", "renameFailed")
 
 
 def record_view_value(key: str, value: Any) -> Any:
@@ -1844,20 +1905,34 @@ def record_path_ok(path: Any) -> bool:
 
 
 def record_dump_start(position: Any, cache: Any) -> float | None:
-    """Where a dump starts (J986): max(range start, position -
-    RECORD_BACK_S), in the seekable range that holds the position; None
-    when no range holds it, which is the one precondition (J991)."""
-    if isinstance(position, bool) or not isinstance(position, (int, float)) or not isinstance(cache, dict):
+    """Where a dump starts (J986, J1073), for the start verb's check and
+    the keeper's own reading alike: in the seekable range that holds the
+    position, or else in the last range that starts at or before it --
+    at the live edge mpv's last range ENDS BEHIND the picture (measured by
+    the record rig: 0.08 to 1.08 s) -- the position less RECORD_BACK_S, not
+    below that range's start and not past its end. None only when there is
+    no usable range at all, or the position is before every range, which is
+    the one precondition (J991)."""
+    if (isinstance(position, bool) or not isinstance(position, (int, float)) or not isinstance(cache, dict)
+            or not math.isfinite(position)):
         return None
     ranges = cache.get("seekable-ranges")
+    below: tuple[float, float] | None = None
     for found in ranges if isinstance(ranges, list) else []:
         if not isinstance(found, dict):
             continue
         low, high = found.get("start"), found.get("end")
-        if (isinstance(low, (int, float)) and isinstance(high, (int, float)) and not isinstance(low, bool)
-                and not isinstance(high, bool) and low <= position <= high):
+        if (isinstance(low, bool) or isinstance(high, bool) or not isinstance(low, (int, float))
+                or not isinstance(high, (int, float)) or not math.isfinite(low) or not math.isfinite(high)
+                or high < low):
+            continue
+        if low <= position <= high:
             return max(float(low), float(position) - RECORD_BACK_S)
-    return None
+        if low <= position and (below is None or low >= below[0]):
+            below = (float(low), float(high))
+    if below is None:
+        return None
+    return min(max(below[0], float(position) - RECORD_BACK_S), below[1])
 
 
 def record_owed_seconds(rate: Any, low: float, high: float) -> float:
@@ -1869,23 +1944,42 @@ def record_owed_seconds(rate: Any, low: float, high: float) -> float:
     return float(min(max(RECORD_BLOCKS_OWED * RECORD_BLOCK_BYTES / float(rate), low), high))
 
 
-def record_tick_reading(pause: Any, rate: Any, moved: bool, grew: bool) -> str:
-    """What one tick's four reads say (2.9's table): "recording" when the
+def record_tick_reading(pause: Any, rate: Any, moved: bool, grew: bool, underrun: Any = False) -> str:
+    """What one tick's reads say (2.9's table, J1078): "recording" when the
     file grew; "stall" when a rate is reported, the cache's end moves and
-    the file stands, unpaused; "waiting" when nothing is read and nothing
-    moves WHILE `pause` is true; "no_data" when the same is read unpaused;
-    "" for every other combination, which runs no clock."""
+    the file stands, unpaused; "waiting" when no rate is reported and
+    nothing moves WHILE `pause` is true; "no_data" when, unpaused, the
+    cache's end has not moved since the last answered tick and either no
+    rate is reported or the cache reads `underrun` true -- mpv 0.42 holds
+    its last `raw-input-rate` through a provider's stall (one value for
+    170 s, measured by the record rig), so the rate alone never says it;
+    "" for every other combination, which runs no clock. A cache state that
+    cannot be read never comes here (J1029)."""
     reported = not isinstance(rate, bool) and isinstance(rate, (int, float)) and rate > 0
     if grew:
         return "recording"
     if reported and moved and pause is False:
         return "stall"
-    if not reported and not moved:
-        if pause is True:
+    if not moved:
+        if pause is True and not reported:
             return "waiting"
-        if pause is False:
+        if pause is False and (not reported or underrun is True):
             return "no_data"
     return ""
+
+
+def record_end_passed(end: Any, high: Any) -> tuple[bool, Any]:
+    """J1108: whether a tick's cache end MOVED -- passed the highest end
+    seen for the entry since the dump began (`high`) -- and the highest
+    end after it. A jitter back and forth under that end (mpv's HLS cache
+    end, 23.984 then 23.88, in a stall's first seconds) and a jump back
+    are not movement; an end that is no number moves nothing."""
+    number = not isinstance(end, bool) and isinstance(end, (int, float)) and end == end
+    if not number:
+        return False, high
+    if high is None or end > high:
+        return True, end
+    return False, high
 
 
 RECORD_END_FILE_WORDS = {"eof": "stream_ended", "error": "stream_failed", "quit": "player_quit"}
@@ -1938,6 +2032,7 @@ class RecordKeeper:
         self.first_s = 0.0
         self.stall_s = 0.0
         self.nodata_s = 0.0
+        self.rename = False
 
     # ---- the player
 
@@ -1966,7 +2061,7 @@ class RecordKeeper:
             if found is None:
                 self.closed = True
                 return "closed", None
-            self.events.extend(found)
+            self.heard(found)
 
     def hung_up(self) -> None:
         """A write found the connection closed: what the player wrote
@@ -1978,7 +2073,7 @@ class RecordKeeper:
             if found is None or (not found and time.monotonic() >= deadline):
                 self.closed = True
             else:
-                self.events.extend(found)
+                self.heard(found)
 
     def pull(self, seconds: float) -> None:
         """Wait on the player's socket for at most `seconds`."""
@@ -1988,7 +2083,25 @@ class RecordKeeper:
         if found is None:
             self.closed = True
         else:
-            self.events.extend(found)
+            self.heard(found)
+
+    def outlived(self, found: dict[str, Any]) -> bool:
+        """J1102: `found` is a `start-file` of an entry other than the one
+        read before the dump, read while the dump's own reply has not
+        arrived -- the dump outlived the new entry's start, so its bytes
+        are the new channel's (K51: 127 of 127 kept files held only it)."""
+        return (found.get("event") == "start-file" and found.get("playlist_entry_id") != self.entry
+                and self.dump_id is not None and self.dump_id in self.client.posted)
+
+    def heard(self, found: list[dict[str, Any]]) -> None:
+        """Events read from the player, kept in the order they came. The
+        order decides the rename (J1102): a reply read before a line is
+        no longer outstanding when that line is read (MpvIpc.keep_answer
+        takes it off `posted`), wherever the keeper reads it."""
+        for event in found:
+            if self.outlived(event):
+                self.rename = True
+            self.events.append(event)
 
     def take_event(self, name: str) -> dict[str, Any] | None:
         for at, found in enumerate(self.events):
@@ -2104,9 +2217,20 @@ class RecordKeeper:
                    unanswered=self.unanswered, gap=self.gap, waiting=False, noData=False)
         self.env.hook("keeper:ending-written", word=word)
         final, settled, released = record_final_size(self.env, self.size, self.ident, self.player)
+        removed = False
         if not self.recorded and settled and released and final == 0:
-            record_remove_empty(self.folder_fd, self.name, self.ident)
-        self.write(state="ended", bytes=final, unsettled=not settled)
+            removed = record_remove_empty(self.folder_fd, self.name, self.ident)
+        named: dict[str, Any] = {}
+        if self.rename and not removed:
+            # J1076, J1102: a new entry started while the dump ran on, so the
+            # file holds the next channel's bytes: it loses its channel part,
+            # or keeps its name with the record saying so. Never deleted.
+            renamed = self.rename_kept()
+            if renamed is None:
+                named["renameFailed"] = True
+            elif renamed:
+                named["file"] = renamed
+        self.write(state="ended", bytes=final, unsettled=not settled, **named)
         record_intent_remove(self.sock_path, self.token)
         self.say(word, detail)
         self.env.hook("keeper:before-unlock", word=word)
@@ -2114,6 +2238,79 @@ class RecordKeeper:
         self.env.hook("keeper:unlocked", word=word)
         self.show(record_osd_text(word, seconds, final, self.max_seconds, self.max_bytes))
         return EXIT_OK
+
+    def rename_kept(self) -> str | None:
+        """J1076: the kept file's name without its channel part, `IPTV
+        <date> <time>[ (n)].ts`, with J1044's counter, in the same folder.
+        -> the new name; "" when there is nothing to rename (a name with no
+        channel part, or no file of this recording at the name any more);
+        None when the rename could not be made, the old name left as it was.
+
+        Made as a hard link to the new name through the folder's descriptor,
+        then the old name unlinked: link(2) fails with EEXIST when the new
+        name exists, so no file is ever replaced, as the intent file's
+        exclusive creation is made (record_intent_write). Each name is asked
+        for the start verb's device and inode before it is linked or
+        unlinked; a new name that does not mean them is taken back."""
+        read = record_name_read(self.name)
+        if read is None or not read["channel"]:
+            return ""
+        fd = self.folder_fd
+
+        def means_ours(name: str) -> bool:
+            try:
+                found = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            except OSError:
+                return False
+            return stat.S_ISREG(found.st_mode) and (found.st_dev, found.st_ino) == self.ident
+
+        if not means_ours(self.name):
+            return ""
+        for counter in range(1, RECORD_NAME_COUNTER_MAX + 1):
+            try:
+                candidate = record_file_name(read["when"], "", counter)
+            except ValueError:
+                return None
+            try:
+                os.link(self.name, candidate, src_dir_fd=fd, dst_dir_fd=fd, follow_symlinks=False)
+            except FileExistsError:
+                continue
+            except OSError:
+                return None
+            if not means_ours(candidate) or not means_ours(self.name):
+                try:
+                    if means_ours(candidate):
+                        os.unlink(candidate, dir_fd=fd)
+                except OSError:
+                    pass
+                return None
+            try:
+                os.unlink(self.name, dir_fd=fd)
+            except OSError:
+                try:
+                    os.unlink(candidate, dir_fd=fd)
+                except OSError:
+                    pass
+                return None
+            self.env.hook("keeper:renamed", file=candidate)
+            self.name = candidate
+            self.path = os.path.join(os.path.dirname(self.path), candidate)
+            return candidate
+        return None
+
+    def entry_changed(self) -> bool:
+        """J1077: after a refusal line, the entry id read once."""
+        state, entry = self.ask(("get_property", "playlist/0/id"))
+        return state == "ok" and entry is not None and entry != self.entry
+
+    def stalled(self) -> str:
+        """J1105 (BH2b-2): the word at the stall's bound. One `aid` read:
+        mpv holds the dump while no audio track is selected (K19), so a
+        file that stood because another client set the audio track off is
+        `tracks_changed`; anything else, a read that does not answer
+        included, is `write_failed`."""
+        state, aid = self.ask(("get_property", "aid"))
+        return "tracks_changed" if state == "ok" and (aid is False or aid == "no") else "write_failed"
 
     def own(self, word: str, detail: str | None = None) -> int:
         """An ending for a reason of the keeper's own (2.8, 1): the look
@@ -2165,6 +2362,15 @@ class RecordKeeper:
         if ordered:
             return self.end(ordered, look=False)
         if refused:
+            # J1077: a refused dump whose entry has changed is a change of
+            # channel, whenever its refusal line is read.
+            if self.entry_changed():
+                return self.end("channel_changed", look=False)
+            # J1103: a refusal before the recording has started (no byte,
+            # never `recording`) is the start's, whenever its line arrives;
+            # a running dump's refusal is a change of tracks.
+            if not self.recorded and not self.size():
+                return self.end(RECORD_REASON_DETAILED, "dump_refused", look=False)
             return self.end("tracks_changed", look=False)
         return self.end(self.observe(), look=False)
 
@@ -2274,7 +2480,7 @@ class RecordKeeper:
         start = record_dump_start(position[1] if position[0] == "ok" else None, cache[1] if cache[0] == "ok" else None)
         if start is None:
             return self.end(failed, "no_range")
-        self.last_end = cache[1].get("cache-end")
+        self.last_end = record_end_passed(cache[1].get("cache-end"), None)[1]
         # 5. the dump, RECORD_BACK_S back (J986), once the path is asked
         # again directly before it is sent (J1041): nothing was started.
         self.env.hook("keeper:before-dump")
@@ -2294,6 +2500,9 @@ class RecordKeeper:
             self.dump_id = None
             return self.end(failed, "no_player")
         self.dump_over = False
+        # J1102: a new entry's `start-file` read before the send and not yet
+        # looked at is read before the dump's reply too.
+        self.rename = any(self.outlived(found) for found in self.events)
         self.sent_mono = self.tick_mono = self.env.monotonic()
         self.sent_boot = self.env.boottime()
         self.env.hook("keeper:dump-sent")
@@ -2301,8 +2510,13 @@ class RecordKeeper:
         # send -- the entry id again, then an intent (J1007, J1008).
         entry = self.ask(("get_property", "playlist/0/id"))
         answer = self.client.take_answer(self.dump_id)
+        # J1102: this read decides the word only; the rename is decided by
+        # the order of the lines (outlived, heard).
         if answer is not None and answer.get("error") != "success":
             self.dump_over = True
+            # J1077: after the refusal line the entry id is read once.
+            if self.entry_changed():
+                return self.end("channel_changed")             # with its look (J1042)
             return self.end(failed, "dump_refused")
         if answer is not None:
             # A dump that is already over: the loop reads this reply.
@@ -2409,7 +2623,7 @@ class RecordKeeper:
                 # A bound is judged only at a tick whose reading ran its
                 # clock (J1045).
                 if self.stall_s >= RECORD_STALL_MAX_S:
-                    return self.own("write_failed")
+                    return self.own(self.stalled())
             else:
                 self.first_s += elapsed
                 if self.first_s >= RECORD_FIRST_BYTES_MAX_S:
@@ -2417,8 +2631,10 @@ class RecordKeeper:
         else:
             rate = cache[1].get("raw-input-rate")
             end = cache[1].get("cache-end")
-            reading = record_tick_reading(pause[1], rate, end != self.last_end, size > self.last_size)
-            self.last_end = end
+            # `last_end` is the highest end seen since the dump began (J1108).
+            moved, self.last_end = record_end_passed(end, self.last_end)
+            reading = record_tick_reading(pause[1], rate, moved, size > self.last_size,
+                                          cache[1].get("underrun"))
             # A bound is judged only at a tick whose reading ran its clock
             # (J1045): a pause, or a tick with another reading, ends nothing
             # on an older sum, whatever rate this tick reports.
@@ -2441,7 +2657,7 @@ class RecordKeeper:
                     rate, RECORD_FIRST_BYTES_MIN_S, RECORD_FIRST_BYTES_MAX_S):
                 return self.own(RECORD_REASON_DETAILED, "no_bytes")
             if stall_ran and self.stall_s >= record_owed_seconds(rate, RECORD_STALL_MIN_S, RECORD_STALL_MAX_S):
-                return self.own("write_failed")
+                return self.own(self.stalled())
             if reading == "no_data" and self.nodata_s >= RECORD_NO_DATA_S:
                 return self.own("no_data")
         # J1059: a tick whose asks went unanswered judged no growth, so it
@@ -2451,7 +2667,9 @@ class RecordKeeper:
         self.last_size = min(self.last_size, size) if silent else size
         if not self.same_file():
             return self.own("file_gone")
-        self.write(seconds=seconds, bytes=size, waiting=reading == "waiting", noData=reading == "no_data",
+        # J1107: the mark only once no data has lasted RECORD_NO_DATA_MARK_S.
+        self.write(seconds=seconds, bytes=size, waiting=reading == "waiting",
+                   noData=reading == "no_data" and self.nodata_s >= RECORD_NO_DATA_MARK_S,
                    gap=self.gap, unanswered=self.unanswered)
         return None
 
@@ -2544,7 +2762,7 @@ def record_space_fd(path: str) -> int:
             probe = above
 
 
-def record_start_checks(client: Any, channel_id: str) -> dict[str, Any]:
+def record_start_checks(client: Any, channel_id: str, env: Any = None) -> dict[str, Any]:
     """The start verb's step 4: reads only, inside RECORD_CHECKS_S
     together. -> {"entry", "forward", "name"}; the refusals `changed`,
     `not_playing` and `cannot_record` (J991). `changed` also unless the
@@ -2555,20 +2773,44 @@ def record_start_checks(client: Any, channel_id: str) -> dict[str, Any]:
     the id handed over, idle or not; then `not_playing` for an idle player
     or no usable entry id; then `changed` for an entry id that is not the
     stash's; then `cannot_record` (J1047). Once RECORD_CHECKS_S has passed no further read is sent, and each read
-    not sent answers as an unanswered read does (J1037)."""
-    end = time.monotonic() + RECORD_CHECKS_S
+    not sent answers as an unanswered read does (J1037).
+
+    J1106 (BH2b-1): a cache state the player ANSWERS with an error -- a file
+    still opening reads `property unavailable` for about 25 ms (K50) -- is
+    asked again, with the playback position, every RECORD_CHECKS_AGAIN_S
+    inside the same bound. Past the bound a cache state that still answers
+    so is `not_playing` when there is no playback position, `cannot_record`
+    otherwise. `env` gives the clock and the wait (RecordEnv)."""
+    now = env.monotonic if env is not None else time.monotonic
+    end = now() + RECORD_CHECKS_S
     found: dict[str, Any] = {}
-    for name in (USER_DATA_STASH, "idle-active", "pause", "time-pos", "demuxer-cache-state", "playlist/0/id"):
-        found[name] = None
-        left = end - time.monotonic()
+    refused: dict[str, bool] = {}
+
+    def read(name: str) -> None:
+        # A read not sent, or not answered, leaves what an earlier read of
+        # the same name answered (none before the first: J1037's unanswered).
+        found.setdefault(name, None)
+        refused.setdefault(name, False)
+        left = end - now()
         if left <= 0:
-            continue
+            return
         client.timeout = left
         try:
             ok, data = client.try_command("get_property", name)
         except HelperError:
-            ok, data = False, None
+            return
         found[name] = data if ok else None
+        refused[name] = not ok
+
+    for name in (USER_DATA_STASH, "idle-active", "pause", "time-pos", "demuxer-cache-state", "playlist/0/id"):
+        read(name)
+    while refused["demuxer-cache-state"] and now() + RECORD_CHECKS_AGAIN_S < end:
+        if env is not None:
+            env.sleep(RECORD_CHECKS_AGAIN_S)
+        else:
+            time.sleep(RECORD_CHECKS_AGAIN_S)
+        read("time-pos")
+        read("demuxer-cache-state")
     stash = found[USER_DATA_STASH] if isinstance(found[USER_DATA_STASH], dict) else {}
     if not channel_id or stash.get("id") != channel_id:
         raise record_refused("changed")
@@ -2579,6 +2821,8 @@ def record_start_checks(client: Any, channel_id: str) -> dict[str, Any]:
     if isinstance(named, bool) or not isinstance(named, int) or named != entry:
         raise record_refused("changed")
     cache = found["demuxer-cache-state"]
+    if refused["demuxer-cache-state"] and found["time-pos"] is None:
+        raise record_refused("not_playing")
     if record_dump_start(found["time-pos"], cache) is None:
         raise record_refused("cannot_record")
     forward = cache.get("fw-bytes")
@@ -2644,7 +2888,7 @@ def record_start(args: argparse.Namespace, env: Any = None, verb: str = "start")
         player = (peer, env.start_time(peer)) if peer > 0 else None
         # 4. the reads.
         try:
-            checks = record_start_checks(client, str(args.id or ""))
+            checks = record_start_checks(client, str(args.id or ""), env)
         except HelperError as refusal:
             raise refuse(refusal.code) from None
         # 5. the folder and its free space.
@@ -2662,6 +2906,12 @@ def record_start(args: argparse.Namespace, env: Any = None, verb: str = "start")
             raise refuse("folder_unusable") from None
         if record_start_space_refused(free, min_free, checks["forward"]):
             raise refuse("disk_low")
+        # J1075: a hand-over line the keeper could not read whole is never
+        # written: refused here, before any folder, record or file is made.
+        too_long = record_hand_refusal(facts["path"], facts["shown"],
+                                       shown_text(str(args.name) if args.name else checks["name"]))
+        if too_long is not None:
+            raise refuse(too_long)
         if not facts.get("baseExists", True):
             # J1044: only the DEFAULT base can be missing here (a typed one
             # is `no_folder` by the rules, and nothing is created for it).
@@ -2699,7 +2949,7 @@ def record_start(args: argparse.Namespace, env: Any = None, verb: str = "start")
             "schema": RECORD_SCHEMA, "build": player_build(), "token": token, "state": "creating",
             "entryId": checks["entry"], "file": "", "folder": facts["shown"],
             "startedAt": env.wall(), "tickAt": env.wall(), "tickMono": env.monotonic(),
-            "seconds": 0, "bytes": 0,
+            "seconds": 0, "bytes": 0, "maxSeconds": max_seconds, "maxBytes": max_bytes,
             "channel": {"name": shown_text(shown), "hash": record_channel_hash(token, str(args.id))},
         }
         swept = False
@@ -2792,7 +3042,7 @@ def record_start(args: argparse.Namespace, env: Any = None, verb: str = "start")
                 "name": record["channel"]["name"], "hash": record["channel"]["hash"], "folder": facts["shown"],
                 "token": token}
         try:
-            os.write(hand_fd, (json.dumps(hand, separators=(",", ":")) + "\n").encode("utf-8"))
+            os.write(hand_fd, record_hand_line(hand))
         except OSError:
             pass
         os.close(hand_fd)

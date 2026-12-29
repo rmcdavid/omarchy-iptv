@@ -12,8 +12,8 @@
 # that in a root of its own made by bwrap: the system folders read-only,
 # a fresh /proc of its own pid namespace, a tmpfs /tmp holding the scratch
 # HOME, XDG folders and runtime folder, the tree read-only, and only the
-# recordings base's parent, the media folder and the evidence folder bound
-# writable. Inside `unshare -rn` alone the real root's folders read as the
+# recordings base itself (CR-10), the media folder and the evidence folder
+# bound writable. Inside `unshare -rn` alone the real root's folders read as the
 # overflow uid and the helper's ancestor rule refuses every recordings
 # folder; in the rig's root they read as root's, so the shipping folder
 # rules are asked unchanged. Nothing can leave the namespace, every address
@@ -34,6 +34,8 @@
 # real disk (a filesystem the helper's own allowlist names) and the rig's
 # own: absent, when the rig makes it 0700 with its mark in it, or carrying
 # that mark. A folder of the user's the rig did not make is never written.
+# It is never the real home folder, which the rig reads from
+# OMARCHY_IPTV_HARNESS_REAL_HOME (qa_harness_home moves HOME first, CR-10).
 #
 # A machine without python3, mpv, ffmpeg, ffprobe, gdb, bwrap, unshare, ip,
 # prlimit or journalctl, or one that cannot make a network namespace with a
@@ -46,17 +48,21 @@ case $MODE in
   *) echo "usage: record-scenario.sh check-tree | gen --media <dir> | live --rec-dir <dir> --media <dir> --evidence <dir> [--modes m] [ROW ...]" >&2; exit 2 ;;
 esac
 
-for tool in python3 mpv ffmpeg ffprobe gdb bwrap unshare ip prlimit journalctl mktemp timeout; do
-  command -v "$tool" >/dev/null 2>&1 || { echo "SKIP record-scenario: $tool is not on PATH" >&2; exit $SKIP; }
-done
-ns_why=$(timeout -k 2 10 unshare -rn ip link add d0 type dummy 2>&1) \
-  || { echo "SKIP record-scenario: cannot make a private network namespace with a dummy interface here (${ns_why:-no reason given})" >&2; exit $SKIP; }
 HERE=${BASH_SOURCE[0]%/*}
 [[ $HERE == "${BASH_SOURCE[0]}" ]] && HERE=.
 HERE=$(cd "$HERE" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 RIG=$ROOT/tests/record_rig.py
-[[ -f $RIG ]] || { echo "$RIG is missing" >&2; exit 2; }
+# CR-13: a missing part of the rig is red (exit 2) before any tool is asked
+# for, so a machine that lacks a tool cannot turn it into a skip.
+for part in "$RIG" "$ROOT/scripts/qa-stub-mpv.py" "$ROOT/scripts/qa-lib.sh" "$ROOT/bin/omarchy-iptv"; do
+  [[ -f $part ]] || { echo "${part#"$ROOT"/} is missing" >&2; exit 2; }
+done
+for tool in python3 mpv ffmpeg ffprobe gdb bwrap unshare ip prlimit journalctl mktemp timeout; do
+  command -v "$tool" >/dev/null 2>&1 || { echo "SKIP record-scenario: $tool is not on PATH" >&2; exit $SKIP; }
+done
+ns_why=$(timeout -k 2 10 unshare -rn ip link add d0 type dummy 2>&1) \
+  || { echo "SKIP record-scenario: cannot make a private network namespace with a dummy interface here (${ns_why:-no reason given})" >&2; exit $SKIP; }
 # shellcheck source=scripts/qa-lib.sh
 . "$ROOT/scripts/qa-lib.sh"
 

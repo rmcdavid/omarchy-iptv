@@ -3758,7 +3758,15 @@ if (( record_rc == 0 )); then
   if (( record_n < RECORD_PREFLIGHT_MIN )); then cat "$record_log"; bad "record preflight ran $record_n checks, expected at least $RECORD_PREFLIGHT_MIN"; else ok "record preflight ($record_n checks)"; fi
 elif (( record_rc == 77 )); then
   record_why=$(grep -a '^SKIP' "$record_log" | head -1 | sed 's/^SKIP record-scenario: //')
-  if [[ ${RECORD_PREFLIGHT_SKIP_OK:-0} == 1 ]]; then
+  # CR-13 (J1110): a part of the rig that is missing is red whatever
+  # RECORD_PREFLIGHT_SKIP_OK says; only a machine that lacks a tool skips.
+  record_missing=""
+  for record_part in tests/record_rig.py scripts/qa-stub-mpv.py bin/omarchy-iptv; do
+    [[ -f $ROOT/$record_part ]] || record_missing+=" $record_part"
+  done
+  if [[ -n $record_missing ]]; then
+    bad "record preflight SKIPPED with a part of the rig missing:$record_missing"
+  elif [[ ${RECORD_PREFLIGHT_SKIP_OK:-0} == 1 ]]; then
     printf 'SKIP record preflight (RECORD_PREFLIGHT_SKIP_OK=1): %s\n' "$record_why"
   else
     bad "record preflight SKIPPED, which is not green: $record_why (set RECORD_PREFLIGHT_SKIP_OK=1 to accept a gate that built no rig)"
