@@ -140,6 +140,13 @@ transcripts of tests/fixtures/stub-mpv-ipc.json:
     and stays open, and a later stop answers `success` twice. A write
     that BLOCKS stops the whole player: no reply on any connection until
     it returns, and then every owed reply arrives.
+  * while no audio track is selected (`aid` set to `no`) the running
+    dump's file stands still, at a whole block, and the picture plays on;
+    once a track is selected again it catches up (7,077,888 bytes over 4 s
+    off, then 11,010,048 4 s after `aid` 1), and a stop while it is off
+    writes what was held (6,291,456 bytes while off, 8,489,704 once let
+    go): step r2's K19, mpv 0.42.0 (J1082 (b)). A dump STARTED with no
+    audio track selected was not measured; the stub holds it the same way.
   * while nothing is read (a pause past the forward quota), the cache's
     end, the total and the file stand still and `raw-input-rate` is
     absent from `demuxer-cache-state`.
@@ -1390,13 +1397,21 @@ class Stub(object):
                 return
             d["written"] += piece
 
+    def audio_off(self):
+        """Whether no audio track is selected (`aid` set to `no`): mpv's dump
+        then stands still and catches up once a track is selected again
+        (J1082 (b), step r2's K19)."""
+        return self.props.get("aid") in ("no", False)
+
     def pump(self):
         """Let the running dump's file grow to where the stub's clock puts
-        it, in whole blocks: nothing while the write fails or stalls, and
-        never again once it has failed (freed space did not revive it)."""
+        it, in whole blocks: nothing while the write fails or stalls, nothing
+        while no audio track is selected (and then all it owes at once when
+        one is), and never again once it has failed (freed space did not
+        revive it)."""
         with self.lock:
             d = self.dump
-            if d is None or d["dead"] or self.write_mode != "ok":
+            if d is None or d["dead"] or self.write_mode != "ok" or self.audio_off():
                 return
             self._write_to(d, (self.dump_due(d) // DUMP_BLOCK) * DUMP_BLOCK)
 
@@ -3035,15 +3050,17 @@ def self_test():
         """The recording. The measured transcripts are replayed line for
         line; the cases after them hold what a transcript cannot say."""
 
-        MEASURED = ["a-dump-in-a-loads-window", "a-kill-of-the-player", "a-load-ends-the-dump", "a-name-that-is-not-absolute",
+        MEASURED = ["a-deselected-audio-track-holds-the-dump", "a-dump-in-a-loads-window", "a-kill-of-the-player",
+            "a-load-ends-the-dump", "a-name-that-is-not-absolute",
             "a-newly-selected-track-ends-the-dump", "a-quit-ends-the-dump", "a-second-dump-from-another-connection",
             "a-start-on-an-idle-player", "a-start-that-cannot-open-its-target", "a-start-that-is-not-asynchronous",
             "a-start-whose-position-is-no-number", "a-stop-from-another-connection", "a-stop-from-the-holder",
+            "a-stop-while-the-audio-track-is-off-writes-what-was-held",
             "a-stop-with-no-dump-running", "a-write-that-blocks", "a-write-that-fails", "an-end-other-than-no",
             "an-extension-other-than-ts", "the-cache-state-read-that-errors", "the-entry-id-is-new-at-every-load",
             "the-entry-id-of-an-idle-player", "the-first-load-of-an-idle-player", "the-holder-closes",
-            "the-idle-ending", "the-idle-ending-under-idle-yes", "the-loaders-own-lines-at-a-load", "the-streams-end-ends-the-dump",
-            "the-tracks-set-to-auto-before-a-load"]
+            "the-idle-ending", "the-idle-ending-under-idle-yes", "the-loaders-own-lines-at-a-load",
+            "the-streams-end-ends-the-dump", "the-tracks-set-to-auto-before-a-load"]
         UNMEASURED = ["the-cache-state-that-is-no-object", "the-error-ending"]
 
         def section(self):
@@ -3072,7 +3089,7 @@ def self_test():
             # Every transcript, by name: one that left the fixture would
             # otherwise leave the replay green and shorter.
             self.assertEqual(sorted(row["name"] for row in section["transcripts"]), self.MEASURED)
-            self.assertEqual(self.replay_all(section["transcripts"]), 319)
+            self.assertEqual(self.replay_all(section["transcripts"]), 352)
 
         def test_the_stubs_own_answers_say_they_are_unmeasured_and_replay(self):
             section = self.section()

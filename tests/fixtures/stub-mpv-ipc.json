@@ -7925,6 +7925,147 @@
     "evidence": "Real player, K51 (step r2, BR2-5): every dump sent 0 and 5 ms after another client's `loadfile` was refused `error running command` with nothing written, and every dump that reached mpv after the new file had started ran (workflow-scripts/recording/build/r/evidence/K51-real-1228-121852-639-2-transcript.log and the three later K51 runs); K50: the cache state `property unavailable` for about 25 ms in a load (K50-real-1228-121205-506-2-transcript.log); the lines' timing as in a-load-ends-the-dump."
    },
    {
+    "name": "a-deselected-audio-track-holds-the-dump",
+    "what": "With `aid` set to `no` the running dump's file stands still (the dump does not end, the picture plays on); once a track is selected again (`aid` 1, over a dump begun at `auto`) the dump goes on and the file catches up (J1082 (b)).",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks",
+       "grew"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 10,
+      "command": [
+       "set_property",
+       "aid",
+       "no"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 10,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "advance": 4.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "same"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 11,
+      "command": [
+       "set_property",
+       "aid",
+       1
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 11,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "advance": 0.1
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks",
+       "grew"
+      ]
+     },
+     {
+      "send": "keeper",
+      "id": 3,
+      "command": [
+       "dump-cache",
+       "0",
+       "no",
+       ""
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 3,
+        "error": "success",
+        "data": null
+       },
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "tail",
+       "grew"
+      ]
+     }
+    ],
+    "evidence": "Real player, K19 (step r2, BR2-6): workflow-scripts/recording/build/r/evidence/K19-real-1228-124427-753-2-transcript.log, the cases `deselected` and `off-and-on`. mpv also sends `audio-reconfig` to every client at each set; the stub sends none (not modelled)."
+   },
+   {
     "name": "a-load-ends-the-dump",
     "what": "A load from another connection: every client hears the two reconfig events, [the holder: the dump's `success`], `end-file` with reason `stop` and the id of the entry that ENDED, `start-file` with the new id, and the new file's own events, two `audio-reconfig`, `file-loaded`, `video-reconfig` and `playback-restart` (S6 A0; the holder's and a listener's lines in order). The loader's own lines are `the-loaders-own-lines-at-a-load`, under `unmeasured` (J1039).",
     "steps": [
@@ -9006,6 +9147,114 @@
      }
     ],
     "evidence": "Real player, K49: workflow-scripts/recording/build/r/evidence/K49-real-1228-120727-393-2-transcript.log (request 1005)."
+   },
+   {
+    "name": "a-stop-while-the-audio-track-is-off-writes-what-was-held",
+    "what": "A stop while no audio track is selected: both replies, and the file let go holds what the dump owed, grown past the size it stood at (J1082 (b)).",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks",
+       "grew"
+      ]
+     },
+     {
+      "send": "other",
+      "id": 10,
+      "command": [
+       "set_property",
+       "aid",
+       "no"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 10,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "advance": 4.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "same"
+      ]
+     },
+     {
+      "send": "keeper",
+      "id": 3,
+      "command": [
+       "dump-cache",
+       "0",
+       "no",
+       ""
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 3,
+        "error": "success",
+        "data": null
+       },
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "tail",
+       "grew"
+      ]
+     }
+    ],
+    "evidence": "Real player, K19 (step r2, BR2-6): workflow-scripts/recording/build/r/evidence/K19-real-1228-124427-753-2-transcript.log, the cases `deselected` and `off-and-on`. mpv also sends `audio-reconfig` to every client at each set; the stub sends none (not modelled)."
    },
    {
     "name": "a-start-on-an-idle-player",
