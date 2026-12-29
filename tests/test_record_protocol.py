@@ -1464,11 +1464,57 @@ class SurvivorRowsTest(unittest.TestCase):
         for position, ranges in ((True, [{"start": 0, "end": 2}]), ("50", [{"start": 10.0, "end": 100.0}]),
                                  (50.0, [{"start": "10", "end": 100.0}]), (50.0, [{"start": 10.0, "end": "100"}]),
                                  (1, [{"start": True, "end": 2}]), (1, [{"start": 0, "end": True}]),
-                                 (200.0, [{"start": 10.0, "end": 100.0}]), (5.0, [{"start": 10.0, "end": 100.0}])):
+                                 (5.0, [{"start": 10.0, "end": 100.0}]), (50.0, []),
+                                 (float("nan"), [{"start": 10.0, "end": 100.0}]),
+                                 (float("inf"), [{"start": 10.0, "end": 100.0}]),
+                                 (50.0, [{"start": 60.0, "end": 40.0}])):
             with self.subTest(position=position, ranges=ranges):
                 self.assertIsNone(helper.record_dump_start(position, {"seekable-ranges": ranges}))
         self.assertIsNone(helper.record_dump_start(50.0, None))
         self.assertIsNone(helper.record_dump_start(50.0, [cache]))
+
+    def test_a_picture_past_the_last_range_s_end_starts_in_that_range(self):
+        # J1073 (BR1-2): at the live edge mpv's last range ends behind the
+        # picture. The start is the position less RECORD_BACK_S, not below
+        # the last range that starts at or before it and not past its end.
+        # The first four are the record rig's measured cache states (r1:
+        # udp, srt and rtsp, rtp, HLS after `seek --live`).
+        back = helper.RECORD_BACK_S
+        for position, ranges, start in (
+                (11.2187, [{"start": 0, "end": 11.1387}], 11.2187 - back),
+                (10.8, [{"start": 0, "end": 9.96}], 10.8 - back),
+                (11.096, [{"start": 0, "end": 10.856}], 11.096 - back),
+                (83.04, [{"start": 6.0, "end": 81.96}], 83.04 - back),
+                (200.0, [{"start": 10.0, "end": 100.0}], 100.0),
+                (12.0, [{"start": 10.0, "end": 11.0}], 10.0),
+                (15.0, [{"start": 0.0, "end": 10.0}, {"start": 20.0, "end": 30.0}], 10.0),
+                (32.0, [{"start": 0.0, "end": 10.0}, {"start": 20.0, "end": 30.0}], 27.0),
+                (32.0, [{"start": 20.0, "end": 30.0}, {"start": 0.0, "end": 10.0}], 27.0),
+                (32.0, [{"start": 0.0, "end": 10.0}, {"start": 31.0, "end": 20.0}], 10.0)):
+            with self.subTest(position=position, ranges=ranges):
+                self.assertAlmostEqual(helper.record_dump_start(position, {"seekable-ranges": ranges}), start)
+
+    def test_the_start_verb_s_check_takes_a_picture_past_the_range_s_end(self):
+        # J1073: the start verb's check reads the same function, so the
+        # live edge is not `cannot_record`; a picture before every range is.
+        class Client:
+            timeout = 1.0
+
+            def __init__(self, position, ranges):
+                self.found = {helper.USER_DATA_STASH: {"id": CHANNEL_ID, "entryId": 2, "name": "N"},
+                              "idle-active": False, "pause": False, "time-pos": position, "playlist/0/id": 2,
+                              "demuxer-cache-state": {"seekable-ranges": ranges, "fw-bytes": 7}}
+
+            def try_command(self, *command):
+                return True, self.found[command[1]]
+
+        checks = helper.record_start_checks(Client(11.2187, [{"start": 0, "end": 11.1387}]), CHANNEL_ID)
+        self.assertEqual((checks["entry"], checks["forward"]), (2, 7))
+        for position, ranges in ((5.0, [{"start": 10.0, "end": 20.0}]), (5.0, [])):
+            with self.subTest(position=position, ranges=ranges):
+                with self.assertRaises(helper.HelperError) as caught:
+                    helper.record_start_checks(Client(position, ranges), CHANNEL_ID)
+                self.assertEqual(caught.exception.code, "cannot_record")
 
     def test_an_idle_player_or_an_entry_that_is_not_a_number_is_not_playing(self):
         class Client:

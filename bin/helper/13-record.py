@@ -1844,20 +1844,34 @@ def record_path_ok(path: Any) -> bool:
 
 
 def record_dump_start(position: Any, cache: Any) -> float | None:
-    """Where a dump starts (J986): max(range start, position -
-    RECORD_BACK_S), in the seekable range that holds the position; None
-    when no range holds it, which is the one precondition (J991)."""
-    if isinstance(position, bool) or not isinstance(position, (int, float)) or not isinstance(cache, dict):
+    """Where a dump starts (J986, J1073), for the start verb's check and
+    the keeper's own reading alike: in the seekable range that holds the
+    position, or else in the last range that starts at or before it --
+    at the live edge mpv's last range ENDS BEHIND the picture (measured by
+    the record rig: 0.08 to 1.08 s) -- the position less RECORD_BACK_S, not
+    below that range's start and not past its end. None only when there is
+    no usable range at all, or the position is before every range, which is
+    the one precondition (J991)."""
+    if (isinstance(position, bool) or not isinstance(position, (int, float)) or not isinstance(cache, dict)
+            or not math.isfinite(position)):
         return None
     ranges = cache.get("seekable-ranges")
+    below: tuple[float, float] | None = None
     for found in ranges if isinstance(ranges, list) else []:
         if not isinstance(found, dict):
             continue
         low, high = found.get("start"), found.get("end")
-        if (isinstance(low, (int, float)) and isinstance(high, (int, float)) and not isinstance(low, bool)
-                and not isinstance(high, bool) and low <= position <= high):
+        if (isinstance(low, bool) or isinstance(high, bool) or not isinstance(low, (int, float))
+                or not isinstance(high, (int, float)) or not math.isfinite(low) or not math.isfinite(high)
+                or high < low):
+            continue
+        if low <= position <= high:
             return max(float(low), float(position) - RECORD_BACK_S)
-    return None
+        if low <= position and (below is None or low >= below[0]):
+            below = (float(low), float(high))
+    if below is None:
+        return None
+    return min(max(below[0], float(position) - RECORD_BACK_S), below[1])
 
 
 def record_owed_seconds(rate: Any, low: float, high: float) -> float:

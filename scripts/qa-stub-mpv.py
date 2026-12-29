@@ -148,6 +148,17 @@ transcripts of tests/fixtures/stub-mpv-ipc.json:
     file stand still, `underrun` reads true, and `raw-input-rate` STAYS,
     at the last value it read, for as long as the stall lasts (one value
     over 170 s): the `provider-stop` lever.
+  * at the live edge the last seekable range ENDS BEHIND `time-pos`: mpv's
+    range ends at the last point it can seek to, and the picture plays
+    past it (measured by the record rig, lane R step r1, mpv 0.42.0:
+    time-pos past the range's end by 0.08 s on udp, 0.24 and 0.6 on rtp,
+    0.84 on srt and rtsp, 1.08 on HLS after `seek --live`). The stub's
+    range ends `edge_lag_s` behind the live picture, by default 1.08 s,
+    the largest lag measured (STUB_EDGE_LAG_S; the levers `edge-lag
+    <seconds>` and `edge-cache`, which puts back the stub's older answer, a
+    range that ends at the cache's end and so always holds time-pos). A
+    picture that is paused or sought back sits inside the range, as on
+    mpv. The forward cache's end (`cache-end`) is unchanged.
 
 What was NOT measured, and is this stub's own answer (each is listed under
 `unmeasured` in the fixture, so nobody reads it as mpv's): the `error`
@@ -180,7 +191,9 @@ transcripts `a-write-that-fails` and `a-write-that-blocks` pull them after
 whole blocks are written, J1039); `input-stop` and `input-resume` stop and start the
 reading (the pause past the quota); `provider-stop` and `provider-resume`
 stop and start it as a provider that sends nothing does (the rate held,
-`underrun` true while unpaused); `no-range` and `range` empty the seekable ranges; `refuse-dump`
+`underrun` true while unpaused); `no-range` and `range` empty the seekable ranges;
+`edge-lag <seconds>` sets how far the last range ends behind the live
+picture and `edge-cache` makes it end at the cache's end again; `refuse-dump`
 and `accept-dump` refuse a start; `hold-close` and `release-close` hold
 the file open past the replies; `withhold <command>` and `answer
 <command>` leave a command unanswered and unrun; `cache-error` and
@@ -833,6 +846,10 @@ class Stub(object):
         self.lead_s = _env_float("STUB_LEAD_S", 3.6)
         self.startup_s = _env_float("STUB_STARTUP_S", 0.0)
         self.byte_rate = _env_float("STUB_BYTE_RATE", 170.0 * 1024.0)   # B/s; default the harness stream's measured rate
+        # How far the last seekable range ends behind the live picture (the
+        # header, "at the live edge"); None is the older answer, a range that
+        # ends at the cache's end.
+        self.edge_lag_s = _env_float("STUB_EDGE_LAG_S", 1.08)
         self.loaded_at = None
         # The recording. `dump` is the one running dump (mpv has one writer:
         # a second dump ends the first, measured), held by the connection
@@ -985,6 +1002,15 @@ class Stub(object):
             return None
         return round(max(0.0, end - self.lead_s - self.window_s), 3)
 
+    def range_end(self, end, floor):
+        """Where the last seekable range ends: `edge_lag_s` behind the live
+        picture (the cache's end less the lead, which is where an unpaused,
+        unsought picture stands), never below the floor nor past the cache's
+        end; the cache's end itself under the `edge-cache` lever."""
+        if self.edge_lag_s is None:
+            return end
+        return round(min(end, max(floor, end - self.lead_s - self.edge_lag_s)), 3)
+
     def cache_state(self):
         """Only the twelve leaves the helper forwards (M1), and the input
         rate the recording's keeper reads. Nothing here is a string and
@@ -1014,7 +1040,7 @@ class Stub(object):
 
     def _cache_leaves(self, end, floor, reader):
         return {
-            "seekable-ranges": [{"start": floor, "end": end}],
+            "seekable-ranges": [{"start": floor, "end": self.range_end(end, floor)}],
             "cache-end": end,
             "reader-pts": reader,
             "cache-duration": round(end - reader, 3),
@@ -1566,6 +1592,16 @@ class Stub(object):
                 self.refuse_dump = word == "refuse-dump"
             elif word in ("no-range", "range"):
                 self.no_range = word == "no-range"
+            elif word == "edge-cache":
+                self.edge_lag_s = None
+            elif word == "edge-lag" and rest:
+                try:
+                    lag = float(rest[0])
+                except ValueError:
+                    return False
+                if not lag >= 0.0 or lag == float("inf"):
+                    return False
+                self.edge_lag_s = lag
             elif word in ("cache-error", "cache-junk", "cache-answer"):
                 self.cache_fault = {"cache-error": "error", "cache-junk": "junk"}.get(word, "")
             elif word == "hold-close":
@@ -2125,10 +2161,52 @@ def self_test():
         def test_history_grows_one_second_per_second_until_the_window_fills(self):
             self.load_and_play(10.0)
             state, _ = self.get("demuxer-cache-state")
-            self.assertEqual(state["seekable-ranges"], [{"start": 0.0, "end": 13.6}])
+            # The range ends 1.08 s behind the live picture (the header's
+            # "at the live edge"); the cache's end is the lead ahead of it.
+            self.assertEqual((state["seekable-ranges"], state["cache-end"]), ([{"start": 0.0, "end": 8.92}], 13.6))
             self.clock.tick(40.0)                      # 50 s in, window 30: floor at 20
             state, _ = self.get("demuxer-cache-state")
-            self.assertEqual(state["seekable-ranges"], [{"start": 20.0, "end": 53.6}])
+            self.assertEqual((state["seekable-ranges"], state["cache-end"]), ([{"start": 20.0, "end": 48.92}], 53.6))
+
+        def test_at_the_live_edge_the_last_range_ends_behind_time_pos(self):
+            # Lane R step r1 (mpv 0.42.0): the picture past the range's end by
+            # 0.08 to 1.08 s at the live edge; the stub's default is 1.08.
+            self.load_and_play(20.0)
+            state, _ = self.get("demuxer-cache-state")
+            pos = self.get("time-pos")[0]
+            self.assertEqual(round(pos - state["seekable-ranges"][-1]["end"], 3), 1.08)
+            self.assertLess(pos, state["cache-end"])
+
+        def test_a_paused_or_sought_back_picture_sits_inside_the_range(self):
+            self.load_and_play(20.0)
+            self.seek("-5")
+            state, _ = self.get("demuxer-cache-state")
+            low, high = state["seekable-ranges"][-1]["start"], state["seekable-ranges"][-1]["end"]
+            self.assertTrue(low <= self.get("time-pos")[0] <= high)
+            self.stub.dispatch({"command": ["set_property", "pause", True], "request_id": 2})
+            self.clock.tick(10.0)
+            state, _ = self.get("demuxer-cache-state")
+            self.assertLessEqual(self.get("time-pos")[0], state["seekable-ranges"][-1]["end"])
+
+        def test_the_edge_levers_set_the_lag_or_put_back_the_older_answer(self):
+            self.load_and_play(20.0)
+            self.assertTrue(self.stub.lever("edge-lag 0.08"))
+            state, _ = self.get("demuxer-cache-state")
+            self.assertEqual(state["seekable-ranges"][-1]["end"], 19.92)
+            self.assertTrue(self.stub.lever("edge-cache"))
+            state, _ = self.get("demuxer-cache-state")
+            self.assertEqual(state["seekable-ranges"], [{"start": 0.0, "end": 23.6}])   # holds time-pos
+            for bad in ("edge-lag", "edge-lag x", "edge-lag -1", "edge-lag nan", "edge-lag inf"):
+                self.assertFalse(self.stub.lever(bad), bad)
+            self.assertIsNone(self.stub.edge_lag_s)
+            self.assertTrue(self.stub.lever("edge-lag 0"))
+            state, _ = self.get("demuxer-cache-state")
+            self.assertEqual(state["seekable-ranges"][-1]["end"], 20.0)
+
+        def test_the_lag_never_puts_the_range_end_below_the_floor(self):
+            self.load_and_play(0.5)
+            state, _ = self.get("demuxer-cache-state")
+            self.assertEqual(state["seekable-ranges"], [{"start": 0.0, "end": 0.0}])
 
         def test_seek_inside_the_range_moves_exactly_and_replies_success(self):
             self.load_and_play(40.0)
@@ -2202,7 +2280,7 @@ def self_test():
             self.stub.dispatch({"command": ["loadfile", "http://127.0.0.1:9/y.m3u8", "replace"], "request_id": 4})
             self.assertEqual(self.get("time-pos"), (0.0, None))
             state, _ = self.get("demuxer-cache-state")
-            self.assertEqual(state["seekable-ranges"], [{"start": 0.0, "end": 3.6}])
+            self.assertEqual((state["seekable-ranges"], state["cache-end"]), ([{"start": 0.0, "end": 0.0}], 3.6))
             self.clock.tick(5.0)
             self.seek("-20")                           # no history to rewind into: lands at 0 (start cached)
             self.assertEqual(self.get("time-pos"), (0.0, None))

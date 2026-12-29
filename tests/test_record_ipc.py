@@ -532,8 +532,14 @@ class SurfaceTableTest(unittest.TestCase):
             # The player the helper starts dies with this bound if a failed
             # run leaves it behind; `player stop` below is the ordinary end.
             "STUB_LIFE": "90", "STUB_SURFACE": self.new_names,
+            "STUB_CONTROL": os.path.join(self.dir, "control"),
         })
+        pathlib.Path(self.env["STUB_CONTROL"]).write_text("", encoding="ascii")
         self.addCleanup(self.stop_player)
+
+    def lever(self, word):
+        with open(self.env["STUB_CONTROL"], "a", encoding="ascii") as handle:
+            handle.write(word + "\n")
 
     def verb(self, *args):
         done = subprocess.run([sys.executable, "-I", str(HELPER)] + list(args), env=self.env,
@@ -609,7 +615,16 @@ class SurfaceTableTest(unittest.TestCase):
         self.verb("play", "--socket", self.sock, "--cache-dir", self.cache, "--id", "t:rec.two")
         self.verb("player", "pause", "--socket", self.sock, "--state", "on")
         self.verb("player", "pause", "--socket", self.sock, "--state", "off")
+        # At the live edge the stub's last range ends behind the picture, as
+        # mpv's does (J1074), and a player a moment old has too little
+        # history for a seek back: either way the verb sends no seek. This
+        # row holds the names a seek sends, so the stub gives the older
+        # answer for the seek alone (`edge-cache`) and the measured lag again
+        # before the recording below; the edge itself is held in
+        # test_record_protocol.
+        self.lever("edge-cache")
         self.assertFalse(self.verb("player", "seek", "--socket", self.sock, "--by", "2")["clamped"])
+        self.lever("edge-lag 1.08")
         self.verb("player", "tracks", "--socket", self.sock, "--audio", "1")
         self.verb("player", "probe", "--socket", self.sock)
         # 4b. A recording (2.7): the shipping start verb, called here so
