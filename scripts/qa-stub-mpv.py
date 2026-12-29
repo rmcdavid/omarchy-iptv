@@ -1864,6 +1864,16 @@ class Stub(object):
             self.serve_loop(conn, first)
         finally:
             self.forget(conn)
+            # mpv closes a client's socket once the client has closed its
+            # end (measured, K6: the player held one unix socket, its
+            # listener, eight seconds after the helper's `player start` had
+            # connected and gone). Left to the garbage collector, a stub's
+            # descriptor outlived its client and K6 counted it.
+            with self.wire:
+                try:
+                    conn.close()
+                except OSError:
+                    pass
 
     def forget(self, conn):
         """A connection is over. An asynchronous command ends with the
@@ -2288,6 +2298,24 @@ def self_test():
                     os.rmdir(root)
                 except OSError:
                     pass
+
+        def test_a_client_that_closes_its_end_has_its_socket_closed_by_the_stub(self):
+            """K6 (rule 10): mpv closes a client's socket when the client
+            closes its end, so the player holds no descriptor for a client
+            that has gone. A real socket pair: the stub's serve loop on one
+            end, the other end closed here."""
+            import socket as _socket, threading as _threading
+            stub = Stub(None)
+            mine, theirs = _socket.socketpair(_socket.AF_UNIX, _socket.SOCK_STREAM)
+            server = _threading.Thread(target=stub.serve, args=(theirs,), daemon=True)
+            server.start()
+            mine.sendall((json.dumps({"command": ["get_property", "pid"], "request_id": 1}) + "\n").encode())
+            mine.settimeout(3)
+            self.assertIn(b"success", mine.recv(65536))
+            mine.close()
+            server.join(3)
+            self.assertFalse(server.is_alive())
+            self.assertEqual(theirs.fileno(), -1, "the stub still holds the socket of a client that closed")
 
         def test_an_event_reaches_every_client_and_a_log_message_only_the_subscribers(self):
             # F-MPV-1: real mpv broadcasts an event to every connected client
