@@ -3681,6 +3681,80 @@ class KeeperLastLookTest(unittest.TestCase):
                     self.assertEqual((rig.files(), record["bytes"]), ([], 0))    # empty: removed
 
 
+class OpeningFileTest(unittest.TestCase):
+    """J1106 (BH2b-1): while the player answers the cache state with an
+    error (a file still opening: about 25 ms of `property unavailable` in a
+    load, K50; the stub's load window, J1082 (a)), the start verb asks
+    again inside RECORD_CHECKS_S. Past the bound: `not_playing` ("Nothing
+    is playing.") when there is no playback position, `cannot_record`
+    otherwise."""
+
+    def zap_now(self, rig, window=None, startup=None):
+        if window is not None:
+            rig.lever("load-window %s %s" % (window, window))
+        if startup is not None:
+            rig.stub.startup_s = startup
+        rig.play(seconds=0.0)
+        self.assertEqual(rig.stub.get("demuxer-cache-state"), (None, "property unavailable"))
+
+    def test_a_start_inside_a_load_s_cache_window_waits_it_out_and_records(self):
+        rig = Rig(self)
+        self.zap_now(rig)
+        # The keeper's own start (an exec, a connection, the build gate)
+        # takes far longer than the load's 50 ms refusal window at mpv; the
+        # rig's stepped clock is moved over it before the dump is sent.
+        rig.env.once("keeper:handed", lambda: rig.clock.tick(rig.stub.load_window_s))
+        reply = rig.start()
+        self.assertEqual(reply["state"], "recording", reply)
+        self.assertEqual(rig.stop()["record"]["reason"], "stopped")
+
+    def test_a_window_longer_than_the_bound_refuses_by_the_playback_position(self):
+        for startup, code in ((None, "cannot_record"), (30.0, "not_playing")):
+            with self.subTest(code=code):
+                rig = Rig(self)
+                self.zap_now(rig, window=5.0, startup=startup)
+                begun = rig.clock.now
+                with self.assertRaises(helper.HelperError) as caught:
+                    rig.start()
+                self.assertEqual(caught.exception.code, code)
+                self.assertEqual(helper.record_refusal_sentence(code),
+                                 {"cannot_record": "This channel cannot be recorded.",
+                                  "not_playing": "Nothing is playing."}[code])
+                # Asked again until the bound (the rig charges a read that
+                # ends at its deadline unanswered that deadline as well).
+                self.assertTrue(rig.clock.now - begun >= helper.RECORD_CHECKS_S - helper.RECORD_CHECKS_AGAIN_S,
+                                rig.clock.now - begun)
+                self.assertEqual((rig.files(), rig.record()), ([], None))
+
+    def test_the_checks_ask_only_the_cache_state_and_the_position_again(self):
+        clock = [10.0]
+        asked = []
+
+        class Env:
+            def monotonic(self):
+                return clock[0]
+
+            def sleep(self, seconds):
+                clock[0] += seconds
+
+        class Client:
+            timeout = 1.0
+
+            def try_command(self, *command):
+                asked.append(command[1])
+                if command[1] == "demuxer-cache-state":
+                    if asked.count(command[1]) < 4:
+                        return False, None
+                    return True, {"seekable-ranges": [{"start": 0.0, "end": 9.0}], "fw-bytes": 3}
+                return True, {helper.USER_DATA_STASH: {"id": CHANNEL_ID, "entryId": 2, "name": "N"},
+                              "idle-active": False, "pause": False, "time-pos": 9.5, "playlist/0/id": 2}[command[1]]
+
+        checks = helper.record_start_checks(Client(), CHANNEL_ID, Env())
+        self.assertEqual((checks["entry"], checks["forward"]), (2, 3))
+        self.assertEqual(asked[6:], ["time-pos", "demuxer-cache-state"] * 3)
+        self.assertAlmostEqual(clock[0] - 10.0, 3 * helper.RECORD_CHECKS_AGAIN_S)
+
+
 class PathCheckTest(unittest.TestCase):
     """J1041: the keeper's file check asks the PATH the player is handed as
     well as the folder's descriptor, after the create, at step 1, directly

@@ -623,6 +623,10 @@ RECORD_LIST_ROWS = 500
 RECORD_SCHEMA = 1
 RECORD_CONNECT_S = 1
 RECORD_CHECKS_S = 1
+# J1106: a cache state the player answers with an error while a file is
+# still opening (about 25 ms of `property unavailable` in a load, K50) is
+# asked again every RECORD_CHECKS_AGAIN_S, inside RECORD_CHECKS_S.
+RECORD_CHECKS_AGAIN_S = 0.02
 RECORD_POLL_S = 0.5
 RECORD_FILE_BYTES = 16384
 RECORD_INTENT_BYTES = 512

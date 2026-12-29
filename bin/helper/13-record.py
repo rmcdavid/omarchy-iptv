@@ -2745,7 +2745,7 @@ def record_space_fd(path: str) -> int:
             probe = above
 
 
-def record_start_checks(client: Any, channel_id: str) -> dict[str, Any]:
+def record_start_checks(client: Any, channel_id: str, env: Any = None) -> dict[str, Any]:
     """The start verb's step 4: reads only, inside RECORD_CHECKS_S
     together. -> {"entry", "forward", "name"}; the refusals `changed`,
     `not_playing` and `cannot_record` (J991). `changed` also unless the
@@ -2756,20 +2756,44 @@ def record_start_checks(client: Any, channel_id: str) -> dict[str, Any]:
     the id handed over, idle or not; then `not_playing` for an idle player
     or no usable entry id; then `changed` for an entry id that is not the
     stash's; then `cannot_record` (J1047). Once RECORD_CHECKS_S has passed no further read is sent, and each read
-    not sent answers as an unanswered read does (J1037)."""
-    end = time.monotonic() + RECORD_CHECKS_S
+    not sent answers as an unanswered read does (J1037).
+
+    J1106 (BH2b-1): a cache state the player ANSWERS with an error -- a file
+    still opening reads `property unavailable` for about 25 ms (K50) -- is
+    asked again, with the playback position, every RECORD_CHECKS_AGAIN_S
+    inside the same bound. Past the bound a cache state that still answers
+    so is `not_playing` when there is no playback position, `cannot_record`
+    otherwise. `env` gives the clock and the wait (RecordEnv)."""
+    now = env.monotonic if env is not None else time.monotonic
+    end = now() + RECORD_CHECKS_S
     found: dict[str, Any] = {}
-    for name in (USER_DATA_STASH, "idle-active", "pause", "time-pos", "demuxer-cache-state", "playlist/0/id"):
-        found[name] = None
-        left = end - time.monotonic()
+    refused: dict[str, bool] = {}
+
+    def read(name: str) -> None:
+        # A read not sent, or not answered, leaves what an earlier read of
+        # the same name answered (none before the first: J1037's unanswered).
+        found.setdefault(name, None)
+        refused.setdefault(name, False)
+        left = end - now()
         if left <= 0:
-            continue
+            return
         client.timeout = left
         try:
             ok, data = client.try_command("get_property", name)
         except HelperError:
-            ok, data = False, None
+            return
         found[name] = data if ok else None
+        refused[name] = not ok
+
+    for name in (USER_DATA_STASH, "idle-active", "pause", "time-pos", "demuxer-cache-state", "playlist/0/id"):
+        read(name)
+    while refused["demuxer-cache-state"] and now() + RECORD_CHECKS_AGAIN_S < end:
+        if env is not None:
+            env.sleep(RECORD_CHECKS_AGAIN_S)
+        else:
+            time.sleep(RECORD_CHECKS_AGAIN_S)
+        read("time-pos")
+        read("demuxer-cache-state")
     stash = found[USER_DATA_STASH] if isinstance(found[USER_DATA_STASH], dict) else {}
     if not channel_id or stash.get("id") != channel_id:
         raise record_refused("changed")
@@ -2780,6 +2804,8 @@ def record_start_checks(client: Any, channel_id: str) -> dict[str, Any]:
     if isinstance(named, bool) or not isinstance(named, int) or named != entry:
         raise record_refused("changed")
     cache = found["demuxer-cache-state"]
+    if refused["demuxer-cache-state"] and found["time-pos"] is None:
+        raise record_refused("not_playing")
     if record_dump_start(found["time-pos"], cache) is None:
         raise record_refused("cannot_record")
     forward = cache.get("fw-bytes")
@@ -2845,7 +2871,7 @@ def record_start(args: argparse.Namespace, env: Any = None, verb: str = "start")
         player = (peer, env.start_time(peer)) if peer > 0 else None
         # 4. the reads.
         try:
-            checks = record_start_checks(client, str(args.id or ""))
+            checks = record_start_checks(client, str(args.id or ""), env)
         except HelperError as refusal:
             raise refuse(refusal.code) from None
         # 5. the folder and its free space.
