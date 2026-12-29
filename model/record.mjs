@@ -3,6 +3,9 @@ import {
   str
 } from "./text.mjs"
 import {
+  parseJsonObject
+} from "./settings.mjs"
+import {
   clockSpan
 } from "./rewind.mjs"
 import {
@@ -507,12 +510,13 @@ function recordNoAnswerLine(verb) {
 
 // What the record key says when the slot is busy (J1088): the toggle's
 // `busy` sentence while the service's own acknowledgement or settling stop
-// holds the slot (`slotVerb` the verb in it), "" while a run of the user's
-// own does (a second press of a key whose first is still running says
-// nothing).
-function recordKeyBusyLine(slotVerb) {
+// holds the slot (`slotVerb` the verb in it), and while any run's helper,
+// signalled at its watchdog's bound, has not exited (`owed` true, J1122);
+// "" while a run of the user's own is inside its bound (a second press of a
+// key whose first is still running says nothing).
+function recordKeyBusyLine(slotVerb, owed) {
   var v = str(slotVerb)
-  return v === "ack" || v === "settle" ? RECORD_BUSY.toggle : ""
+  return v === "ack" || v === "settle" || owed === true ? RECORD_BUSY.toggle : ""
 }
 
 // What a reading is compared by after a run of the user's record verb that
@@ -524,23 +528,56 @@ function recordChangeKey(view) {
   return str(view.token) + "|" + phase
 }
 
+// Whether a record verb's reply is complete (J1122): an answer (`ok`), or a
+// refusal whose code the tables hold (`busy` among them) -- what a run
+// signalled at its watchdog's bound may still print whole before it exits.
+// No output, output that is not JSON, and a code no table names are not.
+// Takes the reply as parseHelperStatus made it, or as text.
+function recordReplyComplete(reply) {
+  var r = reply
+  if (typeof reply === "string") r = parseJsonObject(reply)
+  if (!r || typeof r !== "object" || Array.isArray(r)) return false
+  if (r.ok === true) return true
+  var code = r.error && typeof r.error === "object" ? str(r.error.code) : ""
+  return code === "busy" || recordOwn(RECORD_REFUSALS, code)
+}
+
+// The line said when a reading shows a record that was live at the press of
+// a user's record verb gone (J1122): the words table's stopped phrase with
+// no amounts -- the card's title, which is also the head of the picture's
+// `stopped` line before its phrase and amounts.
+var RECORD_GONE_LINE = RECORD_CARD_TITLE
+
 // The line owed after a run of the user's record verb reached its watchdog
-// (J1112), once one reading came: `pending` is { verb, before }, `before`
-// recordChangeKey of the record the service kept when the key was pressed;
-// `reply` the reading, as text or as parseHelperStatus made it. A reading
-// that carries no record, or one that shows the same record as before the
-// press, says RECORD_NO_ANSWER; one that shows another record lets the view
-// follow it and says that change's own line: `Recording to <folder>` for a
-// start or a toggle that left a live record; a stop's ending is told by the
-// reading itself (recordFollowUp, J1111) and an ending with a card by its
-// card, so "" for every other change.
+// and its helper exited with no complete reply (J1122), once one reading
+// came: `pending` is { verb, before }, `before` recordChangeKey of the
+// record the service kept when the key was pressed; `reply` the reading, as
+// text or as parseHelperStatus made it. Compared with that record:
+//   live where none was live (or another record is live): the start's line,
+//     `Recording to <folder>`;
+//   ended, where it was not this ended record: "" -- told by the reading
+//     itself, its card or its line (J1111);
+//   gone where one was live: RECORD_GONE_LINE, no amounts;
+//   the same, or no reading at all: `Recording did not answer. Try again.`
+// Anything else (a record now `ending`, told when it ends; no record where
+// an ended or no record was, which is the same to the user) follows these:
+// `ending` says nothing, and none where none was live is the same. The
+// service's own verbs say nothing.
 function recordNoAnswerVerdict(pending, reply) {
   var p = pending && typeof pending === "object" ? pending : {}
   var verb = str(p.verb)
+  var noAnswer = recordNoAnswerLine(verb)
+  if (noAnswer === "") return ""
   var kept = recordKept(reply)
-  if (!kept.keep) return recordNoAnswerLine(verb)
-  if (recordChangeKey(kept.record) === str(p.before)) return recordNoAnswerLine(verb)
-  if (recordLive(kept.record) && (verb === "start" || verb === "toggle")) return recordToLine(kept.record)
+  if (!kept.keep) return noAnswer
+  var before = str(p.before)
+  var after = kept.record
+  var key = recordChangeKey(after)
+  if (key === before) return noAnswer
+  var bar = before.indexOf("|")
+  var wasLive = bar !== -1 && before.slice(bar + 1) === "live"
+  if (recordLive(after)) return recordToLine(after)
+  if (after === null) return wasLive ? RECORD_GONE_LINE : noAnswer
   return ""
 }
 
@@ -565,6 +602,20 @@ function recordReplyLine(verb, reply) {
   if (recordLive(view)) return v === "start" || v === "toggle" ? recordToLine(view) : ""
   if (view && view.state === "ended" && view.reason === "stopped" && (v === "stop" || v === "toggle")) return recordSavedLine(view)
   return ""
+}
+
+// The line a record verb's reply says (recordReplyLine), less one already
+// told: "" when it is the saved line of an ended record whose token is in
+// `told` (a reading told that ending before this reply came, J1122), so no
+// ending is told twice; the line otherwise.
+function recordReplyLineOnce(verb, reply, told) {
+  var line = recordReplyLine(verb, reply)
+  if (line === "") return ""
+  var r = reply && typeof reply === "object" ? reply : {}
+  if (r.ok !== true) return line
+  var view = recordView(r.record)
+  if (recordEndedUnacked(view) && !recordReasonCarded(view.reason) && recordMemoHas(told, view.token)) return ""
+  return line
 }
 
 // The IPC verb `record <mode>` (section 6), answered when it is asked: the
@@ -695,9 +746,9 @@ function recordWatched(view) {
 // card (`stopped`, `player_stopped`, `player_quit`) and whose token is
 // neither in `memo.told` (its stop's own reply said it, or an earlier reading
 // did) nor acknowledged owes the saved line (recordSavedLine: `Nothing was
-// recorded.` at no byte) once, and its token joins `told`; `told` keeps only
-// the tokens of the ended records this reading still shows, so a token is
-// dropped once its record is acknowledged or gone.
+// recorded.` at no byte) once, and its token joins `told`; `told` keeps the
+// last RECORD_MEMO_MAX tokens told and drops none earlier (J1122), so a
+// reading that lands after the record's acknowledgement tells nothing twice.
 // An ended record is carded once for its token, when its word has a card,
 // and acknowledged by its token until an acknowledgement answers (a token
 // in `acked` is not asked again; an `ack` answered `busy` is not put there,
@@ -711,19 +762,15 @@ function recordFollowUp(view, previous, memo, bounds) {
   var acked = Array.isArray(m.acked) ? m.acked.slice() : []
   var staleAsked = Array.isArray(m.staleAsked) ? m.staleAsked.slice() : []
   var held = m.held && typeof m.held === "object" ? m.held : {}
-  var toldBefore = Array.isArray(m.told) ? m.told : []
-  var told = []
+  var told = Array.isArray(m.told) ? m.told.slice() : []
   var said = []
   var pair = [previous, view]
   for (var k = 0; k < pair.length; k++) {
     var s = pair[k]
     if (!recordEndedUnacked(s) || recordReasonCarded(s.reason)) continue
-    if (recordMemoHas(toldBefore, s.token)) {
-      told = recordMemoAdd(told, s.token)
-    } else if (!recordMemoHas(acked, s.token)) {
-      said.push(recordSavedLine(s))
-      told = recordMemoAdd(told, s.token)
-    }
+    if (recordMemoHas(told, s.token) || recordMemoHas(acked, s.token)) continue
+    said.push(recordSavedLine(s))
+    told = recordMemoAdd(told, s.token)
   }
   var cards = []
   var seen = [previous, view]
@@ -912,7 +959,8 @@ export {
   recordAmountText, recordStateText, recordToLine, recordSavedLine,
   recordTooltipLine, barWheelZaps, ipcRecording, recordKept, recordPreviousOf,
   recordToldAfterReply, recordNoAnswerLine, recordKeyBusyLine,
-  recordChangeKey, recordNoAnswerVerdict, recordReplyLine, recordIpcAsk,
+  recordChangeKey, recordReplyComplete, RECORD_GONE_LINE,
+  recordNoAnswerVerdict, recordReplyLine, recordReplyLineOnce, recordIpcAsk,
   recordIpcMode, recordEndedNotice, recordCardText, RECORD_WATCH_KIND,
   RECORD_MEMO_MAX, recordMemoHas, recordMemoAdd, recordWatched,
   recordFollowUp, recordAckRead, recordWatchStep, recordEndingView,
