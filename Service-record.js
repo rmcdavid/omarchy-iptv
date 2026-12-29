@@ -21,10 +21,18 @@
   // answered -- hands it here, and `root.recording` becomes what it says
   // (Model.recordKept: kept as it was when the reply has no key, null when
   // the reply acknowledged it or there is none). Never saved to state.json.
-  function readRecord(reply) {
+  // While the service shows a record `ending` after a stop of its own
+  // (J1087, root.recordEndingHold), Model.recordHeldEnding decides what the
+  // reading shows: `askedSeq` is the `playSeq` at which the reading was
+  // asked (a number), or undefined where it is not known (a player-slot
+  // reply, a probe), and only a reading asked at or after that stop that
+  // shows the record still live puts the view back.
+  function readRecord(reply, askedSeq) {
     var kept = Model.recordKept(reply)
     if (!kept.keep) return false
-    root.recording = kept.record
+    var shown = Model.recordHeldEnding(kept.record, root.recordEndingHold, askedSeq)
+    root.recordEndingHold = shown.hold
+    root.recording = shown.record
     // What this reading owes -- a card, an acknowledgement, the settling
     // stop, the service's own timer -- is done in a turn of its own
     // (recordReact), never inside the handler that read it.
@@ -65,6 +73,12 @@
     root.recordInFlight = true
     root.recordExitOwed = false
     root.recordVerb = v
+    root.recordAskedSeq = root.playSeq
+    // J1112: what this press's run is compared with if it reaches its
+    // watchdog; a new press of the user's settles an earlier run's pending
+    // reading (the user has asked again, and this run says its own line).
+    root.recordPressKey = Model.recordChangeKey(root.recording)
+    root.recordNoAnswer = null
     root.runHelper(recordProc, Model.helperArgv(root.helperPath, root.recordArgs(v)), {})
     recordWatchdog.restart()
     return ""
@@ -72,9 +86,16 @@
 
   // The record key (Ctrl+R in the guide's list, search and wall): a run of
   // the helper's toggle and nothing else (J1009). -> what requestRecord
-  // answered.
+  // answered. A press is never silent (J1088): while the service's own
+  // acknowledgement or settling stop holds the slot it says the toggle's
+  // `busy` sentence (Model.recordKeyBusyLine); while a run of the user's own
+  // does, a second press says nothing.
   function toggleRecording() {
-    return root.requestRecord("toggle")
+    var slotVerb = root.recordVerb
+    var why = root.requestRecord("toggle")
+    var line = why === "busy" ? Model.recordKeyBusyLine(slotVerb) : ""
+    if (line !== "") root.recordSaid(line)
+    return why
   }
 
   // The IPC verb `record <mode>`: the same run, answered at once
@@ -95,17 +116,28 @@
     recordWatchdog.stop()
     var verb = root.recordVerb
     var owed = root.recordExitOwed
+    var askedSeq = root.recordAskedSeq
+    var pending = root.recordNoAnswer
     root.recordInFlight = false
     root.recordExitOwed = false
     root.recordVerb = ""
-    if (owed) return false
+    if (owed) {
+      // J1112: the owed exit of a user's verb asks its one reading now, in a
+      // turn of its own; the look timer asks nothing more for it.
+      if (pending !== null && pending.phase === "wait") {
+        root.recordNoAnswer = { verb: pending.verb, before: pending.before, phase: "ask" }
+        Qt.callLater(root.recordNoAnswerAsk)
+      }
+      return false
+    }
     var reply = Model.parseHelperStatus(text, "player-record")
     var read = null
     // A start's reply (or its refusal after a settle) carries the ended
     // record it replaced as `previous`: its card is owed, its acknowledgement
-    // is not (the start replaced it). Read in its own forms whatever the
-    // reply's kind: a refusal comes as kind `player` (BM3).
-    if (reply && reply.previous !== undefined) root.recordPrevious = Model.recordView(reply.previous)
+    // is not (the start replaced it). Model.recordPreviousOf reads it from an
+    // answer and from a refusal of any kind alike (J1093).
+    var previous = Model.recordPreviousOf(reply)
+    if (previous !== null) root.recordPrevious = previous
     // The service's own verb is not run again on its own answer: a `busy`
     // is asked again at the next reading (Model.recordFollowUp's `held`).
     root.recordHeld = verb === "ack" ? { verb: "ack", token: root.recordAckToken } : verb === "settle" ? { verb: "settle" } : null
@@ -117,8 +149,10 @@
       root.recording = read.recording
       root.recordAcked = read.acked
     } else {
-      root.readRecord(reply)
+      root.readRecord(reply, askedSeq)
     }
+    // J1111: an ending this reply's own line tells is not told again.
+    root.recordTold = Model.recordToldAfterReply(verb, reply, root.recordTold)
     // The service's own settling stop and its acknowledgement say nothing
     // (the user asked for neither): recordReplyLine has no line for either.
     var line = Model.recordReplyLine(verb, reply)
@@ -130,15 +164,26 @@
   // The watchdog's bound passed (`signalled`: whether a helper still running
   // was sent SIGTERM). A run whose Process reads not running at the bound
   // never started -- a command that cannot start gives no exit at all --
-  // so the slot is freed here (the no-start path). A signalled run's exit is
-  // owed: the slot stays taken until it arrives, and it is read as nothing.
-  // Nothing is said either way; the record, whatever the helper did to it,
-  // is read at the next reply that carries it.
+  // so the slot is freed here (the no-start path), and a run of the user's
+  // own verb says `Recording did not answer. Try again.` at once: it changed
+  // nothing (J1088, J1112; Model.recordNoAnswerLine). A signalled run's exit
+  // is owed: the slot stays taken until it arrives, and it is read as
+  // nothing. A user's verb whose helper was signalled may have changed the
+  // record, so it says nothing yet (J1112): one reading is asked when the
+  // owed exit arrives, or Model.RECORD_LOOK_MS after the bound if it has not
+  // (recordLookTimer), and recordNoAnswerRead says what that reading owes.
+  // The service's own verbs say nothing either way.
   function recordGaveUp(signalled) {
+    var line = Model.recordNoAnswerLine(root.recordVerb)
     if (signalled === true) {
       root.recordExitOwed = true
+      if (line !== "") {
+        root.recordNoAnswer = { verb: root.recordVerb, before: root.recordPressKey, phase: "wait" }
+        recordLookTimer.restart()
+      }
       return false
     }
+    if (line !== "") root.recordSaid(line)
     root.recordInFlight = false
     root.recordExitOwed = false
     root.recordVerb = ""
@@ -161,6 +206,7 @@
     root.recordExitOwed = false
     root.recordVerb = verb
     root.recordAckToken = verb === "ack" ? token : ""
+    root.recordAskedSeq = root.playSeq
     root.runHelper(recordProc, Model.helperArgv(root.helperPath, args), {})
     recordWatchdog.restart()
     return ""
@@ -173,14 +219,19 @@
   // stopped once it is not (acknowledged, or a reading shows none).
   function recordReact() {
     var step = Model.recordFollowUp(root.recording, root.recordPrevious,
-                                    { carded: root.recordCarded, acked: root.recordAcked, staleAsked: root.recordStaleAsked, held: root.recordHeld },
+                                    { carded: root.recordCarded, acked: root.recordAcked, staleAsked: root.recordStaleAsked, held: root.recordHeld,
+                                      told: root.recordTold },
                                     Model.recordBounds(root.settings || {}))
     root.recordPrevious = null
     root.recordHeld = null
     root.recordCarded = step.carded
     root.recordAcked = step.acked
     root.recordStaleAsked = step.staleAsked
+    root.recordTold = step.told
+    // J1111: an ending with no card that this reading found is told once,
+    // by the same signal as every other line.
     var i = 0
+    for (i = 0; i < step.said.length; i++) root.recordSaid(step.said[i])
     for (i = 0; i < step.cards.length; i++) root.notify("recordEnded", step.cards[i])
     if (step.ack !== "") root.requestRecordOwn("ack", step.ack)
     else if (step.settle) root.requestRecordOwn("settle", "")
@@ -196,15 +247,79 @@
   }
 
   // The service's own timer came due (J1022), in a turn of its own: while
-  // the record it keeps is watched it runs on and asks `status` through the
-  // control slot under its own kind (Model.RECORD_WATCH_KIND), whatever the
-  // health tick does; a busy slot is asked again at the next tick. The
-  // reply's record goes to the one reader (handleControlResult), whose
-  // reading decides the rest.
+  // the record it keeps is watched it runs on, and while the health tick
+  // does not ask (J1085: with its conditions true the tick's own `status`
+  // is the reading) it asks `status` through the control slot under its own
+  // kind (Model.RECORD_WATCH_KIND); a busy slot is asked again at the next
+  // tick. The reply's record goes to the one reader (handleControlResult),
+  // whose reading decides the rest.
   function recordWatchTick() {
     var step = Model.recordWatchStep(root.recordWatchContext())
     if (!step.rearm) return false
     recordWatchTimer.restart()
     if (!step.ask) return false
     return root.runControl(Model.RECORD_WATCH_KIND, ["status", "--socket", root.socketPath])
+  }
+
+  // A stop the service sends itself (J1087): stop(), the user's or its own
+  // (restartPlayer's two), and stopUnadoptedPlayer, each after it moved
+  // `playSeq`. Its reply is never read (the stop goes out detached), so in
+  // this same turn the live record it keeps reads `ending` (rule 9) and is
+  // held by token against that stop's `playSeq` (readRecord), and one
+  // reading is asked about Model.RECORD_LOOK_MS later (recordLookTimer,
+  // recordLookTick); the watch runs on as built. A record that is not live
+  // is left as it is.
+  function recordStopSent() {
+    var shown = Model.recordEndingView(root.recording)
+    if (shown === null) return false
+    root.recording = shown
+    root.recordEndingHold = { token: shown.token, seq: root.playSeq }
+    recordLookTimer.restart()
+    return true
+  }
+
+  // The reading asked after a stop of the service's own (J1087), in a turn
+  // of its own: one `status` through the control slot under the watch's kind
+  // (never a health reading), asked only while the record is still held
+  // `ending`; a busy slot leaves it to the watch. The same timer, 2 s after
+  // the watchdog's bound of a user's record verb whose owed exit has not
+  // come (J1112), asks that verb's one reading; one `status` serves both.
+  function recordLookTick() {
+    var p = root.recordNoAnswer
+    if (p !== null && p.phase === "wait") root.recordNoAnswer = { verb: p.verb, before: p.before, phase: "ask" }
+    if (root.recordNoAnswerAsk()) return true
+    if (root.recordEndingHold === null) return false
+    return root.runControl(Model.RECORD_WATCH_KIND, ["status", "--socket", root.socketPath])
+  }
+
+  // J1112: ask the one reading owed after a user's record verb that timed
+  // out, when it is due ("ask"): one `status` through the control slot under
+  // the watch's kind. A busy control slot leaves it due, and the next control
+  // reply asks it (recordNoAnswerRead). -> whether it went out.
+  function recordNoAnswerAsk() {
+    var p = root.recordNoAnswer
+    if (p === null || p.phase !== "ask") return false
+    if (!root.runControl(Model.RECORD_WATCH_KIND, ["status", "--socket", root.socketPath])) return false
+    root.recordNoAnswer = { verb: p.verb, before: p.before, phase: "asked" }
+    return true
+  }
+
+  // J1112: a control reply, after the one reader has read it. When it is the
+  // reading asked for a user's verb that timed out, what it owes is said
+  // (Model.recordNoAnswerVerdict: `Recording did not answer. Try again.` for
+  // no reading or the same record as before the press, the change's own line
+  // for another) and the wait is over; while that reading is due and could
+  // not go out, it goes out now, in a turn of its own.
+  function recordNoAnswerRead(kind, reply) {
+    var p = root.recordNoAnswer
+    if (p === null) return false
+    if (p.phase === "ask") {
+      Qt.callLater(root.recordNoAnswerAsk)
+      return false
+    }
+    if (p.phase !== "asked" || kind !== Model.RECORD_WATCH_KIND) return false
+    root.recordNoAnswer = null
+    var line = Model.recordNoAnswerVerdict(p, reply)
+    if (line !== "") root.recordSaid(line)
+    return true
   }

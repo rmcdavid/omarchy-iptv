@@ -344,7 +344,9 @@ module.exports = function slotRows(t) {
   const ended = o => Object.assign({ state: "ended", token: TOKEN, file: "Chan 2026-12-28 10-00.ts", folder: "~/Videos/omarchy-iptv", name: "Chan",
                                      startedAt: 1767000000, seconds: 125, bytes: 5 * 1048576, reason: "stopped" }, o || {})
   const recReply = (action, record, more) => JSON.stringify(Object.assign({ ok: true, kind: "player-record", action, state: record ? record.state : "none", record }, more || {})) + "\n"
-  const recRefusal = (code, message) => JSON.stringify({ ok: false, kind: "player-record", error: { code, message } }) + "\n"
+  // The helper's refusals are kind `player` (11-cli.py's error payload), not
+  // its answers' `player-record` (BM4a-6; rule 10).
+  const recRefusal = (code, message) => JSON.stringify({ ok: false, kind: "player", error: { code, message } }) + "\n"
   const said = h => h.signals.filter(s => s[0] === "recordSaid").map(s => s[1])
   const verbOf = p => { const c = p.command, i = c.indexOf("record"); return i === -1 ? "" : c[i + 1] }
   const playingBoot = () => {
@@ -419,13 +421,13 @@ module.exports = function slotRows(t) {
     return { said: said(h), recording: h.root.recording, status: h.root.statusSummary().recording }
   }, { said: ["Recording saved: 2 min, 5 MiB"], recording: null, status: null })
 
-  checkCall("Recording (J1020, J1043): a start or a toggle answered `busy` says its sentence once and starts nothing more; a stop answered `busy` says the stop's; a refusal says its own; a refusal code the table does not hold says nothing; and none of them changes the kept record", () => {
+  checkCall("Recording (J1020, J1043): a start or a toggle answered `busy` says its sentence once and starts nothing more; a stop answered `busy` says the stop's; a refusal says its own; a refusal code the table does not hold, or no reply the helper could print, says `Recording did not answer. Try again.` (J1088); and none of them changes the kept record", () => {
     const out = []
-    for (const [mode, code] of [["start", "busy"], ["toggle", "busy"], ["stop", "busy"], ["start", "disk_low"], ["toggle", "not_playing"], ["start", "bad_arguments"]]) {
+    for (const [mode, code] of [["start", "busy"], ["toggle", "busy"], ["stop", "busy"], ["start", "disk_low"], ["toggle", "not_playing"], ["start", "bad_arguments"], ["toggle", "helper_damaged"], ["stop", ""]]) {
       const h = playingBoot()
       h.root.recording = Model.recordView(live())
       h.ipc.record(mode)
-      h.recordExit(1, recRefusal(code, "x"))
+      h.recordExit(1, code === "" ? "" : recRefusal(code, "x"))
       out.push([mode, code, said(h), h.ids.recordProc.starts, phase(h), h.root.recordInFlight])
     }
     return out
@@ -434,9 +436,11 @@ module.exports = function slotRows(t) {
       ["stop", "busy", ["The recording could not be stopped yet."], 1, "recording", false],
       ["start", "disk_low", ["Not enough free space to record."], 1, "recording", false],
       ["toggle", "not_playing", ["Nothing is playing."], 1, "recording", false],
-      ["start", "bad_arguments", [], 1, "recording", false]])
+      ["start", "bad_arguments", ["Recording did not answer. Try again."], 1, "recording", false],
+      ["toggle", "helper_damaged", ["Recording did not answer. Try again."], 1, "recording", false],
+      ["stop", "", ["Recording did not answer. Try again."], 1, "recording", false]])
 
-  checkCall("Recording (the no-start path, D-HOST-26): a record helper that cannot start gives no exit; at the watchdog's bound -- the verb's own, Model.playerWatchdogMs -- the slot is freed with no signal and nothing said, and the next press runs", () => {
+  checkCall("Recording (the no-start path, D-HOST-26): a record helper that cannot start gives no exit; at the watchdog's bound -- the verb's own, Model.playerWatchdogMs -- the slot is freed with no signal, `Recording did not answer. Try again.` is said once (J1088), and the next press runs", () => {
     const h = playingBoot()
     h.ids.recordProc.noStart = true
     h.root.toggleRecording()
@@ -451,19 +455,24 @@ module.exports = function slotRows(t) {
     const next = h.root.toggleRecording()
     return { armed, fallen, before, atBound, next, starts: h.ids.recordProc.starts }
   }, { armed: Model.playerWatchdogMs("record-toggle"), fallen: { running: false, inFlight: true }, before: true,
-       atBound: { inFlight: false, owed: false, signals: [], said: [] }, next: "", starts: 1 })
+       atBound: { inFlight: false, owed: false, signals: [], said: ["Recording did not answer. Try again."] }, next: "", starts: 1 })
 
-  checkCall("Recording (the owed exit, J726's shape): a record helper still running at the bound is sent SIGTERM and its exit is owed -- the slot stays taken (a press is busy) -- and that exit, whatever it printed, is read as nothing: no line, the kept record unchanged; then the slot is free", () => {
+  checkCall("Recording (the owed exit, J726's shape; J1112): a record helper still running at the bound is sent SIGTERM and its exit is owed -- the slot stays taken (a press is busy) and nothing is said yet -- and that exit, whatever it printed, is read as nothing (the kept record unchanged); it asks one reading, which here shows the same record as before the press (none), so `Recording did not answer. Try again.` is said once; then the slot is free", () => {
     const h = playingBoot()
     h.ipc.record("start")
     const armed = h.ids.recordWatchdog.armedInterval
     h.runLater()
     h.elapse(armed)
-    const atBound = { signals: h.ids.recordProc.signals.slice(), owed: h.root.recordExitOwed, inFlight: h.root.recordInFlight, press: h.root.toggleRecording() }
+    const atBound = { signals: h.ids.recordProc.signals.slice(), owed: h.root.recordExitOwed, inFlight: h.root.recordInFlight, press: h.root.toggleRecording(), said: said(h) }
     h.recordExit(0, recReply("start", live()))
-    return { armed, atBound, said: said(h), recording: h.root.recording, inFlight: h.root.recordInFlight, owed: h.root.recordExitOwed, next: h.root.toggleRecording() }
-  }, { armed: Model.playerWatchdogMs("record-start"), atBound: { signals: [15], owed: true, inFlight: true, press: "busy" },
-       said: [], recording: null, inFlight: false, owed: false, next: "" })
+    h.drain()
+    const atExit = { said: said(h).slice(), recording: h.root.recording, asked: h.root.controlKind === Model.RECORD_WATCH_KIND && h.ids.controlProc.running }
+    h.ids.controlProc.running = false
+    h.root.handleControlResult(JSON.stringify({ ok: true, kind: "status", running: true, record: null }) + "\n")
+    h.drain()
+    return { armed, atBound, atExit, said: said(h), inFlight: h.root.recordInFlight, owed: h.root.recordExitOwed, next: h.root.toggleRecording() }
+  }, { armed: Model.playerWatchdogMs("record-start"), atBound: { signals: [15], owed: true, inFlight: true, press: "busy", said: [] },
+       atExit: { said: [], recording: null, asked: true }, said: ["Recording did not answer. Try again."], inFlight: false, owed: false, next: "" })
 
   checkCall("Recording: the watchdog is armed with the bound of the verb in the slot -- start, stop and toggle each its own sum and the margin (Model.playerWatchdogMs, held to the helper's by player-bounds.json)", () => {
     const out = []
@@ -616,7 +625,7 @@ module.exports = function slotRows(t) {
   }, { acked: { starts: 1, cards: 0, recording: null, timer: false },
        left: { starts: 2, verb: "ack", token: true, cards: ["You changed channel. Saved 2 min (5 MiB)."], said: [] } })
 
-  checkCall("Recording (J1022): the service's own timer -- after the user's stop (the health tick's conditions false) a kept live record is watched: each health interval the service asks `status` under its own kind, and the ending it reads there is carded and acknowledged, which stops the timer; while something plays (the conditions true) it asks the same; a reading with no record stops it", () => {
+  checkCall("Recording (J1022): the service's own timer -- after the user's stop (the health tick's conditions false) a kept live record is watched: each health interval the service asks `status` under its own kind, and the ending it reads there is carded and acknowledged, which stops the timer; while something plays (the conditions true) it asks nothing, the health tick's own `status` being the reading (J1085); a reading with no record stops it", () => {
     const h = stoppedBoot()
     ctl(h, "status", { ok: true, kind: "status", running: false, record: live() })
     const armed = h.ids.recordWatchTimer.running
@@ -637,7 +646,7 @@ module.exports = function slotRows(t) {
     const playingAsked = g.root.controlKind === Model.RECORD_WATCH_KIND || g.ids.controlProc.command.indexOf("status") !== -1
     ctl(g, Model.RECORD_WATCH_KIND, { ok: true, kind: "status", running: true, record: null })
     return { armed, early, asked, card: cards(h), ack: run.verb, stopped: h.ids.recordWatchTimer.running, playingAsked, noneStops: g.ids.recordWatchTimer.running }
-  }, { armed: true, early: false, asked: true, card: ["The player was stopped. Saved 2 min (5 MiB)."], ack: "ack", stopped: false, playingAsked: true, noneStops: false })
+  }, { armed: true, early: false, asked: true, card: ["The player was stopped. Saved 2 min (5 MiB)."], ack: "ack", stopped: false, playingAsked: false, noneStops: false })
 
   checkCall("Recording (J1022): the timer starts at a shell's start when the probe's reading shows a live or an unacknowledged record, and not when it shows none; and after the service's own record verb when its reply shows one", () => {
     const at = rec => {
@@ -724,7 +733,7 @@ module.exports = function slotRows(t) {
   }, { spent: { stops: [false], kind: Model.RECORD_WATCH_KIND, card: ["The player was stopped. Saved 2 min (5 MiB)."], ack: "ack", restart: false },
        otherSource: { stops: [false], kind: Model.RECORD_WATCH_KIND, card: ["The player was stopped. Saved 2 min (5 MiB)."], ack: "ack", restart: false } })
 
-  checkCall("Recording (J1022): the watch's own `status` is a health reading while the health tick's conditions hold -- one tick `status` and one watch `status` answering `ipc_error` are the two strikes, and the restart from `term` goes out -- and outside them it is no strike: after the user's stop two failed watch readings count nothing", () => {
+  checkCall("Recording (J1022, J1085): the watch's own `status` is never a health reading, judged by the kind that asked it (CM-4) -- one tick `status` and one watch `status` answering `ipc_error` while the health tick's conditions hold are ONE strike and no restart -- and after the user's stop two failed watch readings count nothing", () => {
     const h = sv9Boot({ relaunched: false })
     ctl(h, "status", ipcError)
     ctl(h, Model.RECORD_WATCH_KIND, ipcError)
@@ -733,8 +742,8 @@ module.exports = function slotRows(t) {
     g.root.recording = Model.recordView(live())
     ctl(g, Model.RECORD_WATCH_KIND, ipcError)
     ctl(g, Model.RECORD_WATCH_KIND, ipcError)
-    return { on, offFailures: g.root.healthFailures }
-  }, { on: true, offFailures: 0 })
+    return { on, failures: h.root.healthFailures, offFailures: g.root.healthFailures }
+  }, { on: false, failures: 1, offFailures: 0 })
 
   checkCall("Recording (J1022): an `ack` answered `none` drops only the ended record it asked for: a live record the service keeps meanwhile (another start's) stays, watched; and a watch reading with no `record` key (a reply the helper did not finish) keeps the timer running", () => {
     const h = stoppedBoot()
@@ -764,4 +773,360 @@ module.exports = function slotRows(t) {
     return out
   }, { down: [false, 0, 0, "recording"], stopping: [false, 0, 0, "recording"], nothing: [false, 0, 0, "recording"], unknown: [false, 0, 0, "recording"],
        busy: [false, 0, 0, "recording", true] })
+
+  // ---- Recording, the fix round's step m4a: the service's readings (J1085 to J1087, J1093) ----
+  //
+  // The lead's calls of 2026-12-29 (W/recording/calls.md, "Lanes R and M
+  // returned"). `drive` moves the clock a second at a time for `seconds`,
+  // fires the health tick's own Timer block at each 10 s mark while its
+  // `running:` binding (playerUp, or something playing) would hold -- the
+  // harness does not run that Timer by itself -- and answers each control
+  // run at once with reply(kind, n). -> { runs: [[second, kind]], restartAt }.
+  const drive = (h, seconds, reply) => {
+    const t0 = h.clock, runs = []
+    let restartAt = null
+    const answer = () => {
+      const p = h.ids.controlProc
+      if (!p.running) return
+      const kind = h.root.controlKind
+      runs.push([Math.round((h.clock - t0) / 1000), kind])
+      p.running = false
+      h.root.handleControlResult(JSON.stringify(reply(kind, runs.length)) + "\n")
+      h.drain()
+    }
+    for (let sec = 1; sec <= seconds && restartAt === null; sec++) {
+      h.elapse(1000); h.drain(); answer()
+      if (sec % 10 === 0 && (h.root.playerUp || h.root.nowPlaying !== null)) { h.fireTimer("healthTimer"); h.drain(); answer() }
+      if (h.ids.playerProc.command.indexOf("restart") !== -1) restartAt = sec
+    }
+    return { runs, restartAt }
+  }
+  const W = Model.RECORD_WATCH_KIND
+
+  checkCall("Recording (J1085): one `status` an interval -- over a recording that plays, the health tick's own `status` is the reading and the service's own timer, still running, asks none: three intervals, three `status` runs, all the tick's; red on 9ce09cfa, where the watch asked a second one each interval", () => {
+    const h = sv9Boot({ relaunched: false })
+    h.root.recordReact(); h.drain()
+    const out = drive(h, 30, () => ({ ok: true, kind: "status", running: true, record: live() }))
+    return { runs: out.runs, watching: h.ids.recordWatchTimer.running, phase: phase(h), failures: h.root.healthFailures, cards: cards(h).length }
+  }, { runs: [[10, "status"], [20, "status"], [30, "status"]], watching: true, phase: "recording", failures: 0, cards: 0 })
+
+  checkCall("Recording (J1085): a wedged player while a recording plays (every `status` answers `ipc_error`) is restarted from `term` at the second failed reading, 20 s in, as on 603fa31d before recording (wedge.js: 2 readings, 20 s); red on 9ce09cfa, which restarted it 10 s in, the watch's reading and the tick's in one interval", () => {
+    const h = sv9Boot({ relaunched: false })
+    h.root.recordReact(); h.drain()
+    const out = drive(h, 60, () => ({ ok: false, kind: "status", error: { code: "ipc_error", message: "x" }, record: live() }))
+    const p = h.ids.playerProc.command
+    return { runs: out.runs, restartAt: out.restartAt, from: p[p.indexOf("--from") + 1], strikes: h.root.healthFailuresBeforeRestart }
+  }, { runs: [[10, "status"], [20, "status"]], restartAt: 20, from: "term", strikes: 2 })
+
+  checkCall("Recording (J1085): with the health tick's conditions false (after the user's stop) the record is still read every interval by the service's own timer, and the ending it reads is carded and acknowledged", () => {
+    const h = stoppedBoot()
+    ctl(h, "status", { ok: true, kind: "status", running: false, record: live() })
+    const out = drive(h, 30, (kind, n) => ({ ok: true, kind: "status", running: false, record: n < 3 ? live() : ended({ reason: "player_ended" }) }))
+    return { runs: out.runs, card: cards(h), ack: recRun(h).verb }
+  }, { runs: [[10, W], [20, W], [30, W]], card: ["The player was stopped. Saved 2 min (5 MiB)."], ack: "ack" })
+
+  // ---- the settle round's S-M (J1111): one rule tells every ending once, by its card or by its line ----
+  const SAVED = "Recording saved: 2 min, 5 MiB"
+  checkCall("Recording (S-M, J1111): the key's stop told by its reply -- a toggle answered ended `stopped` and printed (not acknowledged) says its line once; the readings after it, before and after its acknowledgement, say nothing more, and the told list is empty once the record is acknowledged", () => {
+    const h = playingBoot()
+    h.root.recording = Model.recordView(live())
+    h.root.toggleRecording()
+    h.recordExit(0, recReply("toggle", ended(), { acked: false }))
+    h.drain()
+    const atReply = [said(h).slice(), h.root.recordTold.length]
+    ctl(h, "status", { ok: true, kind: "status", running: true, record: ended() })
+    const run = recRun(h)
+    h.recordExit(0, recReply("ack", null, { acked: true }))
+    h.drain()
+    ctl(h, "status", { ok: true, kind: "status", running: true, record: null })
+    return { atReply, said: said(h), ack: [run.verb, run.token === TOKEN], told: h.root.recordTold, recording: h.root.recording }
+  }, { atReply: [[SAVED], 1], said: [SAVED], ack: ["ack", true], told: [], recording: null })
+
+  checkCall("Recording (S-M, J1111): the key's stop told by a later reading -- a toggle answered `ending` says nothing then; the reading that shows that token ended `stopped` says the saved line once and acknowledges it; a second reading of it while the acknowledgement is out says nothing more", () => {
+    const h = playingBoot()
+    h.root.recording = Model.recordView(live())
+    h.root.toggleRecording()
+    h.recordExit(0, recReply("toggle", live({ state: "ending" })))
+    h.drain()
+    const atReply = said(h).slice()
+    ctl(h, "status", { ok: true, kind: "status", running: true, record: ended() })
+    const run = recRun(h)
+    ctl(h, "status", { ok: true, kind: "status", running: true, record: ended() })
+    h.recordExit(0, recReply("ack", null, { acked: true }))
+    h.drain()
+    return { atReply, said: said(h), ack: [run.verb, run.token === TOKEN], cards: cards(h).length, told: h.root.recordTold, recording: h.root.recording }
+  }, { atReply: [], said: [SAVED], ack: ["ack", true], cards: 0, told: [], recording: null })
+
+  checkCall("Recording (S-M, J1111, V-2): a second press refused `busy` while the stop settles takes nothing away -- the stop answered `ending`, the next press refused `busy` (its sentence said), and the reading that shows the record ended `stopped` still says the saved line, once; red on 622685c4, where the refusal cleared the held stop", () => {
+    const h = playingBoot()
+    h.root.recording = Model.recordView(live())
+    h.root.toggleRecording()
+    h.recordExit(0, recReply("toggle", live({ state: "ending" })))
+    h.drain()
+    h.root.toggleRecording()
+    h.recordExit(1, JSON.stringify({ ok: false, kind: "player", error: { code: "busy", message: "x" }, record: live({ state: "ending" }) }) + "\n")
+    h.drain()
+    ctl(h, "status", { ok: true, kind: "status", running: true, record: ended() })
+    ctl(h, "status", { ok: true, kind: "status", running: true, record: ended() })
+    return { said: said(h), ack: recRun(h).verb }
+  }, { said: ["The last recording is still being finished. Try again.", SAVED], ack: "ack" })
+
+  checkCall("Recording (S-M, J1111): the guide's Stop and the bar's stop (`stop(true)`) end a recording `player_stopped` -- the look's reading says the saved line once and acknowledges, with no card; a second reading says nothing more; the same for the service's own stop (`stop(false)`); red on 622685c4, which said nothing (CM-1)", () => {
+    const one = asked => {
+      const h = playingBoot()
+      h.root.recording = Model.recordView(live())
+      h.root.stop(asked)
+      h.elapse(Model.RECORD_LOOK_MS); h.drain()
+      ctl(h, W, { ok: true, kind: "status", running: false, record: ended({ reason: "player_stopped" }) })
+      const run = recRun(h)
+      ctl(h, W, { ok: true, kind: "status", running: false, record: ended({ reason: "player_stopped" }) })
+      return { said: said(h), cards: cards(h).length, ack: run.verb }
+    }
+    return { asked: one(true), own: one(false) }
+  }, { asked: { said: [SAVED], cards: 0, ack: "ack" }, own: { said: [SAVED], cards: 0, ack: "ack" } })
+
+  checkCall("Recording (S-M, J1111): the player closed (`player_quit`) -- a reading that shows the record ended so says the saved line once (`Nothing was recorded.` at no byte) and acknowledges, with no card; a word with a card (`stream_ended`) gets its card and never a line", () => {
+    const h = playingBoot()
+    h.root.recording = Model.recordView(live())
+    ctl(h, "status", { ok: true, kind: "status", running: false, record: ended({ reason: "player_quit" }) })
+    ctl(h, "status", { ok: true, kind: "status", running: false, record: ended({ reason: "player_quit" }) })
+    const quit = { said: said(h), cards: cards(h).length, ack: recRun(h).verb }
+    const z = playingBoot()
+    z.root.recording = Model.recordView(live({ bytes: 0 }))
+    ctl(z, "status", { ok: true, kind: "status", running: false, record: ended({ reason: "player_quit", seconds: 4, bytes: 0, file: "" }) })
+    const g = playingBoot()
+    g.root.recording = Model.recordView(live())
+    ctl(g, "status", { ok: true, kind: "status", running: false, record: ended({ reason: "stream_ended" }) })
+    ctl(g, "status", { ok: true, kind: "status", running: false, record: ended({ reason: "stream_ended" }) })
+    return { quit, empty: said(z), carded: { said: said(g), cards: cards(g).length, ack: recRun(g).verb } }
+  }, { quit: { said: [SAVED], cards: 0, ack: "ack" }, empty: ["Nothing was recorded."], carded: { said: [], cards: 1, ack: "ack" } })
+
+  checkCall("Recording (S-M, J1111): a new shell finding an old ended record -- a probe at the shell's start that shows a record ended `stopped` says the saved line once, then acknowledges it; a second shell finding the same record says it once too (each shell tells what it finds, BM3-10)", () => {
+    const find = () => {
+      const h = boot()
+      h.root.applyProbe(JSON.stringify({ ok: true, kind: "player.probe", running: false, responsive: false, pid: null, seq: 0, record: ended() }))
+      h.drain()
+      const run = recRun(h)
+      ctl(h, "status", { ok: true, kind: "status", running: false, record: ended() })
+      return { said: said(h), ack: [run.verb, run.token === TOKEN], cards: cards(h).length }
+    }
+    return [find(), find()]
+  }, [{ said: [SAVED], ack: ["ack", true], cards: 0 }, { said: [SAVED], ack: ["ack", true], cards: 0 }])
+
+  // ---- the settle round's S-M (J1112): "Try again" is said only when nothing changed ----
+  const NO_ANS = "Recording did not answer. Try again."
+  const timedOut = (h, reply) => {
+    h.root.toggleRecording()
+    h.runLater(); h.elapse(h.ids.recordWatchdog.armedInterval); h.drain()
+    const atBound = { said: said(h).slice(), owed: h.root.recordExitOwed }
+    if (reply !== undefined) { h.recordExit(0, reply); h.drain() }
+    return atBound
+  }
+  const answerLook = (h, obj) => {
+    const asked = h.root.controlKind === W && h.ids.controlProc.running
+    if (asked) { h.ids.controlProc.running = false; h.root.handleControlResult(JSON.stringify(obj) + "\n"); h.drain() }
+    return asked
+  }
+  checkCall("Recording (S-M, J1112): the hazard -- a toggle that timed out but DID start a recording says nothing at the bound; its owed exit (read as nothing) asks one reading, which shows a live record where there was none: the view follows (recording, the record kept and watched), `Recording to <folder>` is said once, and `Try again` never; red on 622685c4, which said `Try again` at the bound and read nothing after", () => {
+    const h = playingBoot()
+    const atBound = timedOut(h, recReply("toggle", live()))
+    const asked = answerLook(h, { ok: true, kind: "status", running: true, record: live() })
+    return { atBound, asked, said: said(h), phase: phase(h), watching: h.ids.recordWatchTimer.running, pending: h.root.recordNoAnswer }
+  }, { atBound: { said: [], owed: true }, asked: true, said: ["Recording to ~/Videos/omarchy-iptv"], phase: "recording", watching: true, pending: null })
+
+  checkCall("Recording (S-M, J1112): a toggle that timed out over a live record and DID stop it -- its reading shows the record `ending`: no `Try again`, nothing yet; the reading that shows it ended `stopped` says the saved line once (J1111)", () => {
+    const h = playingBoot()
+    h.root.recording = Model.recordView(live())
+    const atBound = timedOut(h, recReply("toggle", live({ state: "ending" })))
+    const asked = answerLook(h, { ok: true, kind: "status", running: true, record: live({ state: "ending" }) })
+    const atReading = said(h).slice()
+    ctl(h, "status", { ok: true, kind: "status", running: true, record: ended() })
+    return { atBound, asked, atReading, said: said(h) }
+  }, { atBound: { said: [], owed: true }, asked: true, atReading: [], said: [SAVED] })
+
+  checkCall("Recording (S-M, J1112): nothing changed -- a toggle that timed out over a live record whose reading shows the same record still live (its amounts moved) says `Recording did not answer. Try again.` once, and the view follows the reading", () => {
+    const h = playingBoot()
+    h.root.recording = Model.recordView(live())
+    const atBound = timedOut(h, recReply("toggle", live()))
+    const asked = answerLook(h, { ok: true, kind: "status", running: true, record: live({ seconds: 99 }) })
+    return { atBound, asked, said: said(h), seconds: h.root.recording.seconds }
+  }, { atBound: { said: [], owed: true }, asked: true, said: [NO_ANS], seconds: 99 })
+
+  checkCall("Recording (S-M, J1112): no owed exit -- 2 s after the bound (the look timer) one reading is asked, not before; a reading that carries no record (`ipc_error` with none) says `Try again` once; the owed exit that comes later asks nothing more and says nothing", () => {
+    const h = playingBoot()
+    const atBound = timedOut(h)
+    h.elapse(Model.RECORD_LOOK_MS - 1); h.drain()
+    const early = h.root.controlKind === W && h.ids.controlProc.running
+    h.elapse(1); h.drain()
+    const asked = answerLook(h, { ok: false, kind: "status", error: { code: "ipc_error", message: "x" } })
+    const startsAfter = h.ids.controlProc.starts
+    h.recordExit(0, recReply("toggle", live()))
+    h.drain()
+    return { atBound, early, asked, said: said(h), more: h.ids.controlProc.starts - startsAfter, pending: h.root.recordNoAnswer, recording: h.root.recording }
+  }, { atBound: { said: [], owed: true }, early: false, asked: true, said: [NO_ANS], more: 0, pending: null, recording: null })
+
+  checkCall("Recording (S-M, J1112): a control slot busy when the reading is due -- the reading goes out once the run in the slot answers, and that run's own reply is not taken for it; the no-start path still says `Try again` at once, at the bound, with no reading; and a new press of the user's before the reading answers settles it: that reading says nothing for the earlier run", () => {
+    const h = playingBoot()
+    h.root.runControl("status", ["status", "--socket", h.root.socketPath])
+    const atBound = timedOut(h, recReply("toggle", live()))
+    const dueWhileBusy = h.root.recordNoAnswer.phase
+    h.ids.controlProc.running = false
+    h.root.handleControlResult(JSON.stringify({ ok: true, kind: "status", running: true, record: live() }) + "\n")
+    h.drain()
+    const afterBusy = { said: said(h).slice(), phase: h.root.recordNoAnswer.phase }
+    const asked = answerLook(h, { ok: true, kind: "status", running: true, record: live() })
+    const g = playingBoot()
+    g.ids.recordProc.noStart = true
+    g.root.toggleRecording()
+    g.runLater(); g.elapse(g.ids.recordWatchdog.armedInterval); g.drain()
+    const noStart = { said: said(g), pending: g.root.recordNoAnswer, asked: g.ids.controlProc.running }
+    const k = playingBoot()
+    timedOut(k, recReply("toggle", live()))
+    const again = k.root.toggleRecording()
+    const settled = answerLook(k, { ok: true, kind: "status", running: true, record: null })
+    return { atBound, dueWhileBusy, afterBusy, asked, said: said(h), noStart, pressAgain: { again, settled, said: said(k), pending: k.root.recordNoAnswer } }
+  }, { atBound: { said: [], owed: true }, dueWhileBusy: "ask", afterBusy: { said: [], phase: "asked" }, asked: true, said: ["Recording to ~/Videos/omarchy-iptv"],
+       noStart: { said: [NO_ANS], pending: null, asked: false }, pressAgain: { again: "", settled: true, said: [], pending: null } })
+
+  const lookRuns = h => h.root.controlKind === W && h.ids.controlProc.running
+  checkCall("Recording (J1087): the service's own stop is seen at once -- at the user's stop of the player the live record reads `ending` in the same turn, nothing asked yet; one `status` goes out about 2 s later under the watch's kind; the ended record it shows is the record (no card for `player_stopped`, acknowledged); red on 9ce09cfa, where the view stayed live until the next interval", () => {
+    const h = playingBoot()
+    h.root.recording = Model.recordView(live())
+    h.root.stop(true)
+    const sameTurn = [phase(h), h.root.recording.state, h.root.recording.seconds, h.ids.recordLookTimer.running, h.ids.recordLookTimer.armedInterval]
+    h.elapse(Model.RECORD_LOOK_MS - 1); h.drain()
+    const early = lookRuns(h)
+    h.elapse(1); h.drain()
+    const asked = lookRuns(h)
+    const cmd = h.ids.controlProc.command.indexOf("status") !== -1
+    h.ids.controlProc.running = false
+    h.root.handleControlResult(JSON.stringify({ ok: true, kind: "status", running: false, record: ended({ reason: "player_stopped" }) }) + "\n")
+    h.drain()
+    return { sameTurn, early, asked, cmd, after: [h.root.recording.state, h.root.recording.reason], cards: cards(h).length, ack: recRun(h).verb, hold: h.root.recordEndingHold }
+  }, { sameTurn: ["ending", "ending", 65, true, 2000], early: false, asked: true, cmd: true, after: ["ended", "player_stopped"], cards: 0, ack: "ack", hold: null })
+
+  checkCall("Recording (J1087): a reading asked after the stop that shows the record still live puts the view back; one asked BEFORE the stop (in flight when it went out) that lands after it cannot (CM-5): the view stays `ending` with that reading's amounts until the look's reading", () => {
+    const h = playingBoot()
+    h.root.recording = Model.recordView(live())
+    h.root.runControl("status", ["status", "--socket", h.root.socketPath])
+    h.root.stop(true)
+    h.ids.controlProc.running = false
+    h.root.handleControlResult(JSON.stringify({ ok: true, kind: "status", running: true, record: live({ seconds: 70 }) }) + "\n")
+    h.drain()
+    const stale = [phase(h), h.root.recording.seconds, h.root.recordEndingHold !== null]
+    h.elapse(Model.RECORD_LOOK_MS); h.drain()
+    const asked = lookRuns(h)
+    h.ids.controlProc.running = false
+    h.root.handleControlResult(JSON.stringify({ ok: true, kind: "status", running: true, record: live({ seconds: 72 }) }) + "\n")
+    h.drain()
+    return { stale, asked, back: [phase(h), h.root.recording.seconds, h.root.recordEndingHold] }
+  }, { stale: ["ending", 70, true], asked: true, back: ["recording", 72, null] })
+
+  checkCall("Recording (J1087): every stop the service sends itself shows `ending` in the same turn -- restartPlayer's two stops (another source's channel; the relaunch spent) and stopUnadoptedPlayer -- and a record that is not live (ended, none) is left as it is, with no reading asked; the look asks nothing once a reading has let the hold go", () => {
+    const out = {}
+    let h = sv9Boot({ relaunched: false, playerSourceKey: "0000000000000000" }); h.root.restartPlayer(); out.otherSource = phase(h)
+    h = sv9Boot({ relaunched: true }); h.root.restartPlayer(); out.spent = phase(h)
+    h = sv9Boot(); h.root.stopUnadoptedPlayer("unverified"); out.unadopted = phase(h)
+    h = playingBoot(); h.root.recording = Model.recordView(ended({ reason: "no_data" })); h.root.stop(true)
+    out.ended = [h.root.recording.state, h.ids.recordLookTimer.running]
+    h = playingBoot(); h.root.stop(true); out.none = [h.root.recording, h.ids.recordLookTimer.running]
+    h = playingBoot(); h.root.recording = Model.recordView(live()); h.root.stop(true)
+    ctl(h, W, { ok: true, kind: "status", running: false, record: null })
+    const startsBefore = h.ids.controlProc.starts
+    h.elapse(Model.RECORD_LOOK_MS); h.drain()
+    out.lookAfterGone = h.ids.controlProc.starts - startsBefore
+    return out
+  }, { otherSource: "ending", spent: "ending", unadopted: "ending", ended: ["ended", false], none: [null, false], lookAfterGone: 0 })
+
+  checkCall("Recording (J1093): one reader of `previous` -- a start refused as kind `player` (the helper's error payload) that carries the ended record it settled as `previous` is carded once and not acknowledged, as an answer's is", () => {
+    const h = playingBoot()
+    h.ipc.record("start")
+    h.recordExit(1, JSON.stringify({ ok: false, kind: "player", error: { code: "not_running", message: "x" }, previous: ended({ reason: "no_data" }) }) + "\n")
+    h.drain()
+    return { cards: cards(h), ack: recRun(h).verb === "ack", said: said(h) }
+  }, { cards: ["No data arrived. Saved 2 min (5 MiB)."], ack: false, said: ["Nothing is playing."] })
+
+  // ---- m4b: words, settings and the rest (J1088, J1089, J1091, J1079)
+  const NO_ANSWER = "Recording did not answer. Try again."
+  const KEY_BUSY = "The last recording is still being finished. Try again."
+  checkCall("Recording (m4b, J1088): a key press is never silent -- while the service's own acknowledgement holds the slot the key says the toggle's `busy` sentence once a press, and while its settling stop does the same; the IPC verb answers busy and says nothing; and a press over a run of the user's own still says nothing", () => {
+    const h = stoppedBoot()
+    ctl(h, "status", { ok: true, kind: "status", running: false, record: ended({ reason: "stream_ended" }) })
+    const ackRun = recRun(h).verb
+    const presses = [h.root.toggleRecording(), h.root.toggleRecording()]
+    const ackSaid = said(h).slice()
+    const ipc = JSON.parse(h.ipc.record("toggle")).error
+    const afterIpc = said(h).length
+    const g = stoppedBoot()
+    ctl(g, "status", { ok: true, kind: "status", running: false, record: live({ keeperAlive: false }) })
+    const settleRun = [recRun(g).verb, recRun(g).lost]
+    const settlePress = g.root.toggleRecording()
+    const k = playingBoot()
+    k.root.toggleRecording()
+    const own = [k.root.toggleRecording(), said(k)]
+    return { ackRun, presses, ackSaid, ipc, afterIpc, settleRun, settlePress, settleSaid: said(g), own }
+  }, { ackRun: "ack", presses: ["busy", "busy"], ackSaid: [KEY_BUSY, KEY_BUSY], ipc: "busy", afterIpc: 2,
+       settleRun: ["stop", true], settlePress: "busy", settleSaid: [KEY_BUSY], own: ["busy", []] })
+
+  checkCall("Recording (m4b, J1088): the service's own verbs still say nothing -- an acknowledgement whose helper never starts, one the watchdog had to stop, and one refused with a code no table holds", () => {
+    const h = stoppedBoot()
+    h.ids.recordProc.noStart = true
+    ctl(h, "status", { ok: true, kind: "status", running: false, record: ended({ reason: "stream_ended" }) })
+    const armed = h.ids.recordWatchdog.armedInterval
+    h.runLater(); h.elapse(armed); h.drain()
+    const noStart = { said: said(h), inFlight: h.root.recordInFlight, verb: verbOf(h.ids.recordProc) }
+    const g = stoppedBoot()
+    ctl(g, "status", { ok: true, kind: "status", running: false, record: ended({ reason: "stream_ended" }) })
+    g.runLater(); g.elapse(g.ids.recordWatchdog.armedInterval); g.drain()
+    const owed = { said: said(g), signals: g.ids.recordProc.signals.slice(), owed: g.root.recordExitOwed }
+    const k = stoppedBoot()
+    ctl(k, "status", { ok: true, kind: "status", running: false, record: ended({ reason: "stream_ended" }) })
+    k.recordExit(1, recRefusal("helper_damaged", "x")); k.drain()
+    return { noStart, owed, refused: said(k) }
+  }, { noStart: { said: [], inFlight: false, verb: "ack" }, owed: { said: [], signals: [15], owed: true }, refused: [] })
+
+  checkCall("Recording (m4b, J1089): a stop before the first byte says `Nothing was recorded.` -- at the toggle's own reply, and at the later reading that shows the user's stop ended", () => {
+    const h = playingBoot()
+    h.root.recording = Model.recordView(live({ seconds: 3, bytes: 0 }))
+    h.root.toggleRecording()
+    h.recordExit(0, recReply("toggle", ended({ seconds: 3, bytes: 0, file: "" }), { acked: true }))
+    h.drain()
+    const g = playingBoot()
+    g.root.recording = Model.recordView(live({ seconds: 3, bytes: 0 }))
+    g.root.toggleRecording()
+    g.recordExit(0, recReply("toggle", live({ state: "ending", seconds: 3, bytes: 0 })))
+    g.drain()
+    const before = said(g).slice()
+    ctl(g, "status", { ok: true, kind: "status", running: true, record: ended({ seconds: 3, bytes: 0, file: "" }) })
+    return { reply: said(h), before, later: said(g) }
+  }, { reply: ["Nothing was recorded."], before: [], later: ["Nothing was recorded."] })
+
+  const settingsBoot = extra => {
+    const st = { version: 2, cacheLayout: 2, favorites: [], recents: [], sources: [rec(A), rec(B, unfetched), rec(C, unfetched)], activeKey: keyOf(A), entryMigrated: true }
+    const h = H.bootService(svcSet, Model, { entry: Object.assign({ sourceKey: keyOf(A), showLogos: false }, extra), stateText: JSON.stringify(st) + "\n", host: "lag" })
+    h.drain(); h.elapse(31000); h.drain()
+    h.root.nowPlaying = { id: "t:chan.uk", name: "Chan", group: "News", launchedFrom: "all", since: 1767000000 }
+    return h
+  }
+  checkCall("Recording (m4b, J1091): the two bounds a start hands the helper are parsed as every integer setting is -- a text \"90\" minutes and \"5\" GiB reach the toggle's argv as 5400 seconds and 5 GiB; a text that is no number reads the defaults", () => {
+    const argOf = (h, name) => { const c = h.ids.recordProc.command; return c[c.indexOf(name) + 1] }
+    const out = []
+    for (const extra of [{ recordMaxMinutes: "90", recordMaxGiB: "5" }, { recordMaxMinutes: "x", recordMaxGiB: "" }, { recordMaxMinutes: 90.5, recordMaxGiB: 2 }]) {
+      const h = settingsBoot(extra)
+      h.root.toggleRecording()
+      out.push([argOf(h, "--max-seconds"), argOf(h, "--max-bytes")])
+    }
+    return out
+  }, [["5400", "5368709120"], ["14400", "21474836480"], ["5400", "2147483648"]])
+
+  checkCall("Recording (m4b, J1079): the card's limit phrase reads the bounds the record carries, not the settings changed since; a record that carries none reads the current settings", () => {
+    const h = settingsBoot({ recordMaxMinutes: 240 })
+    h.root.stop(true); h.drain()
+    ctl(h, "status", { ok: true, kind: "status", running: false, record: ended({ reason: "limit_time", seconds: 5400, maxSeconds: 5400, maxBytes: 2147483648 }) })
+    const g = settingsBoot({ recordMaxMinutes: 120 })
+    g.root.stop(true); g.drain()
+    ctl(g, "status", { ok: true, kind: "status", running: false, record: ended({ reason: "limit_time", seconds: 5400 }) })
+    return [cards(h), cards(g)]
+  }, [["It reached the 90 minute limit. Saved 90 min (5 MiB)."], ["It reached the 2 hour limit. Saved 90 min (5 MiB)."]])
+
 }

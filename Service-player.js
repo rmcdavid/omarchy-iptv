@@ -333,6 +333,8 @@
     // a perfectly good channel red).
     root.noteSessionOutcome("stopped")
     Quickshell.execDetached(Model.helperArgv(root.helperPath, Model.playerStopArgv(root.socketPath, root.playSeq, "", asked === true)))
+    // Recording (J1087): a live record reads `ending` in this turn.
+    root.recordStopSent()
   }
 
   // Health verdict: the player is unresponsive. `player restart --from term`
@@ -468,6 +470,7 @@
   function runControl(kind, args) {
     if (controlProc.running) return false
     root.controlKind = kind
+    root.controlAskedSeq = root.playSeq
     root.runHelper(controlProc, Model.helperArgv(root.helperPath, args), {})
     controlWatchdog.restart()
     return true
@@ -476,11 +479,16 @@
   function handleControlResult(text) {
     controlWatchdog.stop()
     var kind = root.controlKind
+    var askedSeq = root.controlAskedSeq
     root.controlKind = ""
     var status = Model.parseHelperStatus(text, kind)
     // Recording (J1010): `status` and `play` carry the record as it read
-    // when the verb answered, ok or not; the one reader keeps it.
-    root.readRecord(status)
+    // when the verb answered, ok or not; the one reader keeps it, told when
+    // the run was asked (J1087).
+    root.readRecord(status, askedSeq)
+    // J1112: the one reading owed after a user's record verb that timed out
+    // is this reply when it asked it, read or not.
+    root.recordNoAnswerRead(kind, status)
     // M3-02: a queued tracks request goes out once this handler is done,
     // whatever this reply was. Deferred rather than inline because the
     // branches below return early and some issue a control of their own.
@@ -614,10 +622,12 @@
       root.drainPendingPlay()
       return
     }
-    // Recording (J1022): the `status` the service's own record timer asks is
-    // a health reading too while the health tick's conditions hold, as the
-    // tick's own is; outside them it is read for its record alone (above).
-    if (kind === "status" || (kind === Model.RECORD_WATCH_KIND && Model.recordWatchStep(root.recordWatchContext()).health)) {
+    // Recording (J1022, J1085): the `status` the service's own record timer
+    // asks is read for its record alone (above) and is never a health
+    // reading, judged by the kind that asked it: the timer asks only while
+    // the health tick does not, so the tick's own `status` is the one
+    // health reading an interval and a wedged player is struck as before.
+    if (kind === "status") {
       var code = status.error ? String(status.error.code) : ""
       if (Model.statusHealthy(status)) {
         // A player observed ALIVE is the one edge on which an open picker
@@ -2372,6 +2382,8 @@
     // D-PLY-35: when the reattach probe was looking for what a stopped start
     // left, this is what it found, and that start failed.
     root.settleTimedOutPlay(false)
+    // Recording (J1087): a live record reads `ending` in this turn.
+    root.recordStopSent()
     return true
   }
 

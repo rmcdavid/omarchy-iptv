@@ -369,8 +369,8 @@ var SETTING_RANGES = {
   pipSizePercent: { def: 30, min: 15, max: 60 },
   pipMargin: { def: 16, min: 0, max: 200 },
   // Recording (M2-06, section 6): the two bounds a start hands the helper.
-  // settingsFrom reads them through Model.recordClamp, the helper's own
-  // clamp (record-amounts.json), which holds these same numbers.
+  // settingsFrom parses them through clampSetting, as every integer setting
+  // (J1091); RECORD_CLAMPS holds these same numbers (record-amounts.json).
   recordMaxMinutes: { def: 240, min: 1, max: 1440 },
   recordMaxGiB: { def: 20, min: 1, max: 1024 }
 }

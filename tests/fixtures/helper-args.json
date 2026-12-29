@@ -7,7 +7,8 @@
   "`parsed`; tests/test_argv_secrets.py holds the helper's helper_arguments to `parsed` and",
   "proves argparse reads `parsed` exactly as it reads `argv`. `environment` is the run's own",
   "(a fetch's URL and provenance), kept beside the list. Reviewed by hand, case by case.",
-  "ASCII only."
+  "ASCII only.",
+  "Recording (M2-06, J1092): the record verbs' cases -- the channel id, its name and the folder setting never on argv; the ack's token on argv, where 2.5 puts it."
  ],
  "env": "OMARCHY_IPTV_ARGS",
  "flag": "--args-from-env",
@@ -1046,6 +1047,308 @@
     "--owner-pid",
     "4242",
     "--owner-token=3d94c431fb6b19d72d03611d77dbc86b"
+   ]
+  },
+  {
+   "name": "player record start: the channel id, its name and the folder setting move; the socket and the three bounds stay",
+   "argv": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "player",
+    "record",
+    "start",
+    "--socket",
+    "/run/user/1000/omarchy-iptv/mpv.sock",
+    "--max-seconds",
+    "5400",
+    "--max-bytes",
+    "5368709120",
+    "--min-free-bytes",
+    "2147483648",
+    "--id",
+    "u:1a2b3c4d",
+    "--name",
+    "Sports http://u:s3cret@cdn.test/x",
+    "--record-dir",
+    "/home/u/Private Videos"
+   ],
+   "environment": {},
+   "command": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "player",
+    "record",
+    "start",
+    "--socket",
+    "/run/user/1000/omarchy-iptv/mpv.sock",
+    "--max-seconds",
+    "5400",
+    "--max-bytes",
+    "5368709120",
+    "--min-free-bytes",
+    "2147483648",
+    "--args-from-env"
+   ],
+   "private": [
+    "--id",
+    "u:1a2b3c4d",
+    "--name",
+    "Sports http://u:s3cret@cdn.test/x",
+    "--record-dir",
+    "/home/u/Private Videos"
+   ],
+   "parsed": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "player",
+    "record",
+    "start",
+    "--socket",
+    "/run/user/1000/omarchy-iptv/mpv.sock",
+    "--max-seconds",
+    "5400",
+    "--max-bytes",
+    "5368709120",
+    "--min-free-bytes",
+    "2147483648",
+    "--id",
+    "u:1a2b3c4d",
+    "--name",
+    "Sports http://u:s3cret@cdn.test/x",
+    "--record-dir",
+    "/home/u/Private Videos"
+   ]
+  },
+  {
+   "name": "player record toggle: the same as the start (the record key's run)",
+   "argv": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "player",
+    "record",
+    "toggle",
+    "--socket",
+    "/run/user/1000/omarchy-iptv/mpv.sock",
+    "--max-seconds",
+    "5400",
+    "--max-bytes",
+    "5368709120",
+    "--min-free-bytes",
+    "2147483648",
+    "--id",
+    "u:1a2b3c4d",
+    "--name",
+    "Sports http://u:s3cret@cdn.test/x",
+    "--record-dir",
+    "/home/u/Private Videos"
+   ],
+   "environment": {},
+   "command": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "player",
+    "record",
+    "toggle",
+    "--socket",
+    "/run/user/1000/omarchy-iptv/mpv.sock",
+    "--max-seconds",
+    "5400",
+    "--max-bytes",
+    "5368709120",
+    "--min-free-bytes",
+    "2147483648",
+    "--args-from-env"
+   ],
+   "private": [
+    "--id",
+    "u:1a2b3c4d",
+    "--name",
+    "Sports http://u:s3cret@cdn.test/x",
+    "--record-dir",
+    "/home/u/Private Videos"
+   ],
+   "parsed": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "player",
+    "record",
+    "toggle",
+    "--socket",
+    "/run/user/1000/omarchy-iptv/mpv.sock",
+    "--max-seconds",
+    "5400",
+    "--max-bytes",
+    "5368709120",
+    "--min-free-bytes",
+    "2147483648",
+    "--id",
+    "u:1a2b3c4d",
+    "--name",
+    "Sports http://u:s3cret@cdn.test/x",
+    "--record-dir",
+    "/home/u/Private Videos"
+   ]
+  },
+  {
+   "name": "player record stop --reason keeper_lost: nothing private, nothing moves",
+   "argv": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "player",
+    "record",
+    "stop",
+    "--socket",
+    "/run/user/1000/omarchy-iptv/mpv.sock",
+    "--reason",
+    "keeper_lost"
+   ],
+   "environment": {},
+   "command": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "player",
+    "record",
+    "stop",
+    "--socket",
+    "/run/user/1000/omarchy-iptv/mpv.sock",
+    "--reason",
+    "keeper_lost"
+   ],
+   "private": [],
+   "parsed": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "player",
+    "record",
+    "stop",
+    "--socket",
+    "/run/user/1000/omarchy-iptv/mpv.sock",
+    "--reason",
+    "keeper_lost"
+   ]
+  },
+  {
+   "name": "player record ack: the token stays on argv (no private value, BM3-9, J1094)",
+   "argv": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "player",
+    "record",
+    "ack",
+    "--socket",
+    "/run/user/1000/omarchy-iptv/mpv.sock",
+    "--token",
+    "0123456789abcdef0123456789abcdef"
+   ],
+   "environment": {},
+   "command": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "player",
+    "record",
+    "ack",
+    "--socket",
+    "/run/user/1000/omarchy-iptv/mpv.sock",
+    "--token",
+    "0123456789abcdef0123456789abcdef"
+   ],
+   "private": [],
+   "parsed": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "player",
+    "record",
+    "ack",
+    "--socket",
+    "/run/user/1000/omarchy-iptv/mpv.sock",
+    "--token",
+    "0123456789abcdef0123456789abcdef"
+   ]
+  },
+  {
+   "name": "recordings list: the folder setting moves; the socket stays",
+   "argv": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "recordings",
+    "list",
+    "--socket",
+    "/run/user/1000/omarchy-iptv/mpv.sock",
+    "--record-dir",
+    "/home/u/Private Videos"
+   ],
+   "environment": {},
+   "command": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "recordings",
+    "list",
+    "--socket",
+    "/run/user/1000/omarchy-iptv/mpv.sock",
+    "--args-from-env"
+   ],
+   "private": [
+    "--record-dir",
+    "/home/u/Private Videos"
+   ],
+   "parsed": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "recordings",
+    "list",
+    "--socket",
+    "/run/user/1000/omarchy-iptv/mpv.sock",
+    "--record-dir",
+    "/home/u/Private Videos"
+   ]
+  },
+  {
+   "name": "recordings dir: the folder setting moves",
+   "argv": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "recordings",
+    "dir",
+    "--record-dir",
+    "/home/u/Private Videos"
+   ],
+   "environment": {},
+   "command": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "recordings",
+    "dir",
+    "--args-from-env"
+   ],
+   "private": [
+    "--record-dir",
+    "/home/u/Private Videos"
+   ],
+   "parsed": [
+    "python3",
+    "-I",
+    "/plugin/bin/omarchy-iptv",
+    "recordings",
+    "dir",
+    "--record-dir",
+    "/home/u/Private Videos"
    ]
   }
  ]
