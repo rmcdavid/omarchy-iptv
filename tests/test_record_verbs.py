@@ -729,9 +729,16 @@ class RepliesTest(RecordVerbCase):
                                     "player", "record", "keep", "--socket", self.sock],
                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.addCleanup(self.reap_process, process)
-        # Popen returns once the child has exec'd, so its command line is
-        # the one above by now; nothing is waited for.
-        self.assertIn("keep", helper.proc_cmdline(process.pid))
+        # J1109 (V-7): under the gate's wrap the child's command line read
+        # the runner's (or nothing) straight after Popen about one run in
+        # three, so it is read again for a bounded time, never waited on
+        # past the bound, and the assertion names what was read.
+        deadline = time.monotonic() + 10.0
+        seen = helper.proc_cmdline(process.pid)
+        while "keep" not in seen and process.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+            seen = helper.proc_cmdline(process.pid)
+        self.assertIn("keep", seen)
         return process
 
     def status(self):
