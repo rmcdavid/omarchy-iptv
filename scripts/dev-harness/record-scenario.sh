@@ -23,8 +23,11 @@
 # ffprobe runs under gdb. The crash journal is counted before and after,
 # and a rise is red.
 #
-#   record-scenario.sh check-tree    the gate's preflight: no player, no
-#                                    transcript, nothing left behind
+#   record-scenario.sh [check-tree]  the gate's preflight: no player, no
+#                                    transcript, nothing left behind; a
+#                                    bare run is this mode (J1121), as a
+#                                    bare relay-scenario.sh is its own
+#                                    default
 #   record-scenario.sh gen --media <dir>
 #                                    the fixture media, once (minutes)
 #   record-scenario.sh live --rec-dir <dir> --media <dir> --evidence <dir>
@@ -45,7 +48,8 @@ SKIP=77
 MODE=${1:-}
 case $MODE in
   check-tree|gen|live) shift ;;
-  *) echo "usage: record-scenario.sh check-tree | gen --media <dir> | live --rec-dir <dir> --media <dir> --evidence <dir> [--modes m] [ROW ...]" >&2; exit 2 ;;
+  "") MODE=check-tree ;;
+  *) echo "usage: record-scenario.sh [check-tree] | gen --media <dir> | live --rec-dir <dir> --media <dir> --evidence <dir> [--modes m] [ROW ...]" >&2; exit 2 ;;
 esac
 
 HERE=${BASH_SOURCE[0]%/*}
