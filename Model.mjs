@@ -304,9 +304,11 @@ export {
   recordCardSentence, recordRefusalSentence, recordTokenOk, recordView,
   recordFromReply, recordLive, recordEndedUnacked, recordPhase,
   recordStateText, recordToLine, recordSavedLine, recordTooltipLine,
-  barWheelZaps, ipcRecording, ipcRecordReply, recordKept, recordReplyLine,
-  recordIpcAsk, recordIpcMode, recordEndedNotice, recordCardText,
-  RECORD_WATCH_KIND, recordWatched, recordFollowUp, recordAckRead,
-  recordWatchStep, recordSlotBound, recordStartArgv, recordToggleArgv,
-  recordStopArgv, recordAckArgv, recordingsListArgv, recordingsDirArgv
+  barWheelZaps, ipcRecording, ipcRecordReply, recordKept, recordPreviousOf,
+  recordStopMemo, recordReplyLine, recordIpcAsk, recordIpcMode,
+  recordEndedNotice, recordCardText, RECORD_WATCH_KIND, recordWatched,
+  recordFollowUp, recordAckRead, recordWatchStep, recordEndingView,
+  recordHeldEnding, RECORD_LOOK_MS, recordSlotBound, recordStartArgv,
+  recordToggleArgv, recordStopArgv, recordAckArgv, recordingsListArgv,
+  recordingsDirArgv
 } from "./model/record.mjs"

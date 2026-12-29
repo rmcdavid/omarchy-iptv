@@ -929,7 +929,9 @@ const serviceSource = serviceReader.serviceText(require("path").join(__dirname, 
        // Recording (M2-06, 2026-12-28): record's eight, its stamp first; its
        // ninth to twelfth (step m3), requestRecordOwn, recordReact,
        // recordWatchContext and recordWatchTick.
-       moved: [24, 60, 12, 17, 76], own: true, anchored: true, closes: true, viaPath: true })
+       // The fix round's step m4a (2026-12-29, J1087): its 13th and 14th,
+       // recordStopSent and recordLookTick.
+       moved: [24, 60, 14, 17, 76], own: true, anchored: true, closes: true, viaPath: true })
 
   checkCall("D-REL-14: the node and python readers agree on this tree, names and text", () => {
     const n = py("names", ROOT), t = py("text", ROOT)
@@ -39404,14 +39406,57 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
     const r = (kept, reply, token) => { const a = Model.recordAckRead(kept, reply, token, []); return [a.recording === null ? null : a.recording.state, a.acked.length, a.done] }
     return [r(ended(), ok, TOKEN), r(ended(), none, TOKEN), r(live({ token: T2 }), ok, TOKEN), r(ended(), busy, TOKEN), r(ended(), ok, "x"), r(null, ok, TOKEN)]
   }, [[null, 1, true], [null, 1, true], ["recording", 1, true], ["ended", 0, false], ["ended", 0, false], [null, 1, true]])
-  checkCall("Recording (m3): recordWatchStep asks while the record is watched, the health tick's conditions true or false, and says whether they hold; recordSlotBound gives each verb's bound, the settling stop the stop's; healthBusy counts neither the watch's `status` nor a seek as busy", () => {
+  checkCall("Recording (m3, J1085): recordWatchStep asks while the record is watched and the health tick's conditions do NOT hold (with them true the tick's own `status` is the reading), runs on while it is watched either way, and says whether they hold; recordSlotBound gives each verb's bound, the settling stop the stop's; healthBusy counts neither the watch's `status` nor a seek as busy", () => {
     const s = c => { const r = Model.recordWatchStep(c); return [r.ask, r.health, r.rearm] }
     return [s({ recording: live(), playerUp: true }), s({ recording: live(), playing: true, userStopped: true }), s({ recording: live(), playerUp: true, stopping: true }),
             s({ recording: ended() }), s({ recording: null, playerUp: true }),
             ["start", "stop", "toggle", "ack", "settle", "", "zz"].map(Model.recordSlotBound),
             Model.healthBusy({ running: true, kind: Model.RECORD_WATCH_KIND }), Model.healthBusy({ running: true, kind: "status" }), Model.RECORD_WATCH_KIND]
-  }, [[true, true, true], [true, false, true], [true, false, true], [true, false, true], [false, true, false],
+  }, [[false, true, true], [true, false, true], [true, false, true], [true, false, true], [false, true, false],
       ["record-start", "record-stop", "record-toggle", "record-ack", "record-stop", "record-toggle", "record-toggle"], false, true, "recordStatus"])
+
+  // ---- the fix round's step m4a: the service's readings (J1085 to J1087, J1093)
+  checkCall("Recording (m4a, J1093): recordPreviousOf reads a record verb's `previous` from an answer (kind `player-record`) and from a refusal of any kind -- the helper's refusals come as kind `player` -- as text or as parseHelperStatus made it, in its own forms; null for none, a null one, or no JSON", () => {
+    const prev = { state: "ended", token: TOKEN, reason: "no_data", seconds: 9, bytes: 4, junk: 1 }
+    const okText = JSON.stringify({ ok: true, kind: "player-record", action: "start", record: { state: "starting", token: TOKEN }, previous: prev })
+    const refText = JSON.stringify({ ok: false, kind: "player", error: { code: "not_running", message: "m" }, previous: prev })
+    const r = x => { const v = Model.recordPreviousOf(x); return v === null ? null : [v.state, v.reason, v.seconds, v.junk === undefined] }
+    return [r(okText), r(Model.parseHelperStatus(okText, "player-record")), r(refText), r(Model.parseHelperStatus(refText, "player-record")),
+            r(JSON.stringify({ ok: true, kind: "player-record", record: null })), r(JSON.stringify({ ok: false, kind: "player", previous: null })), r("zz"), r(null)]
+  }, [["ended", "no_data", 9, true], ["ended", "no_data", 9, true], ["ended", "no_data", 9, true], ["ended", "no_data", 9, true], null, null, null, null])
+  checkCall("Recording (m4a, J1086): recordStopMemo -- after the user's stop or toggle, a reply showing the record `ending` holds its token; one showing it ended `stopped` said its own line, so none is held; a refusal holds none; any other answer keeps what was held; a verb that is not the user's stop or toggle keeps it", () => {
+    const T2 = "fedcba9876543210fedcba9876543210"
+    const ok = rec => ({ ok: true, kind: "player-record", record: rec })
+    return [Model.recordStopMemo("toggle", ok(Model.recordView({ state: "ending", token: T2 })), ""),
+            Model.recordStopMemo("stop", ok(ended({ reason: "stopped" })), TOKEN),
+            Model.recordStopMemo("toggle", { ok: false, error: { code: "busy" } }, TOKEN),
+            Model.recordStopMemo("toggle", ok(ended({ reason: "channel_changed" })), TOKEN),
+            Model.recordStopMemo("toggle", ok(live({ token: T2 })), TOKEN),
+            Model.recordStopMemo("start", ok(ended({ reason: "stopped" })), TOKEN),
+            Model.recordStopMemo("ack", { ok: false }, TOKEN),
+            Model.recordStopMemo("toggle", ok(null), "x")]
+  }, ["fedcba9876543210fedcba9876543210", "", "", TOKEN, TOKEN, TOKEN, TOKEN, ""])
+  checkCall("Recording (m4a, J1086): recordFollowUp with the user's stop held -- a reading that shows that token ended `stopped` (in the record or as `previous`) owes `Recording saved: ...` once and lets the token go; another word owes no line and lets it go; a reading of the same record still `ending` keeps it; one of another record or of none lets it go; nothing held owes nothing", () => {
+    const B = Model.recordBounds({})
+    const T2 = "fedcba9876543210fedcba9876543210"
+    const f = (v, prev, held) => { const r = Model.recordFollowUp(v, prev || null, { stopAsked: held }, B); return [r.said, r.stopAsked === TOKEN ? "T" : r.stopAsked, r.ack === TOKEN ? "ack" : r.ack] }
+    return [f(ended({ reason: "stopped", seconds: 125, bytes: 5 * 1048576 }), null, TOKEN), f(live({ token: T2 }), ended({ reason: "stopped", seconds: 125, bytes: 5 * 1048576 }), TOKEN),
+            f(ended({ reason: "player_ended" }), null, TOKEN), f(Model.recordView({ state: "ending", token: TOKEN }), null, TOKEN),
+            f(live({ token: T2 }), null, TOKEN), f(null, null, TOKEN), f(ended({ reason: "stopped" }), null, ""), f(ended({ reason: "stopped" }), null, "x")]
+  }, [["Recording saved: 2 min, 5 MiB", "", "ack"], ["Recording saved: 2 min, 5 MiB", "", ""], ["", "", "ack"], ["", "T", ""], ["", "", ""], ["", "", ""],
+      ["", "", "ack"], ["", "", "ack"]])
+  checkCall("Recording (m4a, J1087): recordEndingView shows a live record with a token in form as `ending`, amounts kept, and nothing else; recordHeldEnding puts a held record back to live only on a reading asked at or after the stop, keeps it `ending` (with the reading's amounts) on one asked before it or of unknown age, and lets the hold go on any other value", () => {
+    const hold = { token: TOKEN, seq: 7 }
+    const T2 = "fedcba9876543210fedcba9876543210"
+    const e = v => { const r = Model.recordEndingView(v); return r === null ? null : [r.state, r.seconds, r.keeperAlive] }
+    const h = (rec, seq, hd) => { const r = Model.recordHeldEnding(rec, hd === undefined ? hold : hd, seq); return [r.record === null ? null : r.record.state, r.record === null ? null : r.record.seconds, r.hold === null ? null : r.hold.seq] }
+    return [e(live()), e(Model.recordView({ state: "creating", token: TOKEN })), e(live({ token: "x" })), e(ended()), e(Model.recordView({ state: "ending", token: TOKEN })), e(null),
+            h(live({ seconds: 730 }), 7), h(live({ seconds: 730 }), 8), h(live({ seconds: 730 }), 6), h(live({ seconds: 730 }), undefined),
+            h(ended({ reason: "player_stopped" }), 6), h(live({ token: T2 }), 6), h(null, 6), h(Model.recordView({ state: "ending", token: TOKEN }), 6), h(live(), 6, null),
+            Model.RECORD_LOOK_MS]
+  }, [["ending", 725, true], ["ending", undefined, null], null, null, null, null,
+      ["recording", 730, null], ["recording", 730, null], ["ending", 730, 7], ["ending", 730, 7],
+      ["ended", 725, null], ["recording", 725, null], [null, null, null], ["ending", undefined, null], ["recording", 725, null], 2000])
 })()
 
 // ---- The helper-slot round (D-STATE-18, D-SRC-103, F-HARNESS-183; 2026-12-25) ----

@@ -460,6 +460,45 @@ function recordKept(reply) {
   return { keep: true, record: read.record }
 }
 
+// The ended record a record verb's reply carries as the one it replaced
+// (`previous`, 2.5; J1093): read from an answer and from a refusal of any
+// kind alike -- the helper's answers come as kind `player-record` and its
+// refusals as kind `player` (its error payload), so a reader keyed on the
+// kind would see only the first -- through recordView, which reads a record
+// already in its own forms as itself. null when the reply has no `previous`
+// (or a null one). Takes the reply as text or as the object
+// parseHelperStatus made; never throws.
+function recordPreviousOf(reply) {
+  var doc = reply
+  if (typeof reply === "string") {
+    try { doc = JSON.parse(reply) } catch (e) { doc = null }
+  }
+  if (!doc || typeof doc !== "object" || Array.isArray(doc)) return null
+  if (!Object.prototype.hasOwnProperty.call(doc, "previous")) return null
+  return recordView(doc.previous)
+}
+
+// The token whose stop the user asked (J1086), after one of the user's own
+// record verbs answered: `memo` the token the service held (the live record
+// it kept when the key was pressed, or ""). A reply that shows the record
+// `ending` holds that record's token -- the stop is under way, and the line
+// is owed when a later reading shows it ended `stopped`; a reply that shows
+// it ended `stopped` said its own line (recordReplyLine), so nothing is held;
+// a refusal stopped nothing, so nothing is held; any other answer leaves the
+// memo as it was (the ending, if any, is read later). A verb other than the
+// user's stop or toggle leaves it as it was.
+function recordStopMemo(verb, reply, memo) {
+  var v = str(verb)
+  var held = recordTokenOk(memo) ? memo : ""
+  if (v !== "stop" && v !== "toggle") return held
+  var r = reply && typeof reply === "object" ? reply : {}
+  if (r.ok !== true) return ""
+  var view = recordView(r.record)
+  if (view && view.state === "ending" && recordTokenOk(view.token)) return view.token
+  if (view && view.state === "ended" && view.reason === "stopped") return ""
+  return held
+}
+
 // What the service says once at the end of one of its record verbs (section
 // 6), from the reply parseHelperStatus made of it: a refusal's sentence by
 // the verb that asked (`busy` by verb, the acknowledge's saying nothing, and
@@ -552,9 +591,11 @@ function recordCardText(params) {
 // each decision; the service only obeys.
 
 // The control slot's kind for the `status` the service's own timer asks
-// (recordWatchTick): not the health tick's own `status`, so its reply is a
-// health reading only while the tick's conditions hold, and a short run of
-// it is no strike against the tick (healthBusy), as a seek is not.
+// (recordWatchTick): not the health tick's own `status`, so its reply is
+// never a health reading (J1085: the timer asks only while the tick's
+// conditions do not hold, and a reading is judged by the kind that asked
+// it), and a run of it still in flight when the conditions come to hold is
+// no strike against the tick (healthBusy), as a seek is not.
 var RECORD_WATCH_KIND = "recordStatus"
 
 // The most tokens a memo of the watch keeps (the cards told, the
@@ -598,6 +639,14 @@ function recordWatched(view) {
 //   settle      true when the settling stop (`--reason keeper_lost`) is owed
 //   watch       whether the service's own timer keeps running
 //   carded, acked, staleAsked   the memo after this reading
+//   said        the passing line owed to the user's own stop (J1086), or ""
+//   stopAsked   the token whose stop the user asked, after this reading
+// `memo.stopAsked` is that token (recordStopMemo): when this reading shows
+// it ended -- in the record or as a start's `previous` -- its word `stopped`
+// owes `Recording saved: ...` once (the stop's own reply did not say it), any
+// other word owes nothing more (its card is the card's), and the token is
+// let go; a reading that shows another record or none lets it go too (the
+// record is acknowledged or gone).
 // An ended record is carded once for its token, when its word has a card,
 // and acknowledged by its token until an acknowledgement answers (a token
 // in `acked` is not asked again; an `ack` answered `busy` is not put there,
@@ -611,6 +660,22 @@ function recordFollowUp(view, previous, memo, bounds) {
   var acked = Array.isArray(m.acked) ? m.acked.slice() : []
   var staleAsked = Array.isArray(m.staleAsked) ? m.staleAsked.slice() : []
   var held = m.held && typeof m.held === "object" ? m.held : {}
+  var stopAsked = recordTokenOk(m.stopAsked) ? m.stopAsked : ""
+  var said = ""
+  if (stopAsked !== "") {
+    var hit = null
+    var pair = [previous, view]
+    for (var k = 0; k < pair.length; k++) {
+      var s = pair[k]
+      if (s && typeof s === "object" && s.state === "ended" && s.token === stopAsked) hit = s
+    }
+    if (hit !== null) {
+      if (hit.reason === "stopped") said = recordSavedLine(hit)
+      stopAsked = ""
+    } else if (!view || typeof view !== "object" || view.token !== stopAsked) {
+      stopAsked = ""
+    }
+  }
   var cards = []
   var seen = [previous, view]
   for (var i = 0; i < seen.length; i++) {
@@ -632,7 +697,7 @@ function recordFollowUp(view, previous, memo, bounds) {
     }
   }
   return { cards: cards, ack: ack, settle: settle, watch: recordWatched(view),
-           carded: carded, acked: acked, staleAsked: staleAsked }
+           carded: carded, acked: acked, staleAsked: staleAsked, said: said, stopAsked: stopAsked }
 }
 
 // What an `ack`'s reply does to the record the service keeps and to the
@@ -653,19 +718,60 @@ function recordAckRead(kept, reply, token, ackedMemo) {
   return { recording: isIt ? null : (kept === undefined ? null : kept), acked: recordMemoAdd(memo, token), done: true }
 }
 
-// The service's own timer at a tick (J1022): `ask` whether it asks `status`
-// now, `health` whether the health tick's conditions hold -- the tick runs
-// while the player is up or something plays and asks nothing after the
-// user's stop or while a stop settles -- and `rearm` whether the timer runs
-// on. It asks with the tick's conditions false as with them true; with them
-// true its reply is also a health reading (handleControlResult). It stops
-// once the record it keeps is not watched.
+// The service's own timer at a tick (J1022, J1085): `ask` whether it asks
+// `status` now, `health` whether the health tick's conditions hold -- the
+// tick runs while the player is up or something plays and asks nothing
+// after the user's stop or while a stop settles -- and `rearm` whether the
+// timer runs on. While the conditions hold the health tick's own `status`
+// is the reading (its reply carries the record to the one reader), so the
+// timer asks nothing and there is one `status` an interval; it asks only
+// while they do not. It stops once the record it keeps is not watched.
 function recordWatchStep(ctx) {
   var c = ctx && typeof ctx === "object" ? ctx : {}
   var health = (c.playerUp === true || c.playing === true) && c.userStopped !== true && c.stopping !== true
   var watched = recordWatched(c.recording)
-  return { ask: watched, health: health, rearm: watched }
+  return { ask: watched && !health, health: health, rearm: watched }
 }
+
+// The record as the service shows it in the turn it sends a stop of its own
+// (J1087; rule 9): a live record with a token in form reads `ending`, its
+// amounts as they were; null for anything else (nothing to show ending).
+function recordEndingView(view) {
+  if (!recordLive(view) || !recordTokenOk(view.token)) return null
+  var out = {}
+  for (var k in view) {
+    if (Object.prototype.hasOwnProperty.call(view, k)) out[k] = view[k]
+  }
+  out.state = "ending"
+  return out
+}
+
+// What a reading's record becomes while the service holds a record it shows
+// `ending` after a stop of its own (J1087). `hold` is { token, seq } (the
+// stop's `playSeq`) or null; `askedSeq` the `playSeq` when the reading was
+// asked (a number), or undefined when it is not known. -> { record, hold }:
+// a reading that shows that record still live puts the view back (the hold
+// is let go) only when it was asked at or after the stop; one asked before
+// it (it was in flight when the stop went out) cannot undo the stop, so the
+// record is shown `ending` with that reading's amounts and the hold stays;
+// a reading that shows anything else -- ending, ended, another record, none
+// -- is the record, and the hold is let go (rule 9: dropped on any other
+// value).
+function recordHeldEnding(record, hold, askedSeq) {
+  var h = hold && typeof hold === "object" && recordTokenOk(hold.token) ? hold : null
+  if (h === null) return { record: record === undefined ? null : record, hold: null }
+  if (recordLive(record) && record.token === h.token) {
+    var fresh = typeof askedSeq === "number" && typeof h.seq === "number" && askedSeq >= h.seq
+    if (fresh) return { record: record, hold: null }
+    return { record: recordEndingView(record), hold: h }
+  }
+  return { record: record === undefined ? null : record, hold: null }
+}
+
+// How long after a stop of its own the service asks one reading (J1087), so
+// the record it shows `ending` is read again soon, not at the next health
+// interval.
+var RECORD_LOOK_MS = 2000
 
 // The record slot's watchdog key for the verb in it: the service's own
 // settling stop is a `stop`, and an empty slot reads as the toggle's.
@@ -754,10 +860,12 @@ export {
   recordTokenOk, recordViewValue, recordView, recordFromReply, recordLive,
   recordEndedUnacked, recordPhase, recordAmountText, recordStateText,
   recordToLine, recordSavedLine, recordTooltipLine, barWheelZaps,
-  ipcRecording, ipcRecordReply, recordKept, recordReplyLine, recordIpcAsk,
-  recordIpcMode, recordEndedNotice, recordCardText, RECORD_WATCH_KIND,
-  RECORD_MEMO_MAX, recordMemoHas, recordMemoAdd, recordWatched,
-  recordFollowUp, recordAckRead, recordWatchStep, recordSlotBound,
-  recordLimitArgs, recordChannelArgs, recordStartArgv, recordToggleArgv,
-  recordStopArgv, recordAckArgv, recordingsListArgv, recordingsDirArgv
+  ipcRecording, ipcRecordReply, recordKept, recordPreviousOf, recordStopMemo,
+  recordReplyLine, recordIpcAsk, recordIpcMode, recordEndedNotice,
+  recordCardText, RECORD_WATCH_KIND, RECORD_MEMO_MAX, recordMemoHas,
+  recordMemoAdd, recordWatched, recordFollowUp, recordAckRead,
+  recordWatchStep, recordEndingView, recordHeldEnding, RECORD_LOOK_MS,
+  recordSlotBound, recordLimitArgs, recordChannelArgs, recordStartArgv,
+  recordToggleArgv, recordStopArgv, recordAckArgv, recordingsListArgv,
+  recordingsDirArgv
 }

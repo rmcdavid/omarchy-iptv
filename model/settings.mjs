@@ -25,7 +25,7 @@ import {
   activeKeyText
 } from "./source-records.mjs"
 import {
-  recordClamp, recordView
+  recordClamp, recordView, recordPreviousOf
 } from "./record.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
@@ -291,7 +291,7 @@ function parseHelperStatus(text, kind) {
   // own carry `record` (and a start's `previous`), read here in their own
   // forms (Model.recordView). A reply without the key keeps none.
   if (Object.prototype.hasOwnProperty.call(doc, "record")) doc.record = recordView(doc.record)
-  if (doc.kind === "player-record" && Object.prototype.hasOwnProperty.call(doc, "previous")) doc.previous = recordView(doc.previous)
+  if (doc.kind === "player-record" && Object.prototype.hasOwnProperty.call(doc, "previous")) doc.previous = recordPreviousOf(doc)
   return doc
 }
 

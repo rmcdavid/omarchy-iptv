@@ -800,11 +800,24 @@ Item {
   property var recordCarded: []
   property var recordAcked: []
   property var recordStaleAsked: []
+  // J1086: the token whose stop the user asked (the live record this shell
+  // kept when a stop or a toggle went out), "" for none: held until a
+  // reading shows that record ended -- `Recording saved: ...` is said then,
+  // once, unless the stop's own reply said it -- or gone. In memory only.
+  property string recordStopAsked: ""
+  // J1087: the record this shell shows `ending` after a stop it sent itself
+  // ({ token, seq }, the stop's `playSeq`), or null. Only a reading asked at
+  // or after that stop puts a live view back (Model.recordHeldEnding).
+  property var recordEndingHold: null
+  // The `playSeq` at which the record slot's run and the control slot's run
+  // were asked: what readRecord tells Model.recordHeldEnding (J1087).
+  property int recordAskedSeq: -1
+  property int controlAskedSeq: -1
   // One line a record verb's reply says (Model.recordReplyLine): a refusal's
   // sentence or a passing line, emitted once at the slot's exit. The guide
   // shows it as a passing line; the service never notifies with it.
   signal recordSaid(string text)
-  function readRecord(reply) { return ServiceRecord.readRecord(reply) }
+  function readRecord(reply, askedSeq) { return ServiceRecord.readRecord(reply, askedSeq) }
   function recordArgs(verb) { return ServiceRecord.recordArgs(verb) }
   function requestRecord(verb) { return ServiceRecord.requestRecord(verb) }
   function toggleRecording() { return ServiceRecord.toggleRecording() }
@@ -815,6 +828,8 @@ Item {
   function recordReact() { return ServiceRecord.recordReact() }
   function recordWatchContext() { return ServiceRecord.recordWatchContext() }
   function recordWatchTick() { return ServiceRecord.recordWatchTick() }
+  function recordStopSent() { return ServiceRecord.recordStopSent() }
+  function recordLookTick() { return ServiceRecord.recordLookTick() }
   // M3-02: the audio and subtitle tracks the player last reported and the
   // state of the question (idle | asking | ready | failed). `tracksQueued`
   // is a request that arrived while another control ran: the channel is
@@ -4437,16 +4452,28 @@ Item {
   }
   Timer {
     // The service's own watch of a recording (J1022): while the record it
-    // last read is live or not yet acknowledged it asks `status` every
-    // health interval, whether or not the health tick runs -- after a stop,
-    // with no player, the health tick asks nothing, and the card of the
-    // recording that stop ended is owed. Started and stopped by recordReact
+    // last read is live or not yet acknowledged it runs every health
+    // interval, and asks `status` only while the health tick does not
+    // (J1085: with the tick's conditions true the tick's own `status` is the
+    // reading) -- after a stop, with no player, the health tick asks
+    // nothing, and the card of the recording that stop ended is owed.
+    // Started and stopped by recordReact
     // after each reading; its handler acts in a turn of its own
     // (F-HARNESS-176), and re-arms the timer there.
     id: recordWatchTimer
     interval: root.healthCheckMs
     repeat: false
     onTriggered: Qt.callLater(root.recordWatchTick)
+  }
+  Timer {
+    // J1087: one reading about 2 s after a stop the service sent itself,
+    // whose reply is never read, so the record it shows `ending` is read
+    // again soon; armed by recordStopSent, acting in a turn of its own
+    // (F-HARNESS-176). The watch runs on as built.
+    id: recordLookTimer
+    interval: Model.RECORD_LOOK_MS
+    repeat: false
+    onTriggered: Qt.callLater(root.recordLookTick)
   }
 
   // Names seen on the stream but not yet folded into `logoHave`. A plain
