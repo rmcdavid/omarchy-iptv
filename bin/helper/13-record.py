@@ -1968,6 +1968,20 @@ def record_tick_reading(pause: Any, rate: Any, moved: bool, grew: bool, underrun
     return ""
 
 
+def record_end_passed(end: Any, high: Any) -> tuple[bool, Any]:
+    """J1108: whether a tick's cache end MOVED -- passed the highest end
+    seen for the entry since the dump began (`high`) -- and the highest
+    end after it. A jitter back and forth under that end (mpv's HLS cache
+    end, 23.984 then 23.88, in a stall's first seconds) and a jump back
+    are not movement; an end that is no number moves nothing."""
+    number = not isinstance(end, bool) and isinstance(end, (int, float)) and end == end
+    if not number:
+        return False, high
+    if high is None or end > high:
+        return True, end
+    return False, high
+
+
 RECORD_END_FILE_WORDS = {"eof": "stream_ended", "error": "stream_failed", "quit": "player_quit"}
 
 
@@ -2466,7 +2480,7 @@ class RecordKeeper:
         start = record_dump_start(position[1] if position[0] == "ok" else None, cache[1] if cache[0] == "ok" else None)
         if start is None:
             return self.end(failed, "no_range")
-        self.last_end = cache[1].get("cache-end")
+        self.last_end = record_end_passed(cache[1].get("cache-end"), None)[1]
         # 5. the dump, RECORD_BACK_S back (J986), once the path is asked
         # again directly before it is sent (J1041): nothing was started.
         self.env.hook("keeper:before-dump")
@@ -2617,9 +2631,10 @@ class RecordKeeper:
         else:
             rate = cache[1].get("raw-input-rate")
             end = cache[1].get("cache-end")
-            reading = record_tick_reading(pause[1], rate, end != self.last_end, size > self.last_size,
+            # `last_end` is the highest end seen since the dump began (J1108).
+            moved, self.last_end = record_end_passed(end, self.last_end)
+            reading = record_tick_reading(pause[1], rate, moved, size > self.last_size,
                                           cache[1].get("underrun"))
-            self.last_end = end
             # A bound is judged only at a tick whose reading ran its clock
             # (J1045): a pause, or a tick with another reading, ends nothing
             # on an older sum, whatever rate this tick reports.
@@ -2652,7 +2667,9 @@ class RecordKeeper:
         self.last_size = min(self.last_size, size) if silent else size
         if not self.same_file():
             return self.own("file_gone")
-        self.write(seconds=seconds, bytes=size, waiting=reading == "waiting", noData=reading == "no_data",
+        # J1107: the mark only once no data has lasted RECORD_NO_DATA_MARK_S.
+        self.write(seconds=seconds, bytes=size, waiting=reading == "waiting",
+                   noData=reading == "no_data" and self.nodata_s >= RECORD_NO_DATA_MARK_S,
                    gap=self.gap, unanswered=self.unanswered)
         return None
 

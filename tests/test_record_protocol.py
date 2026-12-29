@@ -806,20 +806,30 @@ class KeeperEndingsTest(unittest.TestCase):
             with self.subTest(pause=pause, rate=rate, moved=moved, grew=grew, underrun=underrun):
                 self.assertEqual(reading(pause, rate, moved, grew, underrun), said)
 
-    def test_a_provider_that_sends_nothing_marks_no_data_at_once_and_ends_at_120_s(self):
+    def test_a_provider_that_sends_nothing_marks_no_data_after_15_s_and_ends_at_120_s(self):
         # J1078 at the stub's `provider-stop` (mpv's measured answer: the
         # rate held, the cache's end standing, `underrun` true): the mark
-        # after one such tick, `no_data` at J997's bound by the keeper's
-        # stepped clock, and J1045's judging (the bound only at a no-data
-        # tick) as before.
+        # once no data has lasted RECORD_NO_DATA_MARK_S (three ticks, J1107),
+        # never before, `no_data` at J997's bound by the keeper's stepped
+        # clock, and J1045's judging (the bound only at a no-data tick) as
+        # before.
         rig = Rig(self)
         rig.recording()
         rig.ticks(1)
         rig.lever("provider-stop")
         state = rig.stub.cache_state()
         self.assertEqual((state["raw-input-rate"] > 0, state["underrun"]), (True, True))
-        rig.ticks(2)
-        self.assertTrue(rig.record()["noData"])
+        lasted = []
+        for _ in range(6):
+            rig.ticks(1)
+            lasted.append((rig.env.keeper.nodata_s, rig.record()["noData"]))
+            if lasted[-1][1]:
+                break
+        self.assertTrue(lasted[-1][1], lasted)
+        self.assertTrue(lasted[-1][0] >= helper.RECORD_NO_DATA_MARK_S, lasted)
+        self.assertTrue(all(not mark and held < helper.RECORD_NO_DATA_MARK_S for held, mark in lasted[:-1]), lasted)
+        self.assertTrue(any(held > 0 for held, _ in lasted[:-1]), lasted)      # a quiet tick that raised no mark
+        self.assertEqual(helper.RECORD_NO_DATA_MARK_S, 3 * helper.RECORD_TICK_S)
         self.assertEqual(rig.record()["state"], "recording")
         record = rig.finish()
         self.assertEqual(record["reason"], "no_data")
@@ -3679,6 +3689,70 @@ class KeeperLastLookTest(unittest.TestCase):
                     self.assertEqual(record["bytes"], os.stat(os.path.join(rig.folder, files[0])).st_size)
                 else:
                     self.assertEqual((rig.files(), record["bytes"]), ([], 0))    # empty: removed
+
+
+class NoDataMarkTest(unittest.TestCase):
+    """J1107 and J1108 through the shipping tick, the cache state scripted
+    per tick (verify-files' j1078.py shape): the mark only once no data has
+    lasted RECORD_NO_DATA_MARK_S, and the cache's end moves only past the
+    highest end seen since the dump began."""
+
+    def run_script(self, script, ticks):
+        rig = Rig(self)
+        rig.recording(max_seconds=7200)
+        rig.lever("write-fail")
+        keeper = rig.env.keeper
+        plain = keeper.ask
+        now = {"k": 0}
+
+        def at_tick():
+            now["k"] += 1
+            now["s"] = script(now["k"])
+        def ask(command, *rest):
+            s = now.get("s")
+            if s is not None and tuple(command) == ("get_property", "pause"):
+                return "ok", False
+            if s is not None and tuple(command) == ("get_property", "demuxer-cache-state"):
+                return "ok", {"cache-end": s["end"], "underrun": s["underrun"], "raw-input-rate": 500000,
+                              "seekable-ranges": [{"start": 0.0, "end": s["end"]}]}
+            return plain(command, *rest)
+        keeper.ask = ask
+        rig.env.script["keeper:tick"] = at_tick
+        # The hook opens a tick; its record is written at the tick's end,
+        # so the record read at tick k+1's hook is tick k's.
+        marks = []
+        rig.env.party.run_until("keeper:tick", "done")
+        for _ in range(ticks):
+            rig.env.party.run_until("keeper:tick", "done")
+            if rig.env.party.done:
+                break
+            marks.append(bool(rig.record()["noData"]))
+        reason = rig.record()["reason"] if rig.env.party.done else None
+        if not rig.env.party.done:
+            rig.stop()
+        return marks, reason
+
+    def test_a_live_edge_s_quiet_ticks_between_segments_raise_no_mark(self):
+        # 10 s segments at the live edge: every other tick reads no data
+        # (the end stands, `underrun` true), never two in a row.
+        def edge(k):
+            return {"end": 10000.0 + 10 * (k // 2), "underrun": k % 2 == 1}
+        marks, reason = self.run_script(edge, 14)
+        self.assertEqual((any(marks), reason), (False, None), marks)
+
+    def test_an_end_that_jitters_under_its_highest_is_not_movement(self):
+        # mpv's HLS cache end jittered 23.984 <-> 23.88 in a stall's first
+        # seconds (CR-7): the jitter under the highest end is no data, so
+        # the mark comes at the third such tick, not three ticks after the
+        # jitter stops.
+        # Tick 1 moves the end to its highest; ticks 2 on stand under it,
+        # jittering, `underrun` true: no data from tick 2, the mark at 4.
+        ends = [10024.0, 10023.88, 10023.984, 10023.88, 10023.984, 10023.88, 10023.984]
+
+        def jitter(k):
+            return {"end": ends[min(k, len(ends)) - 1], "underrun": k > 1}
+        marks, reason = self.run_script(jitter, 6)
+        self.assertEqual(marks, [False, False, False, True, True, True], marks)
 
 
 class OpeningFileTest(unittest.TestCase):

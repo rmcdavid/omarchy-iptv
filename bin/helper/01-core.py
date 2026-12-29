@@ -545,6 +545,11 @@ RECORD_STALL_MAX_S = 900
 # No data: this long with `pause` false, no rate reported and neither the
 # cache's end nor the file moving ends the recording as `no_data` (J997).
 RECORD_NO_DATA_S = 120
+# The record's `noData` mark: set only once no data has lasted this long
+# (three ticks), so one quiet tick between a live edge's segments does not
+# raise it (J1107). The 120 s clock above still counts from the first such
+# tick.
+RECORD_NO_DATA_MARK_S = 15
 # After a `success` nobody of ours asked for, how long the keeper waits for
 # the event that says why (it followed by 0 to 85 ms when measured, J983).
 RECORD_EVENT_WAIT_S = 0.5
