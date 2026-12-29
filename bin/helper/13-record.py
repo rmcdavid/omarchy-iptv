@@ -1940,21 +1940,26 @@ def record_owed_seconds(rate: Any, low: float, high: float) -> float:
     return float(min(max(RECORD_BLOCKS_OWED * RECORD_BLOCK_BYTES / float(rate), low), high))
 
 
-def record_tick_reading(pause: Any, rate: Any, moved: bool, grew: bool) -> str:
-    """What one tick's four reads say (2.9's table): "recording" when the
+def record_tick_reading(pause: Any, rate: Any, moved: bool, grew: bool, underrun: Any = False) -> str:
+    """What one tick's reads say (2.9's table, J1078): "recording" when the
     file grew; "stall" when a rate is reported, the cache's end moves and
-    the file stands, unpaused; "waiting" when nothing is read and nothing
-    moves WHILE `pause` is true; "no_data" when the same is read unpaused;
-    "" for every other combination, which runs no clock."""
+    the file stands, unpaused; "waiting" when no rate is reported and
+    nothing moves WHILE `pause` is true; "no_data" when, unpaused, the
+    cache's end has not moved since the last answered tick and either no
+    rate is reported or the cache reads `underrun` true -- mpv 0.42 holds
+    its last `raw-input-rate` through a provider's stall (one value for
+    170 s, measured by the record rig), so the rate alone never says it;
+    "" for every other combination, which runs no clock. A cache state that
+    cannot be read never comes here (J1029)."""
     reported = not isinstance(rate, bool) and isinstance(rate, (int, float)) and rate > 0
     if grew:
         return "recording"
     if reported and moved and pause is False:
         return "stall"
-    if not reported and not moved:
-        if pause is True:
+    if not moved:
+        if pause is True and not reported:
             return "waiting"
-        if pause is False:
+        if pause is False and (not reported or underrun is True):
             return "no_data"
     return ""
 
@@ -2488,7 +2493,8 @@ class RecordKeeper:
         else:
             rate = cache[1].get("raw-input-rate")
             end = cache[1].get("cache-end")
-            reading = record_tick_reading(pause[1], rate, end != self.last_end, size > self.last_size)
+            reading = record_tick_reading(pause[1], rate, end != self.last_end, size > self.last_size,
+                                          cache[1].get("underrun"))
             self.last_end = end
             # A bound is judged only at a tick whose reading ran its clock
             # (J1045): a pause, or a tick with another reading, ends nothing

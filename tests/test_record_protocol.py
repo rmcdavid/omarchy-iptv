@@ -780,6 +780,60 @@ class KeeperEndingsTest(unittest.TestCase):
                 (False, 1000, False, False, "")):
             self.assertEqual(reading(pause, rate, moved, grew), said, (pause, rate, moved, grew))
 
+    def test_a_held_rate_with_the_cache_s_end_standing_and_underrun_is_no_data(self):
+        # J1078 (BR3-1): mpv 0.42 holds its last rate through a provider's
+        # stall, so unpaused, the end unmoved and `underrun` true is no data
+        # whatever the rate says; paused stays `waiting` (or nothing, with a
+        # rate); `underrun` read as anything but true is not it.
+        reading = helper.record_tick_reading
+        for pause, rate, moved, grew, underrun, said in (
+                (False, 494797, False, False, True, "no_data"),
+                (False, None, False, False, True, "no_data"),
+                (False, None, False, False, False, "no_data"),
+                (False, 494797, False, False, False, ""),
+                (False, 494797, False, False, None, ""),
+                (False, 494797, False, False, 1, ""),
+                (False, 494797, False, False, "true", ""),
+                (False, 494797, True, False, True, "stall"),
+                (False, 494797, False, True, True, "recording"),
+                (True, 494797, False, False, True, ""),
+                (True, None, False, False, True, "waiting"),
+                (None, 494797, False, False, True, "")):
+            with self.subTest(pause=pause, rate=rate, moved=moved, grew=grew, underrun=underrun):
+                self.assertEqual(reading(pause, rate, moved, grew, underrun), said)
+
+    def test_a_provider_that_sends_nothing_marks_no_data_at_once_and_ends_at_120_s(self):
+        # J1078 at the stub's `provider-stop` (mpv's measured answer: the
+        # rate held, the cache's end standing, `underrun` true): the mark
+        # after one such tick, `no_data` at J997's bound by the keeper's
+        # stepped clock, and J1045's judging (the bound only at a no-data
+        # tick) as before.
+        rig = Rig(self)
+        rig.recording()
+        rig.ticks(1)
+        rig.lever("provider-stop")
+        state = rig.stub.cache_state()
+        self.assertEqual((state["raw-input-rate"] > 0, state["underrun"]), (True, True))
+        rig.ticks(2)
+        self.assertTrue(rig.record()["noData"])
+        self.assertEqual(rig.record()["state"], "recording")
+        record = rig.finish()
+        self.assertEqual(record["reason"], "no_data")
+        self.assertTrue(120 <= record["seconds"] <= 130, record["seconds"])
+        self.assertEqual(len(rig.files()), 1)
+
+    def test_a_paused_provider_stall_waits_and_ends_nothing(self):
+        # J1078: paused, the same stall is no clock's (no `noData`, no end).
+        rig = Rig(self)
+        rig.recording()
+        rig.send("set_property", "pause", True)
+        rig.lever("provider-stop")
+        rig.ticks(40)
+        record = rig.record()
+        self.assertEqual((record["state"], record["noData"]), ("recording", False))
+        rig.lever("eof")
+        self.assertEqual(rig.finish()["reason"], "stream_ended")
+
     def test_a_write_that_fails_ends_as_write_failed_after_what_is_owed(self):
         for rate, low, high in ((RATE, 60, 66), (5000.0, 157, 164)):
             with self.subTest(rate):
