@@ -145,7 +145,15 @@ transcripts of tests/fixtures/stub-mpv-ipc.json:
     once a track is selected again it catches up (7,077,888 bytes over 4 s
     off, then 11,010,048 4 s after `aid` 1), and a stop while it is off
     writes what was held (6,291,456 bytes while off, 8,489,704 once let
-    go): step r2's K19, mpv 0.42.0 (J1082 (b)). A dump STARTED with no
+    go): step r2's K19, mpv 0.42.0 (J1082 (b)). The stand lasts about 10 s:
+    left off, the file stood 8 to 12 s and then grew on at the channel's
+    rate with the picture, without catching up what it had held (fix3's
+    K19 audio-off, twice, mpv 0.42.0: 6,291,456 bytes from the set to 10 s,
+    then about one block a second; J1120). The stub stands `aid_stand_s`
+    (10 s, STUB_AID_STAND_S) and then grows on at the rate from there; the
+    lever `aid-hold` makes it stand until a track is selected, the stub's
+    older answer, which is UNMEASURED (no run of mpv 0.42.0 has shown it),
+    and `aid-stand` puts the measured answer back. A dump STARTED with no
     audio track selected was not measured; the stub holds it the same way.
   * `drop-buffers` answers `success`, and the next read of the cache state
     holds no seekable range (step r4's K44, every run, mpv 0.42.0; J1082
@@ -156,9 +164,26 @@ transcripts of tests/fixtures/stub-mpv-ipc.json:
     absent from `demuxer-cache-state`.
   * while a provider sends nothing (the connection held, unpaused; step
     r3's K29, raw MPEG-TS and HLS, mpv 0.42.0), the cache's end and the
-    file stand still, `underrun` reads true, and `raw-input-rate` STAYS,
-    at the last value it read, for as long as the stall lasts (one value
-    over 170 s): the `provider-stop` lever.
+    file stand still, `raw-input-rate` STAYS, at the last value it read,
+    for as long as the stall lasts (one value over 170 s), and `underrun`
+    reads true only after about 5 s (4 to 5 s at mpv 0.42.0, BH2a-8; the
+    stub's `underrun_after_s`, 5 s, STUB_UNDERRUN_AFTER_S; J1120): the
+    `provider-stop` lever.
+  * after the stream's timestamps jump BACK (a provider restarting its
+    clock, a looped channel; fix3's K19 wrap control and audio-off and K33
+    no-bytes, four runs, mpv 0.42.0: the cache's end from about 95,383 to
+    about -56, and from about +24 to -258), the running dump's file stands
+    for good (23,068,672 bytes from 36 s to 180 s with the audio left on)
+    while the cache's end climbs again from its new value, the rate is
+    still reported and `underrun` reads false; a stop then writes what was
+    held (200,408 bytes flushed after 238 s of a start that had written
+    none). The `ts-jump <seconds>` lever: the cache's end, the floor and
+    the picture go back by that many seconds and the running dump stands
+    for good, its tail written by a stop. A dump started after the jump
+    is not touched (UNMEASURED: whether a new dump-cache from the new
+    range goes on was not measured, J1119); the cache-end reads that
+    answered no number for two or three ticks around the jump at mpv are
+    not modelled.
   * at the live edge the last seekable range ENDS BEHIND `time-pos`: mpv's
     range ends at the last point it can seek to, and the picture plays
     past it (measured by the record rig, lane R step r1, mpv 0.42.0:
@@ -221,7 +246,11 @@ transcripts `a-write-that-fails` and `a-write-that-blocks` pull them after
 whole blocks are written, J1039); `input-stop` and `input-resume` stop and start the
 reading (the pause past the quota); `provider-stop` and `provider-resume`
 stop and start it as a provider that sends nothing does (the rate held,
-`underrun` true while unpaused); `no-range` and `range` empty the seekable ranges; `drop-buffers` does
+`underrun` true while unpaused, after `underrun_after_s`); `ts-jump
+<seconds>` sends the stream's timestamps back and stands the running dump
+for good; `aid-hold` and `aid-stand` choose how long a dump stands with no
+audio track selected (until one is, UNMEASURED; or `aid_stand_s`, the
+measured answer and the default); `no-range` and `range` empty the seekable ranges; `drop-buffers` does
 what the command does (the surface table refuses the command over the
 socket, since the helper never sends it: J1082 (c));
 `load-window <seconds> [<seconds>]` sets the load's window and the cache
@@ -933,6 +962,18 @@ class Stub(object):
         self.input_off_total = 0.0
         self.input_off_since = None
         self.provider_off = None   # step r3: the rate a stalled provider leaves held, or None
+        self.provider_off_at = None   # when that provider stopped (J1120: `underrun` only after a while)
+        self.underrun_after_s = _env_float("STUB_UNDERRUN_AFTER_S", 5.0)
+        # J1120: a dump with no audio track selected stands this long and
+        # then grows on (measured), or until a track is selected under the
+        # `aid-hold` lever (UNMEASURED). `aid_off_at` is when `aid` went
+        # to `no`, or None.
+        self.aid_stand_s = _env_float("STUB_AID_STAND_S", 10.0)
+        self.aid_hold = False
+        self.aid_off_at = None
+        # J1119: how far the stream's timestamps have jumped back since the
+        # load (the `ts-jump` lever).
+        self.ts_back = 0.0
         self.write_mode = "ok"
         self.refuse_dump = False
         self.hold_close = False
@@ -1060,13 +1101,13 @@ class Stub(object):
 
     def cache_end(self):
         e = self._elapsed()
-        return None if e is None else round(max(0.0, e - self._input_off_for()) + self.lead_s, 3)
+        return None if e is None else round(max(0.0, e - self._input_off_for()) + self.lead_s - self.ts_back, 3)
 
     def time_pos(self):
         e = self._elapsed()
         if e is None or e < self.startup_s:
             return None
-        pos = max(0.0, e - self._paused_for() - self.seek_offset)
+        pos = max(0.0, e - self._paused_for() - self.seek_offset) - self.ts_back
         if self._input_off_for() > 0.0:
             # Nothing plays past what was read.
             pos = min(pos, self.cache_end())
@@ -1076,7 +1117,8 @@ class Stub(object):
         end = self.cache_end()
         if end is None:
             return None
-        return round(max(0.0, end - self.lead_s - self.window_s), 3)
+        # Taken before a timestamp jump, then sent back with it (J1119).
+        return round(max(0.0, end + self.ts_back - self.lead_s - self.window_s) - self.ts_back, 3)
 
     def range_end(self, end, floor):
         """Where the last seekable range ends: `edge_lag_s` behind the live
@@ -1111,8 +1153,11 @@ class Stub(object):
         elif self.provider_off is not None:
             # A provider that sends nothing: mpv 0.42.0 keeps the last rate it
             # read and reads `underrun` true while unpaused (step r3's K29).
+            # `underrun` only once the stall has lasted `underrun_after_s`
+            # (4 to 5 s at mpv 0.42.0, BH2a-8; J1120).
             state["raw-input-rate"] = self.provider_off
-            state["underrun"] = not self.props.get("pause")
+            lasted = self.clock() - (self.provider_off_at if self.provider_off_at is not None else self.clock())
+            state["underrun"] = not self.props.get("pause") and lasted >= self.underrun_after_s
         return state
 
     def _cache_leaves(self, end, floor, reader):
@@ -1345,6 +1390,7 @@ class Stub(object):
             self.input_off_total = 0.0
             self.input_off_since = None if self.input_off_since is None else self.clock()
             self.dropped = False
+            self.ts_back = 0.0
             return {"playlist_entry_id": n}
 
     # ---- the recording: dump-cache, as mpv 0.42.0 was measured (the header)
@@ -1397,8 +1443,10 @@ class Stub(object):
         """The bytes a dump has been handed by now: what the cache held from
         its start point to its end when it began (written at once: a start
         300 s behind had those 300 s in the file within half a second), and
-        the input since."""
-        return int(d["backlog"] + self.byte_rate * max(0.0, self._input_time() - d["began"]))
+        the input since. A dump stood by a timestamp jump (J1119) is owed
+        no more than it was at the jump."""
+        due = int(d["backlog"] + self.byte_rate * max(0.0, self._input_time() - d["began"]))
+        return min(due, d["stood_due"]) if "stood_due" in d else due
 
     def _write_to(self, d, target):
         while d["written"] < target and not d["dead"]:
@@ -1416,6 +1464,23 @@ class Stub(object):
         (J1082 (b), step r2's K19)."""
         return self.props.get("aid") in ("no", False)
 
+    def audio_holds(self, d):
+        """Whether the running dump stands for want of an audio track: for
+        `aid_stand_s` after `aid` went to `no` (J1120, measured), or until
+        one is selected under `aid-hold` (UNMEASURED). Past the stand the
+        dump grows on at the rate from where the stand ended, and what it
+        held is not caught up (fix3's K19 audio-off)."""
+        if not self.audio_off():
+            return False
+        if self.aid_hold or self.aid_off_at is None:
+            return True
+        over = self.clock() - self.aid_off_at - self.aid_stand_s
+        if over < 0.0:
+            return True
+        if not d.get("grown_on"):
+            d["backlog"], d["began"], d["grown_on"] = d["written"], self._input_time() - over, True
+        return False
+
     def pump(self):
         """Let the running dump's file grow to where the stub's clock puts
         it, in whole blocks: nothing while the write fails or stalls, nothing
@@ -1424,7 +1489,7 @@ class Stub(object):
         revive it)."""
         with self.lock:
             d = self.dump
-            if d is None or d["dead"] or self.write_mode != "ok" or self.audio_off():
+            if d is None or d["dead"] or self.write_mode != "ok" or self.audio_holds(d):
                 return
             self._write_to(d, (self.dump_due(d) // DUMP_BLOCK) * DUMP_BLOCK)
 
@@ -1743,9 +1808,26 @@ class Stub(object):
             elif word in ("provider-stop", "provider-resume"):
                 if word == "provider-stop" and self.provider_off is None:
                     self.provider_off = int(self.byte_rate)
+                    self.provider_off_at = self.clock()
                 elif word == "provider-resume":
-                    self.provider_off = None
+                    self.provider_off = self.provider_off_at = None
                 self.set_input(word == "provider-resume")
+            elif word in ("aid-hold", "aid-stand"):
+                self.pump()
+                self.aid_hold = word == "aid-hold"
+            elif word == "ts-jump" and rest:
+                # J1119: the timestamps go back by `rest[0]` seconds; the
+                # running dump stands for good (fix3's K19 and K33).
+                try:
+                    back = float(rest[0])
+                except ValueError:
+                    return False
+                if not 0.0 < back < float("inf"):
+                    return False
+                self.pump()
+                if self.dump is not None and "stood_due" not in self.dump:
+                    self.dump["stood_due"] = self.dump_due(self.dump)
+                self.ts_back += back
             elif word in ("refuse-dump", "accept-dump"):
                 self.refuse_dump = word == "refuse-dump"
             elif word == "drop-buffers":
@@ -2014,7 +2096,13 @@ class Stub(object):
             # safe needs that reply to exist before its refusal is testable.
             with self.lock:
                 new_track = self.selects_new_track(cmd[1], cmd[2])
+                was_off = self.audio_off()
+                if cmd[1] == "aid":
+                    self.pump()
                 err = self.put(cmd[1], cmd[2])
+                if cmd[1] == "aid" and not err and was_off != self.audio_off():
+                    # J1120: when the track went off, for the stand's length.
+                    self.aid_off_at = self.clock() if self.audio_off() else None
                 if err:
                     out["error"] = err
                 elif new_track:
@@ -3136,7 +3224,9 @@ def self_test():
         """The recording. The measured transcripts are replayed line for
         line; the cases after them hold what a transcript cannot say."""
 
-        MEASURED = ["a-deselected-audio-track-holds-the-dump", "a-dump-in-a-loads-window", "a-kill-of-the-player",
+        MEASURED = ["a-backward-jump-of-the-timestamps-stands-the-dump",
+            "a-deselected-audio-track-holds-the-dump", "a-deselected-audio-track-stands-about-10-s-then-grows-on",
+            "a-dump-in-a-loads-window", "a-kill-of-the-player",
             "a-load-ends-the-dump", "a-name-that-is-not-absolute",
             "a-newly-selected-track-ends-the-dump", "a-quit-ends-the-dump", "a-second-dump-from-another-connection",
             "a-start-on-an-idle-player", "a-start-that-cannot-open-its-target", "a-start-that-is-not-asynchronous",
@@ -3147,7 +3237,8 @@ def self_test():
             "the-entry-id-of-an-idle-player", "the-first-load-of-an-idle-player", "the-holder-closes",
             "the-idle-ending", "the-idle-ending-under-idle-yes", "the-loaders-own-lines-at-a-load",
             "the-streams-end-ends-the-dump", "the-tracks-set-to-auto-before-a-load"]
-        UNMEASURED = ["the-cache-state-that-is-no-object", "the-error-ending"]
+        UNMEASURED = ["a-deselected-audio-track-held-until-selected", "the-cache-state-that-is-no-object",
+                      "the-error-ending"]
 
         def section(self):
             with open(self.FIXTURE, encoding="ascii") as handle:
@@ -3175,14 +3266,14 @@ def self_test():
             # Every transcript, by name: one that left the fixture would
             # otherwise leave the replay green and shorter.
             self.assertEqual(sorted(row["name"] for row in section["transcripts"]), self.MEASURED)
-            self.assertEqual(self.replay_all(section["transcripts"]), 359)
+            self.assertEqual(self.replay_all(section["transcripts"]), 394)
 
         def test_the_stubs_own_answers_say_they_are_unmeasured_and_replay(self):
             section = self.section()
             self.assertEqual(sorted(row["name"] for row in section["unmeasured"]), self.UNMEASURED)
             for row in section["unmeasured"]:
                 self.assertTrue(row["what"].strip() and row["stub"].strip(), row["name"])
-            self.assertEqual(self.replay_all(section["unmeasured"]), 15)
+            self.assertEqual(self.replay_all(section["unmeasured"]), 32)
 
         def test_a_loads_owed_lines_reach_only_a_connection_that_was_there_when_they_fell_due(self):
             # J1082 (a): the lines after a load's window go to the clients
@@ -3350,6 +3441,78 @@ def self_test():
             self.assertFalse(state["underrun"])
             self.assertEqual(state["cache-end"], round(end + 6.0, 3))
             self.assertGreater(self.size("a.ts"), size)
+
+        def test_a_stopped_provider_reads_underrun_only_after_5_s(self):
+            # J1120 (BH2a-8): mpv 0.42.0 read `underrun` true 4 to 5 s
+            # after a provider stopped; the rate is held from the first.
+            self.playing()
+            self.assertTrue(self.stub.lever("provider-stop"))
+            for after, under in ((0.0, False), (4.9, False), (0.1, True), (60.0, True)):
+                self.advance(after)
+                state = self.stub.get("demuxer-cache-state")[0]
+                self.assertEqual((state["raw-input-rate"], state["underrun"]), (174080, under), after)
+            self.assertEqual(self.stub.underrun_after_s, 5.0)
+            self.ask("other", 30, "set_property", "pause", True)
+            self.assertFalse(self.stub.get("demuxer-cache-state")[0]["underrun"])
+
+        def test_no_audio_track_stands_the_dump_about_10_s_then_it_grows_on(self):
+            # J1120 (SH2-2): measured twice at mpv 0.42.0 (fix3's K19
+            # audio-off): the file stood from the set to about 10 s, then
+            # grew at the rate with what it held never caught up.
+            self.playing()
+            self.dump("keeper", 2, "a.ts", at="23.6")
+            self.advance(6.0)
+            self.ask("other", 10, "set_property", "aid", "no")
+            held = self.size("a.ts")
+            self.advance(9.9)
+            self.assertEqual(self.size("a.ts"), held)
+            self.advance(12.1)                         # 12 s past the stand: 2,088,960 bytes on
+            self.assertEqual(self.size("a.ts"), held + (12 * 174080 // DUMP_BLOCK) * DUMP_BLOCK)
+            self.assertEqual(self.conn("keeper").take(), [])
+            self.assertEqual(self.stub.aid_stand_s, 10.0)
+
+        def test_the_aid_hold_lever_stands_it_until_a_track_is_selected(self):
+            # The stub's older answer, UNMEASURED at mpv 0.42.0 (J1120).
+            self.playing()
+            self.dump("keeper", 2, "a.ts", at="23.6")
+            self.advance(6.0)
+            self.assertTrue(self.stub.lever("aid-hold"))
+            self.ask("other", 10, "set_property", "aid", "no")
+            held = self.size("a.ts")
+            self.advance(60.0)
+            self.assertEqual(self.size("a.ts"), held)
+            self.ask("other", 11, "set_property", "aid", 1)
+            self.advance(0.0)                          # all it held, caught up
+            self.assertEqual(self.size("a.ts"), (int(66.0 * 174080) // DUMP_BLOCK) * DUMP_BLOCK)
+            self.assertTrue(self.stub.lever("aid-stand"))
+            self.assertFalse(self.stub.aid_hold)
+
+        def test_a_backward_jump_of_the_timestamps_stands_the_dump_for_good(self):
+            # J1119 (SH2-1): at mpv 0.42.0 the cache's end went back and
+            # climbed again, the rate stayed and `underrun` read false,
+            # and the running dump's file stood to the end of the run; a
+            # stop wrote its tail. A load starts the timeline again.
+            self.playing()
+            self.dump("keeper", 2, "a.ts", at="23.6")
+            self.advance(6.0)
+            before = self.stub.get("demuxer-cache-state")[0]
+            self.assertTrue(self.stub.lever("ts-jump 100"))
+            for bad in ("ts-jump", "ts-jump 0", "ts-jump -5", "ts-jump x", "ts-jump inf"):
+                self.assertFalse(self.stub.lever(bad), bad)
+            size = self.size("a.ts")
+            state = self.stub.get("demuxer-cache-state")[0]
+            self.assertEqual(state["cache-end"], round(before["cache-end"] - 100.0, 3))
+            self.assertLess(self.stub.time_pos(), state["cache-end"])
+            self.advance(170.0)
+            state = self.stub.get("demuxer-cache-state")[0]
+            self.assertEqual((state["raw-input-rate"], state["underrun"]), (174080, False))
+            self.assertEqual(state["cache-end"], round(before["cache-end"] - 100.0 + 170.0, 3))
+            self.assertEqual(self.size("a.ts"), size)
+            self.assertEqual(self.conn("keeper").take(), [])
+            self.stop("keeper", 3)
+            self.assertEqual(self.size("a.ts"), 6 * 174080)          # the tail held at the jump
+            self.stub.dispatch({"command": ["loadfile", "http://127.0.0.1:9/b.m3u8", "replace"], "request_id": 9})
+            self.assertEqual(self.stub.ts_back, 0.0)
 
         def test_the_no_range_lever_empties_the_seekable_ranges_and_nothing_else(self):
             self.playing()

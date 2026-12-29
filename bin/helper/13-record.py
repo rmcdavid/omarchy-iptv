@@ -1972,12 +1972,16 @@ def record_end_passed(end: Any, high: Any) -> tuple[bool, Any]:
     """J1108: whether a tick's cache end MOVED -- passed the highest end
     seen for the entry since the dump began (`high`) -- and the highest
     end after it. A jitter back and forth under that end (mpv's HLS cache
-    end, 23.984 then 23.88, in a stall's first seconds) and a jump back
-    are not movement; an end that is no number moves nothing."""
+    end, 23.984 then 23.88, in a stall's first seconds) is not movement;
+    an end that is no number moves nothing. J1119: an end more than one
+    tick's length (RECORD_TICK_S) below the highest is a jump back of the
+    stream's timestamps (a provider restarting its clock; mpv 0.42.0's
+    dump then stands for good), so it is taken as the highest again and
+    counts as movement: the stall and first-bytes clocks run from there."""
     number = not isinstance(end, bool) and isinstance(end, (int, float)) and end == end
     if not number:
         return False, high
-    if high is None or end > high:
+    if high is None or end > high or end < high - RECORD_TICK_S:
         return True, end
     return False, high
 
@@ -2631,7 +2635,8 @@ class RecordKeeper:
         else:
             rate = cache[1].get("raw-input-rate")
             end = cache[1].get("cache-end")
-            # `last_end` is the highest end seen since the dump began (J1108).
+            # `last_end` is the highest end seen since the dump began (J1108),
+            # or since the last jump back past a tick's length (J1119).
             moved, self.last_end = record_end_passed(end, self.last_end)
             reading = record_tick_reading(pause[1], rate, moved, size > self.last_size,
                                           cache[1].get("underrun"))

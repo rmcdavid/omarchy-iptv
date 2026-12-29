@@ -808,7 +808,8 @@ class KeeperEndingsTest(unittest.TestCase):
 
     def test_a_provider_that_sends_nothing_marks_no_data_after_15_s_and_ends_at_120_s(self):
         # J1078 at the stub's `provider-stop` (mpv's measured answer: the
-        # rate held, the cache's end standing, `underrun` true): the mark
+        # rate held, the cache's end standing, `underrun` true after about
+        # 5 s, J1120): the mark
         # once no data has lasted RECORD_NO_DATA_MARK_S (three ticks, J1107),
         # never before, `no_data` at J997's bound by the keeper's stepped
         # clock, and J1045's judging (the bound only at a no-data tick) as
@@ -818,7 +819,7 @@ class KeeperEndingsTest(unittest.TestCase):
         rig.ticks(1)
         rig.lever("provider-stop")
         state = rig.stub.cache_state()
-        self.assertEqual((state["raw-input-rate"] > 0, state["underrun"]), (True, True))
+        self.assertEqual((state["raw-input-rate"] > 0, state["underrun"]), (True, False))
         lasted = []
         for _ in range(6):
             rig.ticks(1)
@@ -862,13 +863,17 @@ class KeeperEndingsTest(unittest.TestCase):
 
     def test_a_stall_while_no_audio_track_is_selected_ends_as_tracks_changed(self):
         # J1105 (BH2b-2): another client sets the audio track off while the
-        # recording runs; the player holds the dump while the cache moves
-        # on (K19, the stub's audio-off hold), and at the stall's bound the
-        # keeper's one `aid` read says why: `tracks_changed`, not a disk.
-        # Both the stall reading's bound and J1029's unusable-reads bound.
+        # recording runs; were the player to hold the dump while the cache
+        # moves on, at the stall's bound the keeper's one `aid` read says
+        # why: `tracks_changed`, not a disk. Both the stall reading's bound
+        # and J1029's unusable-reads bound. J1120: mpv 0.42.0 held it only
+        # about 10 s (fix3's K19), so this row stands it with the stub's
+        # `aid-hold` lever, UNMEASURED, and the ending is UNVERIFIED at the
+        # player.
         for fault in (None, "cache-error"):
             with self.subTest(fault=fault):
                 rig = Rig(self)
+                rig.lever("aid-hold")
                 rig.recording(max_seconds=1800)
                 rig.ticks(1)
                 if fault:
@@ -887,6 +892,23 @@ class KeeperEndingsTest(unittest.TestCase):
                 self.assertEqual(len(asked), 1)                          # one read, at the bound
                 self.assertEqual(helper.record_card_sentence("tracks_changed"), "The tracks changed.")
                 self.assertEqual(len(rig.files()), 1)                    # it holds bytes: kept
+
+    def test_no_audio_track_stands_the_dump_10_s_and_the_recording_goes_on(self):
+        # J1120 (SH2-2): at mpv 0.42.0 the file stood about 10 s with `aid`
+        # at `no` and then grew on (fix3's K19, twice), so no bound ends it.
+        rig = Rig(self)
+        rig.recording(max_seconds=1800)
+        rig.ticks(1)
+        rig.send("set_property", "aid", "no")
+        sizes = []
+        for _ in range(40):                                       # 200 s: past the stall floor
+            rig.ticks(1)
+            sizes.append(rig.record()["bytes"])
+        record = rig.record()
+        self.assertEqual((record["state"], record["noData"]), ("recording", False))
+        self.assertEqual(sizes[0], sizes[1])                      # it stood
+        self.assertGreater(sizes[-1], sizes[3])                   # and grew on
+        rig.stop()
 
     def test_a_stall_with_an_audio_track_selected_stays_write_failed(self):
         # The same bound with the track on, and with the `aid` read refused:
@@ -3753,6 +3775,105 @@ class NoDataMarkTest(unittest.TestCase):
             return {"end": ends[min(k, len(ends)) - 1], "underrun": k > 1}
         marks, reason = self.run_script(jitter, 6)
         self.assertEqual(marks, [False, False, False, True, True, True], marks)
+
+
+class TimestampJumpTest(unittest.TestCase):
+    """J1119 (SH2-1, SH1-3): a cache whose end falls more than one tick's
+    length (RECORD_TICK_S) below the highest end seen gives its end as the
+    highest again, so the stall and first-bytes clocks run as they did
+    before J1108. At mpv 0.42.0 the dump stands for good after a provider
+    restarts its stream's clock (fix3's K19 and K33, four runs): the stub's
+    `ts-jump` lever."""
+
+    def test_the_highest_end_is_taken_again_only_past_one_tick_below_it(self):
+        passed, tick = helper.record_end_passed, float(helper.RECORD_TICK_S)
+        self.assertEqual(helper.RECORD_TICK_S, 5)
+        for end, high, said in ((100.0, None, (True, 100.0)), (100.5, 100.0, (True, 100.5)),
+                                (100.0, 100.0, (False, 100.0)), (95.0, 100.0, (False, 100.0)),
+                                (100.0 - tick + 0.001, 100.0, (False, 100.0)),
+                                (100.0 - tick - 0.001, 100.0, (True, 100.0 - tick - 0.001)),
+                                (-56.3, 95383.4, (True, -56.3)), (23.88, 23.984, (False, 23.984)),
+                                (None, 100.0, (False, 100.0)), (float("nan"), 100.0, (False, 100.0)),
+                                (True, 100.0, (False, 100.0)), ("5", 100.0, (False, 100.0))):
+            with self.subTest(end=end, high=high):
+                self.assertEqual(passed(end, high), said)
+
+    def test_after_a_jump_with_a_rate_and_no_underrun_it_ends_write_failed_at_the_stall_s_bound(self):
+        rig = Rig(self)
+        rig.recording(max_seconds=7200)
+        rig.ticks(2)
+        before = rig.record()
+        self.assertGreater(before["bytes"], 0)
+        rig.lever("ts-jump 95440")
+        stood = rig.stub.dump["stood_due"]
+        state = rig.stub.cache_state()
+        self.assertEqual((state["raw-input-rate"] > 0, state["underrun"]), (True, False))
+        record = rig.finish()
+        self.assertEqual((record["reason"], record.get("detail")), ("write_failed", None))
+        took = record["seconds"] - before["seconds"]
+        self.assertTrue(helper.RECORD_STALL_MIN_S <= took <= helper.RECORD_STALL_MIN_S + 2 * helper.RECORD_TICK_S,
+                        (took, record["seconds"], before["seconds"]))
+        self.assertEqual(len(rig.files()), 1)                    # kept as far as the jump
+        self.assertEqual(record["bytes"], stood)                  # and its tail, written by the stop
+
+    def test_after_a_jump_before_a_first_byte_it_ends_no_bytes_at_the_first_bytes_bound(self):
+        # 10,000 bytes a second: the 8.6 s behind the cache's end is under
+        # a block, and the next is 17.6 s away, so nothing is written before
+        # the jump, pulled at the keeper's first tick.
+        rig = Rig(self)
+        rig.lever("rate 10000")
+        rig.env.once("keeper:tick", lambda: rig.lever("ts-jump 300"))
+        reply = rig.start(max_seconds=7200)
+        self.assertEqual(reply["state"], "starting", reply)
+        record = rig.finish()
+        self.assertEqual((record["reason"], record.get("detail")), ("start_failed", "no_bytes"))
+        # The stop flushes what the dump held under a block (K33: 200,408
+        # bytes at mpv), and a byte is never deleted (J1104).
+        self.assertEqual((len(rig.files()), 0 < record["bytes"] < helper.RECORD_BLOCK_BYTES), (1, True), record["bytes"])
+        bound = helper.record_owed_seconds(10000, helper.RECORD_FIRST_BYTES_MIN_S, helper.RECORD_FIRST_BYTES_MAX_S)
+        self.assertTrue(bound <= record["seconds"] <= bound + 2 * helper.RECORD_TICK_S + 8, (bound, record["seconds"]))
+
+    def test_jitter_under_a_tick_still_moves_nothing(self):
+        # V-5's shape across a small jump back: an end 4 s under its highest
+        # and back again, the file standing, `underrun` false: no clock runs
+        # (no stall, no mark), as under J1108.
+        rig = Rig(self)
+        rig.recording(max_seconds=7200)
+        rig.ticks(1)
+        rig.lever("write-fail")
+        keeper, plain = rig.env.keeper, rig.env.keeper.ask
+        count = {"k": 0}
+
+        def at_tick():
+            count["k"] += 1
+        def ask(command, *rest):
+            if tuple(command) == ("get_property", "demuxer-cache-state"):
+                end = 10000.0 if count["k"] < 2 else (9996.0 if count["k"] % 2 else 9999.0)
+                return "ok", {"cache-end": end, "underrun": False, "raw-input-rate": 500000,
+                              "seekable-ranges": [{"start": 0.0, "end": end}]}
+            return plain(command, *rest)
+        keeper.ask = ask
+        rig.env.script["keeper:tick"] = at_tick
+        rig.ticks(60)                                             # 300 s: past the stall floor
+        record = rig.record()
+        self.assertEqual((record["state"], record["noData"], keeper.stall_s), ("recording", False, 0.0))
+        rig.stop()
+
+    def test_a_healthy_stream_is_never_ended(self):
+        rig = Rig(self)
+        rig.recording(max_seconds=7200)
+        rig.ticks(240)                                            # 1,200 s
+        record = rig.record()
+        self.assertEqual((record["state"], record["noData"]), ("recording", False))
+        self.assertIsNone(record.get("reason"))
+        # And across a jump back whose file grows on (the stub's dump made
+        # to write on, which mpv 0.42.0 was not seen to do): `recording`.
+        rig.lever("ts-jump 95440")
+        rig.stub.dump.pop("stood_due")
+        rig.ticks(240)
+        record = rig.record()
+        self.assertEqual((record["state"], record["noData"]), ("recording", False))
+        rig.stop()
 
 
 class OpeningFileTest(unittest.TestCase):
