@@ -68,6 +68,7 @@ was.
 | `Service.qml` | 238,260 | 50 of its own, 162 forwarders | every property, signal, change handler and object; the state machine; the functions listed below; one import line per code-behind |
 | `Service-pip.js` | 20,539 | 24 | picture in picture: the `p` key and its verb, the window and monitor reads, the step plan, the peek, the probe |
 | `Service-player.js` | 112,935 | 55 | the detached player: play, stop, zap, the control verbs and their results, the probe and adoption, the socket observer and its lines, the failure notices |
+| `Service-record.js` | 16,629 | 16 | recording the current channel (M2-06): the record slot's runs of the helper (the key and the IPC verb as its toggle, the start, the stop, the acknowledge, the settling stop), their exit handler and no-start path, the reading of the record in every reply, the card and the told line, the watch, the look after the service's own stop, the no-answer reading |
 | `Service-rewind.js` | 9,410 | 17 | live rewind: the seek queue and its readout, the track requests, and `togglePause` |
 | `Service-sources.js` | 90,982 | 66 | sources: switching, probing, reconcile and adoption, cache jobs, the playlist and guide runs, the bar entry writer, logos, dead-channel marks |
 
@@ -76,7 +77,17 @@ was.
 
 Each code-behind is mode 100644 and on `ALLOWLIST` in `scripts/release.py`
 (47 files on this tree); `release.py check` reads 47 files and 26 runtime
-sources, the largest now `Guide.qml` at 312,903 bytes.
+sources, the largest now `Guide.qml` at 312,903 bytes. **[2026-12-29, the
+recording build (M2-06; the document pass of its fix3 round): a fifth
+code-behind, `Service-record.js`, 16,629 bytes and 16 functions, its
+first `buildStampRecord()`, each with its forwarder in `Service.qml`
+(193 forwarders, 177 before it; `Service.qml` 274,111 bytes). Its row
+above is that day's reading, the other rows the 2026-11-25 reading and
+the brackets after it. `tests/test_service_files.py` holds
+[24, 60, 16, 17, 76] in name order, and `release.py check` reads 50 files
+(the helper part `bin/helper/13-record.py` and the model part
+`model/record.mjs` beside it) and 28 runtime sources, the largest
+`Guide.qml` at 331,154 bytes.]**
 
 **What stays on the root, and why.**
 - Everything that is not a function: properties, signals, change handlers
@@ -116,6 +127,7 @@ order:
 import "Model.mjs" as Model
 import "Service-pip.js" as ServicePip
 import "Service-player.js" as ServicePlayer
+import "Service-record.js" as ServiceRecord
 import "Service-rewind.js" as ServiceRewind
 import "Service-sources.js" as ServiceSources
 ```
@@ -163,6 +175,7 @@ and serve the rewritten text through its URL interceptor
 (`docs/OMARCHY-PLUGIN-CONTRACT.md`, "The host's load patch", D-HOST-9).
 Part A measured what it serves for this layout: under the pragma, the three
 QML entry points only, compiled as `qs:///...`; the four code-behinds
+(five since the recording build of 2026-12-29, the fifth not measured)
 compile from `file://`, as `Model.mjs` and `model/*.mjs` do. A code-behind
 has no imports of its own and runs under `Service.qml`'s, which the patch
 pins, so every guard judges a code-behind under `Service.qml`'s imports
@@ -393,7 +406,7 @@ same commit:
   `tests/test_release.py`'s `must_ship` and its stand-in `Service.qml`
   declaring it (rule 10), as C3 and C4 did;
 - the pins that name this tree's files, among them node's "D-REL-14 C4: on
-  this tree the service is Service.qml and its four code-behinds" and
+  this tree the service is Service.qml and its five code-behinds, ..." and
   "D-REL-14: the node and python readers agree on this tree",
   `tests/test_service_files.py`'s `CODE_BEHINDS`, and qa-lib-test.sh's
   file list, each seen red both ways (C4 flipped them from three files to
