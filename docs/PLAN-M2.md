@@ -57,7 +57,12 @@ product-owner rulings (SR1-SR32) across two rounds.
 | P4 | Release v0.3.0 | P1+P2+P3 done; 0 open P1/P2 | Section 9 checklist complete; PO acceptance; tag pushed; GitHub release; `omarchy plugin update` verified on the installed copy | 1 |
 | P5 | v0.4.0: M2-04 logos + M2-08 vertical bar | v0.3.0 tagged | Logos cached per source under a cap with the open budget intact; bar renders correctly in all four positions; 0 open P1/P2; tag v0.4.0 | 3-5 |
 
-Deferred with no date: M2-06 recording, M2-07 catch-up (PRODUCT.md rank 6).
+Deferred with no date: M2-07 catch-up (PRODUCT.md rank 6). M2-06,
+recording the current channel, was deferred here too until the owner's
+order of 2026-12-26; it is built through the service (2026-12-29: the
+helper, the rig, the model and `Service-record.js`), with the guide, the
+bar, the README and O8's pin to come, and its plan is
+docs/ARCHITECTURE-RECORDING.md section 10.
 
 ## 3. Assumptions (explicit; override via the STATUS.md decisions log)
 
