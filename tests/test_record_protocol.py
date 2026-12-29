@@ -3277,14 +3277,18 @@ class KeeperIdLookTest(unittest.TestCase):
 
 
 class KeeperRenameTest(unittest.TestCase):
-    """J1076 (BR2-1): when the first entry id the keeper reads after it sent
-    the dump is not the id it read before, the kept file loses its channel
-    part -- `IPTV <date> <time>[ (n)].ts`, J1044's counter, no file replaced
-    -- and the record follows; a rename that cannot be made leaves the name
-    and marks the record. What the stub cannot show: WHICH channel's bytes
-    are in the file (it writes its own filler, the same for every entry; the
-    real player's answer, only the new channel's, is K51's at the rig), and
-    whether the old entry's dump or the new one wrote them."""
+    """J1076, J1102 (BR2-1, CR-1): the kept file loses its channel part --
+    `IPTV <date> <time>[ (n)].ts`, J1044's counter, no file replaced -- and
+    the record follows, exactly when a `start-file` of an entry other than
+    the one read before the dump is read while the dump's own reply has not
+    arrived: the dump outlived the new entry's start (K51: 127 of 127 kept
+    files held only the new channel). A dump whose reply came before that
+    `start-file` was the old entry's and keeps its name (K7's holder and the
+    spike: reply first; K38's sent cases held only the old channel). Step
+    6's id read decides the word only. A rename that cannot be made leaves
+    the name and marks the record. What the stub cannot show: WHICH
+    channel's bytes are in the file (it writes its own filler, the same for
+    every entry)."""
 
     def run_with(self, before_dump=None, after_dump=None, setup=None):
         rig = Rig(self)
@@ -3303,25 +3307,41 @@ class KeeperRenameTest(unittest.TestCase):
         found = helper.record_name_read(name)
         return helper.record_file_name(found["when"], "", 1)
 
-    def test_a_load_between_the_id_read_and_the_dump_renames_the_kept_file(self):
-        # K51's kept file: the load lands after step 4's read, the dump is
-        # sent into the new entry and runs on it until the keeper's stop.
-        def tick(rig):
-            rig.clock.tick(5.0)
+    @staticmethod
+    def load_into_dump(rig, more=None):
+        """K51's kept file: another client's load lands after step 4's read
+        and the dump reaches the player after the new file has started
+        (every dump that came after `start-file` ran; one sent inside the
+        load's window is refused, J1082 (a)): the stub's clock is stepped
+        over the window and its `start-file` sent before the keeper goes
+        on, so the keeper reads that line while its dump's reply is
+        outstanding (the reply comes with the keeper's own stop)."""
+        if more is not None:
+            more(rig)
+        rig.load()
+        rig.clock.tick(rig.stub.load_window_s)
+        rig.stub.flush_owed()
+        # Time for the new entry's dump to write before the keeper's stop.
+        rig.env.once("keeper:ending", lambda: rig.clock.tick(5.0))
 
-        def load_then_tick_at_the_ending(rig):
-            rig.load()
-            # The dump reaches the player after the new file has started
-            # (K51's kept files: every dump that came after `start-file` ran;
-            # one sent inside the load's window is refused, J1082 (a)): the
-            # stub's clock is stepped over the window and its `start-file`
-            # sent before the keeper goes on.
-            rig.clock.tick(rig.stub.load_window_s)
-            rig.stub.flush_owed()
-            # After step 6's exchange the stub has the dump: its input from
-            # here is what the new entry's dump writes before the stop.
-            rig.env.once("keeper:ending", lambda: tick(rig))
-        rig, record = self.run_with(before_dump=load_then_tick_at_the_ending)
+    @staticmethod
+    def load_after_dump(rig):
+        """A load that lands while the dump runs, its later lines (`end-file`,
+        `start-file`) sent at once; the events the keeper reads are noted
+        in `rig.env.heard`."""
+        keeper = rig.env.keeper
+        plain = keeper.heard
+        rig.env.heard = []
+
+        def heard(found):
+            rig.env.heard.extend(e.get("event") for e in found)
+            return plain(found)
+        keeper.heard = heard
+        rig.load()
+        rig.clock.tick(rig.stub.load_window_s)
+        rig.stub.flush_owed()
+
+    def assert_renamed(self, rig, record):
         self.assertEqual((record["state"], record["reason"]), ("ended", "channel_changed"))
         self.assertGreater(record["bytes"], 0)
         self.assertEqual(helper.record_name_read(record["file"])["channel"], "")
@@ -3332,15 +3352,69 @@ class KeeperRenameTest(unittest.TestCase):
         self.assertEqual(found.st_size, record["bytes"])
         self.assertEqual(stat.S_IMODE(found.st_mode), 0o600)
 
-    def test_a_load_after_the_dump_renames_it_too_as_built(self):
-        # J1076 as written: the id read after the send differs, so the name
-        # goes, whichever entry the bytes came from (CR-1: at the real player
-        # this case's file held only the OLD channel; the lead's question).
-        rig, record = self.run_with(after_dump=lambda rig: rig.load())
-        self.assertEqual((record["state"], record["reason"]), ("ended", "channel_changed"))
+    def assert_kept_named(self, rig, record, word):
+        self.assertEqual((record["state"], record["reason"]), ("ended", word), record)
         self.assertGreater(record["bytes"], 0)
         self.assertEqual(rig.files(), [record["file"]])
-        self.assertEqual(helper.record_name_read(record["file"])["channel"], "")
+        self.assertEqual(helper.record_name_read(record["file"])["channel"], helper.record_name_part(CHANNEL_NAME))
+        self.assertNotIn("renameFailed", record)
+
+    def test_a_load_before_the_dump_renames_the_kept_file(self):
+        rig, record = self.run_with(before_dump=self.load_into_dump)
+        self.assert_renamed(rig, record)
+
+    def test_a_start_file_read_before_the_send_renames_the_kept_file(self):
+        # The new entry's `start-file` is read by the keeper itself before
+        # it sends the dump (its own reader, as step 4's asks would read
+        # it), and looked at only after the send: read before the dump's
+        # reply all the same.
+        def load_and_read(rig):
+            self.load_into_dump(rig)
+            for _ in range(20):                      # one line a read; bounded
+                if any(e.get("event") == "start-file" for e in rig.env.keeper.events):
+                    break
+                rig.env.keeper.pull(0.01)
+            self.assertTrue(any(e.get("event") == "start-file" for e in rig.env.keeper.events))
+        rig, record = self.run_with(before_dump=load_and_read)
+        self.assert_renamed(rig, record)
+
+    def test_a_load_after_the_dump_began_keeps_the_channel_s_name(self):
+        # K38's sent-bare at the stub: the load ends the dump, whose reply
+        # comes before the new entry's `start-file` (as at mpv: K7's
+        # holder, the spike's s2c); the file holds the old channel. The
+        # load's later lines are sent before step 6 reads, so the keeper
+        # reads the `start-file` too, after the reply.
+        rig, record = self.run_with(after_dump=lambda rig: self.load_after_dump(rig))
+        self.assert_kept_named(rig, record, "channel_changed")
+        self.assertIn("start-file", rig.env.heard)
+
+    def test_a_reload_after_the_dump_began_keeps_the_channel_s_name(self):
+        # K38's sent-reload: our own reload's intent, then the load.
+        def reload_same(rig):
+            helper.record_say_why(rig.sock, "channel_changed", None, 2.0, channel_id=CHANNEL_ID, same_word="reloaded")
+            self.load_after_dump(rig)
+        rig, record = self.run_with(after_dump=reload_same)
+        self.assert_kept_named(rig, record, "reloaded")
+        self.assertIn("start-file", rig.env.heard)
+
+    def test_a_step_6_read_that_does_not_answer_is_renamed_by_the_order(self):
+        # V-6 (a): step 6's id read answers nothing usable while a load
+        # lands in the window; the order of the lines still renames.
+        def refuse_the_id_read(rig):
+            keeper = rig.env.keeper
+            plain = keeper.ask
+
+            def ask(command, *more):
+                got = plain(command, *more)
+                if tuple(command) == ("get_property", "playlist/0/id") and "refused" not in rig.env.seen:
+                    rig.env.seen.append("refused")
+                    return "refused", "property unavailable"
+                return got
+            keeper.ask = ask
+            self.load_into_dump(rig)
+        rig, record = self.run_with(before_dump=refuse_the_id_read)
+        self.assertIn("refused", rig.env.seen)
+        self.assert_renamed(rig, record)
 
     def test_no_load_keeps_the_channel_s_name(self):
         rig = Rig(self)
@@ -3359,8 +3433,7 @@ class KeeperRenameTest(unittest.TestCase):
             with open(os.path.join(rig.folder, name), "wb") as handle:
                 handle.write(b"theirs")
             made["name"] = name
-            rig.load()
-        rig, record = self.run_with(after_dump=take)
+        rig, record = self.run_with(before_dump=lambda rig: self.load_into_dump(rig, take))
         self.assertEqual(helper.record_name_read(record["file"])["counter"], 2)
         self.assertEqual(helper.record_name_read(record["file"])["channel"], "")
         with open(os.path.join(rig.folder, made["name"]), "rb") as handle:
@@ -3377,8 +3450,7 @@ class KeeperRenameTest(unittest.TestCase):
                 with open(os.path.join(rig.folder, name), "wb") as handle:
                     handle.write(b"x")
                 made.append(name)
-            rig.load()
-        rig, record = self.run_with(after_dump=take_all)
+        rig, record = self.run_with(before_dump=lambda rig: self.load_into_dump(rig, take_all))
         self.assertEqual((record["reason"], record["renameFailed"]), ("channel_changed", True))
         self.assertEqual(helper.record_name_read(record["file"])["channel"], helper.record_name_part(CHANNEL_NAME))
         self.assertGreater(os.path.getsize(os.path.join(rig.folder, record["file"])), 0)

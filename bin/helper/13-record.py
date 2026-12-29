@@ -2047,7 +2047,7 @@ class RecordKeeper:
             if found is None:
                 self.closed = True
                 return "closed", None
-            self.events.extend(found)
+            self.heard(found)
 
     def hung_up(self) -> None:
         """A write found the connection closed: what the player wrote
@@ -2059,7 +2059,7 @@ class RecordKeeper:
             if found is None or (not found and time.monotonic() >= deadline):
                 self.closed = True
             else:
-                self.events.extend(found)
+                self.heard(found)
 
     def pull(self, seconds: float) -> None:
         """Wait on the player's socket for at most `seconds`."""
@@ -2069,7 +2069,25 @@ class RecordKeeper:
         if found is None:
             self.closed = True
         else:
-            self.events.extend(found)
+            self.heard(found)
+
+    def outlived(self, found: dict[str, Any]) -> bool:
+        """J1102: `found` is a `start-file` of an entry other than the one
+        read before the dump, read while the dump's own reply has not
+        arrived -- the dump outlived the new entry's start, so its bytes
+        are the new channel's (K51: 127 of 127 kept files held only it)."""
+        return (found.get("event") == "start-file" and found.get("playlist_entry_id") != self.entry
+                and self.dump_id is not None and self.dump_id in self.client.posted)
+
+    def heard(self, found: list[dict[str, Any]]) -> None:
+        """Events read from the player, kept in the order they came. The
+        order decides the rename (J1102): a reply read before a line is
+        no longer outstanding when that line is read (MpvIpc.keep_answer
+        takes it off `posted`), wherever the keeper reads it."""
+        for event in found:
+            if self.outlived(event):
+                self.rename = True
+            self.events.append(event)
 
     def take_event(self, name: str) -> dict[str, Any] | None:
         for at, found in enumerate(self.events):
@@ -2190,9 +2208,9 @@ class RecordKeeper:
             removed = record_remove_empty(self.folder_fd, self.name, self.ident)
         named: dict[str, Any] = {}
         if self.rename and not removed:
-            # J1076: the entry changed across the dump, so the file may hold
-            # the next channel's bytes: it loses its channel part, or keeps
-            # its name with the record saying so. Never deleted.
+            # J1076, J1102: a new entry started while the dump ran on, so the
+            # file holds the next channel's bytes: it loses its channel part,
+            # or keeps its name with the record saying so. Never deleted.
             renamed = self.rename_kept()
             if renamed is None:
                 named["renameFailed"] = True
@@ -2452,6 +2470,9 @@ class RecordKeeper:
             self.dump_id = None
             return self.end(failed, "no_player")
         self.dump_over = False
+        # J1102: a new entry's `start-file` read before the send and not yet
+        # looked at is read before the dump's reply too.
+        self.rename = any(self.outlived(found) for found in self.events)
         self.sent_mono = self.tick_mono = self.env.monotonic()
         self.sent_boot = self.env.boottime()
         self.env.hook("keeper:dump-sent")
@@ -2459,9 +2480,8 @@ class RecordKeeper:
         # send -- the entry id again, then an intent (J1007, J1008).
         entry = self.ask(("get_property", "playlist/0/id"))
         answer = self.client.take_answer(self.dump_id)
-        # J1076: the first entry id read after the send is not the one read
-        # before it, so the file loses its channel part at the ending.
-        self.rename = entry[0] == "ok" and entry[1] != self.entry
+        # J1102: this read decides the word only; the rename is decided by
+        # the order of the lines (outlived, heard).
         if answer is not None and answer.get("error") != "success":
             self.dump_over = True
             # J1077: after the refusal line the entry id is read once.
