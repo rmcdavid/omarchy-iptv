@@ -274,8 +274,10 @@ Consequences you must respect:
   promises the live run is only true while this step is run); a cut that
   changes a recording file (helper part 13, `model/record.mjs`,
   `Service-record.js`, the stub player's dump answers) or follows a host
-  round also runs `scripts/dev-harness/record-scenario.sh live ... --modes
-  real,stub all` once, about 3 h 10 min, and records its count there, and
+  round also runs `RECORD_SCENARIO_LIMIT=16000
+  scripts/dev-harness/record-scenario.sh live ... --modes real,stub all`
+  once (the scenario's own bound is 5,400 s, under the run's length), about
+  3 h 10 min, and records its count there, and
   any other cut runs only the gate's `check-tree` of it (the lead's call
   J1084 under the owner's standing authority of 2026-11-09), then
   `scripts/release.py build --gate-already-green` (which refuses while
