@@ -2341,7 +2341,14 @@ class RecordKeeper:
         if refused:
             # J1077: a refused dump whose entry has changed is a change of
             # channel, whenever its refusal line is read.
-            return self.end("channel_changed" if self.entry_changed() else "tracks_changed", look=False)
+            if self.entry_changed():
+                return self.end("channel_changed", look=False)
+            # J1103: a refusal before the recording has started (no byte,
+            # never `recording`) is the start's, whenever its line arrives;
+            # a running dump's refusal is a change of tracks.
+            if not self.recorded and not self.size():
+                return self.end(RECORD_REASON_DETAILED, "dump_refused", look=False)
+            return self.end("tracks_changed", look=False)
         return self.end(self.observe(), look=False)
 
     # ---- the start

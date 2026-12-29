@@ -3515,6 +3515,42 @@ class KeeperRefusedIdTest(unittest.TestCase):
         record = rig.finish() if not rig.env.party.done else rig.record()
         self.assertEqual((record["reason"], record.get("detail")), ("start_failed", "dump_refused"))
 
+    def test_a_refusal_read_after_step_6_before_any_byte_is_the_start_s(self):
+        # J1103 (BH2c-1, K44's dump_refused at the real player): the refusal
+        # line is read only after step 6's exchange, so the keeper has gone
+        # on to its tick; no byte was written and the recording never
+        # started, so the word is the start's -- or a changed channel when
+        # the id read once after the refusal names another entry.
+        for load, word, detail in ((False, "start_failed", "dump_refused"), (True, "channel_changed", None)):
+            with self.subTest(load=load):
+                rig = Rig(self)
+                late = {}
+
+                def refuse(rig=rig):
+                    rig.lever("refuse-dump")
+
+                def read_it_late(rig=rig):
+                    keeper = rig.env.keeper
+                    plain = keeper.client.take_answer
+
+                    def take(request_id):
+                        if request_id == keeper.dump_id and not late:
+                            late["held"] = True             # its line not yet read
+                            return None
+                        return plain(request_id)
+                    keeper.client.take_answer = take
+                rig.env.once("keeper:before-dump", refuse)
+                rig.env.once("keeper:dump-sent", read_it_late)
+                if load:
+                    # After step 6's id read, before the refusal is read.
+                    rig.env.once("keeper:started", rig.load)
+                rig.start()
+                record = rig.finish() if not rig.env.party.done else rig.record()
+                self.assertEqual(late, {"held": True})
+                self.assertIn("keeper:started", rig.env.seen)              # it went on to the tick
+                self.assertEqual((record["state"], record["reason"], record.get("detail")), ("ended", word, detail))
+                self.assertEqual((record["bytes"], rig.files()), (0, []))
+
     def test_a_running_dump_refused_after_a_load_is_a_changed_channel(self):
         rig = Rig(self)
         rig.recording()
