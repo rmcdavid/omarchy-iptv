@@ -1291,14 +1291,15 @@ def record_stamp_age(record: dict[str, Any], env: Any) -> float:
 
 
 RECORD_VIEW_FIELDS = ("state", "token", "file", "folder", "startedAt", "seconds", "bytes", "unsettled",
-                      "waiting", "noData", "gap", "unanswered", "reason", "detail", "maxSeconds", "maxBytes")
+                      "waiting", "noData", "gap", "unanswered", "reason", "detail", "maxSeconds", "maxBytes",
+                      "renameFailed")
 
 
 # `maxSeconds` and `maxBytes` are the bounds the recording was started with,
 # as its keeper holds them (J1079): the card's limit phrase reads these, not
 # the settings of the moment it is read.
 RECORD_VIEW_NUMBERS = ("startedAt", "seconds", "bytes", "maxSeconds", "maxBytes")
-RECORD_VIEW_MARKS = ("unsettled", "waiting", "noData", "gap", "unanswered")
+RECORD_VIEW_MARKS = ("unsettled", "waiting", "noData", "gap", "unanswered", "renameFailed")
 
 
 def record_view_value(key: str, value: Any) -> Any:
@@ -2017,6 +2018,7 @@ class RecordKeeper:
         self.first_s = 0.0
         self.stall_s = 0.0
         self.nodata_s = 0.0
+        self.rename = False
 
     # ---- the player
 
@@ -2183,9 +2185,20 @@ class RecordKeeper:
                    unanswered=self.unanswered, gap=self.gap, waiting=False, noData=False)
         self.env.hook("keeper:ending-written", word=word)
         final, settled, released = record_final_size(self.env, self.size, self.ident, self.player)
+        removed = False
         if not self.recorded and settled and released and final == 0:
-            record_remove_empty(self.folder_fd, self.name, self.ident)
-        self.write(state="ended", bytes=final, unsettled=not settled)
+            removed = record_remove_empty(self.folder_fd, self.name, self.ident)
+        named: dict[str, Any] = {}
+        if self.rename and not removed:
+            # J1076: the entry changed across the dump, so the file may hold
+            # the next channel's bytes: it loses its channel part, or keeps
+            # its name with the record saying so. Never deleted.
+            renamed = self.rename_kept()
+            if renamed is None:
+                named["renameFailed"] = True
+            elif renamed:
+                named["file"] = renamed
+        self.write(state="ended", bytes=final, unsettled=not settled, **named)
         record_intent_remove(self.sock_path, self.token)
         self.say(word, detail)
         self.env.hook("keeper:before-unlock", word=word)
@@ -2193,6 +2206,70 @@ class RecordKeeper:
         self.env.hook("keeper:unlocked", word=word)
         self.show(record_osd_text(word, seconds, final, self.max_seconds, self.max_bytes))
         return EXIT_OK
+
+    def rename_kept(self) -> str | None:
+        """J1076: the kept file's name without its channel part, `IPTV
+        <date> <time>[ (n)].ts`, with J1044's counter, in the same folder.
+        -> the new name; "" when there is nothing to rename (a name with no
+        channel part, or no file of this recording at the name any more);
+        None when the rename could not be made, the old name left as it was.
+
+        Made as a hard link to the new name through the folder's descriptor,
+        then the old name unlinked: link(2) fails with EEXIST when the new
+        name exists, so no file is ever replaced, as the intent file's
+        exclusive creation is made (record_intent_write). Each name is asked
+        for the start verb's device and inode before it is linked or
+        unlinked; a new name that does not mean them is taken back."""
+        read = record_name_read(self.name)
+        if read is None or not read["channel"]:
+            return ""
+        fd = self.folder_fd
+
+        def means_ours(name: str) -> bool:
+            try:
+                found = os.stat(name, dir_fd=fd, follow_symlinks=False)
+            except OSError:
+                return False
+            return stat.S_ISREG(found.st_mode) and (found.st_dev, found.st_ino) == self.ident
+
+        if not means_ours(self.name):
+            return ""
+        for counter in range(1, RECORD_NAME_COUNTER_MAX + 1):
+            try:
+                candidate = record_file_name(read["when"], "", counter)
+            except ValueError:
+                return None
+            try:
+                os.link(self.name, candidate, src_dir_fd=fd, dst_dir_fd=fd, follow_symlinks=False)
+            except FileExistsError:
+                continue
+            except OSError:
+                return None
+            if not means_ours(candidate) or not means_ours(self.name):
+                try:
+                    if means_ours(candidate):
+                        os.unlink(candidate, dir_fd=fd)
+                except OSError:
+                    pass
+                return None
+            try:
+                os.unlink(self.name, dir_fd=fd)
+            except OSError:
+                try:
+                    os.unlink(candidate, dir_fd=fd)
+                except OSError:
+                    pass
+                return None
+            self.env.hook("keeper:renamed", file=candidate)
+            self.name = candidate
+            self.path = os.path.join(os.path.dirname(self.path), candidate)
+            return candidate
+        return None
+
+    def entry_changed(self) -> bool:
+        """J1077: after a refusal line, the entry id read once."""
+        state, entry = self.ask(("get_property", "playlist/0/id"))
+        return state == "ok" and entry is not None and entry != self.entry
 
     def own(self, word: str, detail: str | None = None) -> int:
         """An ending for a reason of the keeper's own (2.8, 1): the look
@@ -2244,7 +2321,9 @@ class RecordKeeper:
         if ordered:
             return self.end(ordered, look=False)
         if refused:
-            return self.end("tracks_changed", look=False)
+            # J1077: a refused dump whose entry has changed is a change of
+            # channel, whenever its refusal line is read.
+            return self.end("channel_changed" if self.entry_changed() else "tracks_changed", look=False)
         return self.end(self.observe(), look=False)
 
     # ---- the start
@@ -2380,8 +2459,14 @@ class RecordKeeper:
         # send -- the entry id again, then an intent (J1007, J1008).
         entry = self.ask(("get_property", "playlist/0/id"))
         answer = self.client.take_answer(self.dump_id)
+        # J1076: the first entry id read after the send is not the one read
+        # before it, so the file loses its channel part at the ending.
+        self.rename = entry[0] == "ok" and entry[1] != self.entry
         if answer is not None and answer.get("error") != "success":
             self.dump_over = True
+            # J1077: after the refusal line the entry id is read once.
+            if self.entry_changed():
+                return self.end("channel_changed")             # with its look (J1042)
             return self.end(failed, "dump_refused")
         if answer is not None:
             # A dump that is already over: the loop reads this reply.

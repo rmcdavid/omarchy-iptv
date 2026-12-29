@@ -3253,6 +3253,164 @@ class KeeperIdLookTest(unittest.TestCase):
                         self.assertEqual(rig.files(), [])
 
 
+class KeeperRenameTest(unittest.TestCase):
+    """J1076 (BR2-1): when the first entry id the keeper reads after it sent
+    the dump is not the id it read before, the kept file loses its channel
+    part -- `IPTV <date> <time>[ (n)].ts`, J1044's counter, no file replaced
+    -- and the record follows; a rename that cannot be made leaves the name
+    and marks the record. What the stub cannot show: WHICH channel's bytes
+    are in the file (it writes its own filler, the same for every entry; the
+    real player's answer, only the new channel's, is K51's at the rig), and
+    whether the old entry's dump or the new one wrote them."""
+
+    def run_with(self, before_dump=None, after_dump=None, setup=None):
+        rig = Rig(self)
+        if setup is not None:
+            setup(rig)
+        if before_dump is not None:
+            rig.env.once("keeper:before-dump", lambda: before_dump(rig))
+        if after_dump is not None:
+            rig.env.once("keeper:dump-sent", lambda: after_dump(rig))
+        rig.start()
+        record = rig.finish() if rig.env.party is not None and not rig.env.party.done else rig.record()
+        return rig, record
+
+    @staticmethod
+    def bare(name):
+        found = helper.record_name_read(name)
+        return helper.record_file_name(found["when"], "", 1)
+
+    def test_a_load_between_the_id_read_and_the_dump_renames_the_kept_file(self):
+        # K51's kept file: the load lands after step 4's read, the dump is
+        # sent into the new entry and runs on it until the keeper's stop.
+        def tick(rig):
+            rig.clock.tick(5.0)
+
+        def load_then_tick_at_the_ending(rig):
+            rig.load()
+            # After step 6's exchange the stub has the dump: its input from
+            # here is what the new entry's dump writes before the stop.
+            rig.env.once("keeper:ending", lambda: tick(rig))
+        rig, record = self.run_with(before_dump=load_then_tick_at_the_ending)
+        self.assertEqual((record["state"], record["reason"]), ("ended", "channel_changed"))
+        self.assertGreater(record["bytes"], 0)
+        self.assertEqual(helper.record_name_read(record["file"])["channel"], "")
+        self.assertEqual(rig.files(), [record["file"]])
+        self.assertNotIn("renameFailed", record)
+        found = os.stat(os.path.join(rig.folder, record["file"]))
+        self.assertEqual((found.st_dev, found.st_ino), (record["fileId"]["dev"], record["fileId"]["ino"]))
+        self.assertEqual(found.st_size, record["bytes"])
+        self.assertEqual(stat.S_IMODE(found.st_mode), 0o600)
+
+    def test_a_load_after_the_dump_renames_it_too_as_built(self):
+        # J1076 as written: the id read after the send differs, so the name
+        # goes, whichever entry the bytes came from (CR-1: at the real player
+        # this case's file held only the OLD channel; the lead's question).
+        rig, record = self.run_with(after_dump=lambda rig: rig.load())
+        self.assertEqual((record["state"], record["reason"]), ("ended", "channel_changed"))
+        self.assertGreater(record["bytes"], 0)
+        self.assertEqual(rig.files(), [record["file"]])
+        self.assertEqual(helper.record_name_read(record["file"])["channel"], "")
+
+    def test_no_load_keeps_the_channel_s_name(self):
+        rig = Rig(self)
+        rig.recording()
+        rig.ticks(1)
+        record = rig.stop()["record"]
+        self.assertEqual(record["reason"], "stopped")
+        self.assertEqual(helper.record_name_read(record["file"])["channel"], helper.record_name_part(CHANNEL_NAME))
+        self.assertEqual(rig.files(), [record["file"]])
+
+    def test_a_name_that_is_taken_takes_the_next_counter_and_nothing_is_replaced(self):
+        made = {}
+
+        def take(rig):
+            name = self.bare(rig.record()["file"])
+            with open(os.path.join(rig.folder, name), "wb") as handle:
+                handle.write(b"theirs")
+            made["name"] = name
+            rig.load()
+        rig, record = self.run_with(after_dump=take)
+        self.assertEqual(helper.record_name_read(record["file"])["counter"], 2)
+        self.assertEqual(helper.record_name_read(record["file"])["channel"], "")
+        with open(os.path.join(rig.folder, made["name"]), "rb") as handle:
+            self.assertEqual(handle.read(), b"theirs")
+        self.assertEqual(sorted(rig.files()), sorted([made["name"], record["file"]]))
+
+    def test_a_rename_that_cannot_be_made_keeps_the_name_and_marks_the_record(self):
+        made = []
+
+        def take_all(rig):
+            found = helper.record_name_read(rig.record()["file"])
+            for counter in range(1, helper.RECORD_NAME_COUNTER_MAX + 1):
+                name = helper.record_file_name(found["when"], "", counter)
+                with open(os.path.join(rig.folder, name), "wb") as handle:
+                    handle.write(b"x")
+                made.append(name)
+            rig.load()
+        rig, record = self.run_with(after_dump=take_all)
+        self.assertEqual((record["reason"], record["renameFailed"]), ("channel_changed", True))
+        self.assertEqual(helper.record_name_read(record["file"])["channel"], helper.record_name_part(CHANNEL_NAME))
+        self.assertGreater(os.path.getsize(os.path.join(rig.folder, record["file"])), 0)
+        self.assertEqual(sorted(rig.files()), sorted(made + [record["file"]]))
+        view = helper.record_view(rig.sock, rig.record(), rig.env)
+        self.assertIs(view["renameFailed"], True)
+
+    def test_a_file_with_no_byte_is_still_removed(self):
+        # The load lands before the dump and the clock stands: the new
+        # entry's dump has written nothing at the keeper's stop.
+        rig, record = self.run_with(before_dump=lambda rig: rig.load())
+        self.assertEqual((record["reason"], record["bytes"]), ("channel_changed", 0))
+        self.assertEqual(rig.files(), [])
+        self.assertNotIn("renameFailed", record)
+
+
+class KeeperRefusedIdTest(unittest.TestCase):
+    """J1077 (BR2-3): after a refusal line the keeper reads the entry id
+    once: a changed id is `channel_changed`, the same id `start_failed`,
+    `dump_refused`; a refusal of a running dump with a changed id is
+    `channel_changed` too, else `tracks_changed`."""
+
+    def test_a_refused_start_reads_the_id_once(self):
+        for load, word, detail in ((True, "channel_changed", None), (False, "start_failed", "dump_refused")):
+            with self.subTest(load=load):
+                rig = Rig(self)
+
+                def act(rig=rig, load=load):
+                    rig.lever("refuse-dump")
+                    if load:
+                        rig.load()
+                rig.env.once("keeper:before-dump", act)
+                rig.start()
+                record = rig.finish() if not rig.env.party.done else rig.record()
+                self.assertEqual((record["state"], record["reason"], record.get("detail")), ("ended", word, detail))
+                self.assertEqual(rig.files(), [])
+
+    def test_a_refused_start_whose_id_reads_the_same_is_a_refused_dump_even_when_the_load_came_first(self):
+        # The refusal line read with no load at all: the id read once is the
+        # same, so the word stays the start's own.
+        rig = Rig(self)
+        rig.lever("refuse-dump")
+        rig.start()
+        record = rig.finish() if not rig.env.party.done else rig.record()
+        self.assertEqual((record["reason"], record.get("detail")), ("start_failed", "dump_refused"))
+
+    def test_a_running_dump_refused_after_a_load_is_a_changed_channel(self):
+        rig = Rig(self)
+        rig.recording()
+        rig.ticks(1)
+        with rig.stub.lock:
+            rig.stub.entry_id += 1                  # a new entry, its lines not yet sent
+        rig.lever("track")
+        record = rig.finish()
+        self.assertEqual(record["reason"], "channel_changed")
+        rig = Rig(self)
+        rig.recording()
+        rig.ticks(1)
+        rig.lever("track")
+        self.assertEqual(rig.finish()["reason"], "tracks_changed")
+
+
 class KeeperLastLookTest(unittest.TestCase):
     """J1050: the keeper looks for an intent once more directly before it
     sends the dump. The user's stop with no load after it passes the id
