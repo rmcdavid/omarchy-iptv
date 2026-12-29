@@ -850,6 +850,52 @@ class KeeperEndingsTest(unittest.TestCase):
                 self.assertTrue(low <= record["seconds"] <= high, record["seconds"])
                 self.assertEqual(len(rig.files()), 1)
 
+    def test_a_stall_while_no_audio_track_is_selected_ends_as_tracks_changed(self):
+        # J1105 (BH2b-2): another client sets the audio track off while the
+        # recording runs; the player holds the dump while the cache moves
+        # on (K19, the stub's audio-off hold), and at the stall's bound the
+        # keeper's one `aid` read says why: `tracks_changed`, not a disk.
+        # Both the stall reading's bound and J1029's unusable-reads bound.
+        for fault in (None, "cache-error"):
+            with self.subTest(fault=fault):
+                rig = Rig(self)
+                rig.recording(max_seconds=1800)
+                rig.ticks(1)
+                if fault:
+                    rig.lever(fault)
+                rig.send("set_property", "aid", "no")
+                asked = []
+                plain = rig.env.keeper.ask
+
+                def ask(command, *more, plain=plain, asked=asked):
+                    if tuple(command) == ("get_property", "aid"):
+                        asked.append(command)
+                    return plain(command, *more)
+                rig.env.keeper.ask = ask
+                record = rig.finish()
+                self.assertEqual((record["reason"], record.get("detail")), ("tracks_changed", None))
+                self.assertEqual(len(asked), 1)                          # one read, at the bound
+                self.assertEqual(helper.record_card_sentence("tracks_changed"), "The tracks changed.")
+                self.assertEqual(len(rig.files()), 1)                    # it holds bytes: kept
+
+    def test_a_stall_with_an_audio_track_selected_stays_write_failed(self):
+        # The same bound with the track on, and with the `aid` read refused:
+        # `write_failed` as before.
+        for refuse in (False, True):
+            with self.subTest(refuse=refuse):
+                rig = Rig(self)
+                rig.recording()
+                rig.lever("write-fail")
+                if refuse:
+                    plain = rig.env.keeper.ask
+
+                    def ask(command, *more, plain=plain):
+                        if tuple(command) == ("get_property", "aid"):
+                            return "refused", "property unavailable"
+                        return plain(command, *more)
+                    rig.env.keeper.ask = ask
+                self.assertEqual(rig.finish()["reason"], "write_failed")
+
     def test_no_first_bytes_is_a_failed_start_and_leaves_no_file(self):
         rig = Rig(self)
         rig.lever("write-fail")

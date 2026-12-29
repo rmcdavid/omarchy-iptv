@@ -2289,6 +2289,15 @@ class RecordKeeper:
         state, entry = self.ask(("get_property", "playlist/0/id"))
         return state == "ok" and entry is not None and entry != self.entry
 
+    def stalled(self) -> str:
+        """J1105 (BH2b-2): the word at the stall's bound. One `aid` read:
+        mpv holds the dump while no audio track is selected (K19), so a
+        file that stood because another client set the audio track off is
+        `tracks_changed`; anything else, a read that does not answer
+        included, is `write_failed`."""
+        state, aid = self.ask(("get_property", "aid"))
+        return "tracks_changed" if state == "ok" and (aid is False or aid == "no") else "write_failed"
+
     def own(self, word: str, detail: str | None = None) -> int:
         """An ending for a reason of the keeper's own (2.8, 1): the look
         for an intent came before this, so the word stands."""
@@ -2600,7 +2609,7 @@ class RecordKeeper:
                 # A bound is judged only at a tick whose reading ran its
                 # clock (J1045).
                 if self.stall_s >= RECORD_STALL_MAX_S:
-                    return self.own("write_failed")
+                    return self.own(self.stalled())
             else:
                 self.first_s += elapsed
                 if self.first_s >= RECORD_FIRST_BYTES_MAX_S:
@@ -2633,7 +2642,7 @@ class RecordKeeper:
                     rate, RECORD_FIRST_BYTES_MIN_S, RECORD_FIRST_BYTES_MAX_S):
                 return self.own(RECORD_REASON_DETAILED, "no_bytes")
             if stall_ran and self.stall_s >= record_owed_seconds(rate, RECORD_STALL_MIN_S, RECORD_STALL_MAX_S):
-                return self.own("write_failed")
+                return self.own(self.stalled())
             if reading == "no_data" and self.nodata_s >= RECORD_NO_DATA_S:
                 return self.own("no_data")
         # J1059: a tick whose asks went unanswered judged no growth, so it
