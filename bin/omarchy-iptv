@@ -125,7 +125,7 @@ HELPER_PARTS = (
     ("10-state.py", 95816, 0x673c4779),
     ("11-cli.py", 54326, 0xe50e3a29),
     ("12-relay.py", 60232, 0x4f9cb543),
-    ("13-record.py", 135391, 0x8ac79b52),
+    ("13-record.py", 139186, 0x4d43a6f5),
 )
 
 

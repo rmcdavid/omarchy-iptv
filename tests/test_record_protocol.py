@@ -1192,6 +1192,82 @@ class HandOverTest(unittest.TestCase):
         self.assertEqual(record["channel"]["hash"], helper.record_channel_hash(record["token"], CHANNEL_ID))
 
 
+class HandBoundTest(unittest.TestCase):
+    """J1075 (BR1-1): the keeper reads a hand-over line as long as the
+    longest one the start verb can write, and the start verb refuses, before
+    any folder, record or file is made, a start whose line could pass it."""
+
+    def long_base(self, rig, size):
+        """A folder under the rig's root whose absolute path is `size`
+        bytes, made of components the filesystem takes (at most 200 bytes)."""
+        path = rig.root
+        while len(path) < size:
+            piece = min(200, size - len(path) - 1)
+            if size - len(path) - 1 - piece == 1:
+                piece -= 1                                      # leave room for "/" and one byte
+            path = os.path.join(path, "d" * piece)
+            os.mkdir(path, 0o700)
+        self.assertEqual(len(path.encode("utf-8")), size)
+        return path
+
+    def test_the_bound_holds_the_longest_line_and_the_pipe_reads_it_whole(self):
+        # The longest of each part as the bound counts it: a path and a
+        # folder of two-byte characters (\u00e9, six bytes of JSON each), a
+        # name of astral letters (twelve each), the longest numbers.
+        wide, astral = chr(0xE9), chr(0x1D400)
+        folder = "/" + wide * ((helper.RECORD_HAND_FOLDER_BYTES - 1) // 2)
+        path = folder + "/" + wide * ((helper.RECORD_HAND_PATH_BYTES - len(folder.encode("utf-8")) - 1) // 2)
+        hand = {"path": path, "dev": 2 ** 64 - 1, "ino": 2 ** 64 - 1, "entryId": -(2 ** 63),
+                "name": astral * helper.RECORD_HAND_NAME_POINTS, "hash": "f" * 64, "folder": folder,
+                "token": "a" * 32}
+        line = helper.record_hand_line(hand)
+        self.assertLessEqual(len(line) - 1, helper.RECORD_HAND_BYTES)
+        self.assertGreater(len(line), 12000)
+        self.assertGreater(helper.RECORD_HAND_BYTES, helper.RECORD_INTENT_BYTES)
+        read_end, write_end = os.pipe()
+        self.addCleanup(os.close, read_end)
+        writer = threading.Thread(target=lambda: (os.write(write_end, line), os.close(write_end)))
+        writer.start()
+        got = helper.record_pipe_line(read_end, 10)
+        writer.join(10)
+        self.assertEqual(got, line[:-1])
+        self.assertEqual(json.loads(got.decode("utf-8")), hand)
+
+    def test_a_start_into_a_folder_at_the_setting_s_full_length_records(self):
+        rig = Rig(self)
+        base = self.long_base(rig, helper.RECORD_DIR_BYTES)
+        rig.recording(record_dir=base)
+        record = rig.record()
+        self.assertEqual(json.loads(rig.env.hand_line.decode("utf-8"))["token"], record["token"])
+        folder = os.path.join(base, helper.RECORD_SUBDIR)
+        self.assertEqual(os.listdir(folder), [record["file"]])
+        rig.ticks(2)
+        record = rig.stop()["record"]
+        self.assertEqual((record["state"], record["reason"]), ("ended", "stopped"))
+        self.assertGreater(os.path.getsize(os.path.join(folder, record["file"])), 0)
+
+    def test_a_folder_whose_real_path_passes_the_bound_is_refused_before_anything_is_made(self):
+        rig = Rig(self)
+        deep = self.long_base(rig, 3 * helper.RECORD_HAND_FOLDER_BYTES + 100)
+        link = os.path.join(rig.root, "L")
+        os.symlink(deep, link)
+        with self.assertRaises(helper.HelperError) as caught:
+            rig.start(record_dir=link)
+        self.assertEqual(caught.exception.code, "folder_unusable")
+        self.assertEqual(os.listdir(deep), [])                  # no subfolder, no file
+        self.assertIsNone(rig.record())
+        self.assertEqual(rig.spawned, [])
+
+    def test_a_channel_name_whose_line_passes_the_bound_is_refused_before_anything_is_made(self):
+        rig = Rig(self)
+        with self.assertRaises(helper.HelperError) as caught:
+            rig.start(name="a" * (helper.RECORD_HAND_BYTES + 1))
+        self.assertEqual(caught.exception.code, "cannot_record")
+        self.assertFalse(os.path.exists(rig.folder))
+        self.assertIsNone(rig.record())
+        self.assertEqual(rig.spawned, [])
+
+
 class IntentWritersTest(unittest.TestCase):
     """U16: who writes an intent, when, and that the first one stands."""
 

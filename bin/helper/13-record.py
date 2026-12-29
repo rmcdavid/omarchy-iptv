@@ -1100,12 +1100,69 @@ class RecordEnv:
         return record_spawn_keeper(sock_path, limits, environ, lock_fd, folder_fd, file_fd)
 
 
+# The hand-over line's bound (2.2, J1075): as long as the longest line the
+# start verb can write, JSON's escapes counted, and never RECORD_INTENT_BYTES
+# (a 196-byte base made the keeper read a cut line and every start end
+# `start_failed`, `no_keeper`: BR1-1). json.dumps writes every character
+# outside ASCII as \uXXXX, and one outside the BMP as two, so a byte of
+# UTF-8 costs at most three bytes of the line (a 2-byte character, 6; a
+# 4-byte one, 12), a `"` or a `\` two, and a code point at most twelve.
+# - the path: the recordings folder, at most the setting's RECORD_DIR_BYTES
+#   with `/` and RECORD_SUBDIR (1,037 bytes), `/` and a name of at most
+#   RECORD_NAME_BYTES: 1,150 bytes, so 3,450 and its quotes;
+# - the folder as shown: at most 1,037 bytes, so 3,111 and its quotes;
+# - the channel's name as shown: M3U_MAX_NAME (512) code points, so 6,144
+#   and its quotes;
+# - the hash, 64 hex digits; the token, 32; device and inode, at most 20
+#   digits each (an unsigned 64-bit number); the entry id, at most 20
+#   characters (a signed 64-bit number);
+# - the keys and their punctuation, RECORD_HAND_SKELETON.
+# Sum: 69 + 3,452 + 3,113 + 6,146 + 66 + 34 + 60 = 12,940 bytes. A start
+# whose line would pass it -- a recordings folder whose real path is longer
+# than the setting allows, reached through a link, or a channel's name past
+# its share -- is refused before any file is made (record_hand_refusal).
+RECORD_HAND_SKELETON = '{"path":,"dev":,"ino":,"entryId":,"name":,"hash":,"folder":,"token":}'
+RECORD_HAND_FOLDER_BYTES = RECORD_DIR_BYTES + 1 + len(RECORD_SUBDIR)
+RECORD_HAND_PATH_BYTES = RECORD_HAND_FOLDER_BYTES + 1 + RECORD_NAME_BYTES
+RECORD_HAND_NAME_POINTS = M3U_MAX_NAME
+RECORD_HAND_NUMBER_CHARS = 20
+RECORD_HAND_BYTES = (len(RECORD_HAND_SKELETON) + (3 * RECORD_HAND_PATH_BYTES + 2) + (3 * RECORD_HAND_FOLDER_BYTES + 2)
+                     + (12 * RECORD_HAND_NAME_POINTS + 2) + (64 + 2) + (2 * RECORD_TOKEN_BYTES + 2)
+                     + 3 * RECORD_HAND_NUMBER_CHARS)
+
+
+def record_hand_line(hand: dict[str, Any]) -> bytes:
+    """The hand-over line the start verb writes, its newline included."""
+    return (json.dumps(hand, separators=(",", ":")) + "\n").encode("utf-8")
+
+
+def record_hand_refusal(folder_path: str, shown: str, name: str) -> str | None:
+    """Whether a start into the recordings folder `folder_path` (its real
+    path), shown as `shown`, for the channel's name `name` as the record
+    holds it, could write a hand-over line longer than RECORD_HAND_BYTES:
+    the line is measured with the longest name the rule can make and the
+    longest numbers, before any name is chosen or file made. -> None, or
+    the refusal's word: `folder_unusable` when the folder alone passes its
+    share, `cannot_record` when the line passes the bound for its name."""
+    worst_name = chr(0xE9) * (RECORD_NAME_BYTES // 2)
+    path = folder_path.rstrip("/") + "/" + worst_name
+    if (len(json.dumps(path)) > 3 * RECORD_HAND_PATH_BYTES + 2
+            or len(json.dumps(shown)) > 3 * RECORD_HAND_FOLDER_BYTES + 2):
+        return "folder_unusable"
+    hand = {"path": path, "dev": 2 ** 64 - 1, "ino": 2 ** 64 - 1, "entryId": -(2 ** 63), "name": name,
+            "hash": "0" * 64, "folder": shown, "token": "0" * (2 * RECORD_TOKEN_BYTES)}
+    if len(record_hand_line(hand)) - 1 > RECORD_HAND_BYTES:
+        return "cannot_record"
+    return None
+
+
 def record_pipe_line(fd: int, seconds: float) -> bytes | None:
     """RecordEnv.read_line. Read a byte at a time, so nothing past the
-    line's end is taken from the pipe; a line is short (a pid, a word)."""
+    line's end is taken from the pipe: a pid line, a word, or the hand-over
+    line, which is read up to RECORD_HAND_BYTES (J1075)."""
     deadline = time.monotonic() + seconds
     line = b""
-    while len(line) < RECORD_INTENT_BYTES:
+    while len(line) < RECORD_HAND_BYTES:
         # A bound already spent is still one look: what is there is read.
         remaining = max(0.0, deadline - time.monotonic())
         try:
@@ -2676,6 +2733,12 @@ def record_start(args: argparse.Namespace, env: Any = None, verb: str = "start")
             raise refuse("folder_unusable") from None
         if record_start_space_refused(free, min_free, checks["forward"]):
             raise refuse("disk_low")
+        # J1075: a hand-over line the keeper could not read whole is never
+        # written: refused here, before any folder, record or file is made.
+        too_long = record_hand_refusal(facts["path"], facts["shown"],
+                                       shown_text(str(args.name) if args.name else checks["name"]))
+        if too_long is not None:
+            raise refuse(too_long)
         if not facts.get("baseExists", True):
             # J1044: only the DEFAULT base can be missing here (a typed one
             # is `no_folder` by the rules, and nothing is created for it).
@@ -2806,7 +2869,7 @@ def record_start(args: argparse.Namespace, env: Any = None, verb: str = "start")
                 "name": record["channel"]["name"], "hash": record["channel"]["hash"], "folder": facts["shown"],
                 "token": token}
         try:
-            os.write(hand_fd, (json.dumps(hand, separators=(",", ":")) + "\n").encode("utf-8"))
+            os.write(hand_fd, record_hand_line(hand))
         except OSError:
             pass
         os.close(hand_fd)
