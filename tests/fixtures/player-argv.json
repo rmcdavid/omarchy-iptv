@@ -2079,6 +2079,8 @@
         "startedAt": 1798405533,
         "seconds": 5,
         "bytes": 1048576,
+        "maxSeconds": 14400,
+        "maxBytes": 21474836480,
         "name": "BBC One HD",
         "age": 0.4,
         "stale": false,

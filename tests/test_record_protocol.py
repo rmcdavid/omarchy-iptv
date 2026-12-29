@@ -1125,7 +1125,9 @@ class ForeignRecordViewTest(unittest.TestCase):
                 ("gap", True, True), ("gap", "yes", None), ("waiting", 1, None), ("unsettled", False, False),
                 ("reason", "stopped", "stopped"), ("reason", LOGIN, "ended"), ("reason", 7, "ended"),
                 ("reason", None, None), ("detail", "no_bytes", "no_bytes"), ("detail", "qqqqqq", None),
-                ("detail", "", None), ("state", "ended", "ended"), ("state", "x", None), ("other", 1, None)):
+                ("detail", "", None), ("state", "ended", "ended"), ("state", "x", None), ("other", 1, None),
+                ("maxSeconds", 1800, 1800), ("maxSeconds", -60, None), ("maxSeconds", "60", None),
+                ("maxBytes", 2 ** 36, 2 ** 36), ("maxBytes", True, None), ("maxBytes", float("inf"), None)):
             with self.subTest(key=key, given=given):
                 self.assertEqual(value(key, given), shown)
 
@@ -1244,6 +1246,35 @@ class HandOverTest(unittest.TestCase):
         self.assertNotIn(CHANNEL_ID.encode(), rig.env.hand_line)
         self.assertNotIn(CHANNEL_ID, json.dumps(record))
         self.assertEqual(record["channel"]["hash"], helper.record_channel_hash(record["token"], CHANNEL_ID))
+
+
+class StartedBoundsTest(unittest.TestCase):
+    """J1079 (BM1-2): the record carries the bounds its recording was
+    started with, as the keeper holds them, and every reply prints them."""
+
+    def test_the_record_and_the_replies_carry_the_bounds_as_started(self):
+        rig = Rig(self)
+        reply = rig.recording(max_seconds=1800, max_bytes=3 * helper.RECORD_GIB)
+        record = rig.record()
+        self.assertEqual((record["maxSeconds"], record["maxBytes"]), (1800, 3 * helper.RECORD_GIB))
+        self.assertEqual((reply["record"]["maxSeconds"], reply["record"]["maxBytes"]), (1800, 3 * helper.RECORD_GIB))
+        self.assertEqual((rig.env.keeper.max_seconds, rig.env.keeper.max_bytes), (1800, 3 * helper.RECORD_GIB))
+        rig.ticks(1)
+        self.assertEqual(helper.record_reading(rig.sock, rig.env)["maxSeconds"], 1800)   # every tick keeps them
+        ended = rig.stop()["record"]
+        self.assertEqual((ended["state"], ended["maxSeconds"], ended["maxBytes"]), ("ended", 1800, 3 * helper.RECORD_GIB))
+
+    def test_the_bounds_are_the_clamped_ones_the_keeper_runs_by(self):
+        rig = Rig(self)
+        rig.recording(max_seconds=5, max_bytes=1)
+        record = rig.record()
+        self.assertEqual((record["maxSeconds"], record["maxBytes"]),
+                         (helper.RECORD_MAX_SECONDS_MIN, helper.RECORD_MAX_BYTES_MIN))
+        rig = Rig(self)
+        rig.recording()
+        record = rig.record()
+        self.assertEqual((record["maxSeconds"], record["maxBytes"]),
+                         (helper.RECORD_MAX_SECONDS_DEFAULT, helper.RECORD_MAX_BYTES_DEFAULT))
 
 
 class HandBoundTest(unittest.TestCase):

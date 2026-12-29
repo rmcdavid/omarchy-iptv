@@ -1291,10 +1291,13 @@ def record_stamp_age(record: dict[str, Any], env: Any) -> float:
 
 
 RECORD_VIEW_FIELDS = ("state", "token", "file", "folder", "startedAt", "seconds", "bytes", "unsettled",
-                      "waiting", "noData", "gap", "unanswered", "reason", "detail")
+                      "waiting", "noData", "gap", "unanswered", "reason", "detail", "maxSeconds", "maxBytes")
 
 
-RECORD_VIEW_NUMBERS = ("startedAt", "seconds", "bytes")
+# `maxSeconds` and `maxBytes` are the bounds the recording was started with,
+# as its keeper holds them (J1079): the card's limit phrase reads these, not
+# the settings of the moment it is read.
+RECORD_VIEW_NUMBERS = ("startedAt", "seconds", "bytes", "maxSeconds", "maxBytes")
 RECORD_VIEW_MARKS = ("unsettled", "waiting", "noData", "gap", "unanswered")
 
 
@@ -2782,7 +2785,7 @@ def record_start(args: argparse.Namespace, env: Any = None, verb: str = "start")
             "schema": RECORD_SCHEMA, "build": player_build(), "token": token, "state": "creating",
             "entryId": checks["entry"], "file": "", "folder": facts["shown"],
             "startedAt": env.wall(), "tickAt": env.wall(), "tickMono": env.monotonic(),
-            "seconds": 0, "bytes": 0,
+            "seconds": 0, "bytes": 0, "maxSeconds": max_seconds, "maxBytes": max_bytes,
             "channel": {"name": shown_text(shown), "hash": record_channel_hash(token, str(args.id))},
         }
         swept = False

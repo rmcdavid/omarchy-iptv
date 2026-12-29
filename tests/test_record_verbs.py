@@ -124,7 +124,7 @@ class RecordVerbCase(test_player.GateTestCase):
         record = {"schema": helper.RECORD_SCHEMA, "build": helper.player_build(), "token": token, "state": state,
                   "entryId": 1, "file": FILE_NAME, "folder": "~/Videos/" + helper.RECORD_SUBDIR,
                   "startedAt": 1798405533.0, "tickAt": 1798405533.0, "tickMono": time.monotonic(),
-                  "seconds": 0, "bytes": 0,
+                  "seconds": 0, "bytes": 0, "maxSeconds": 14400, "maxBytes": 21474836480,
                   "channel": {"name": "BBC One HD", "hash": helper.record_channel_hash(token, channel)}}
         record.update(more)
         helper.record_write(self.sock, record)
@@ -687,6 +687,7 @@ class ForeignRecordTest(RecordVerbCase):
     def foreign(self, token=LOGIN):
         record = self.rec("ended", token=token, reason=LOGIN, detail="qqqqqq", seconds=-5, bytes="12",
                           startedAt=-1.0, gap="yes", waiting=1, noData=0, unanswered="no", unsettled=True,
+                          maxSeconds=-60, maxBytes="20",
                           file="IPTV " + LOGIN + ".ts", folder="~/" + LOGIN + "/omarchy-iptv")
         record["channel"] = {"name": LOGIN + " qqqqqq:zzzzzz@h.test", "hash": "x"}
         helper.record_write(self.sock, record)
@@ -785,8 +786,8 @@ class RepliesTest(RecordVerbCase):
         self.assertLess(record.pop("age"), 60.0)
         self.assertEqual(record, {"state": "recording", "token": TOKEN, "file": FILE_NAME,
                                   "folder": "~/Videos/" + helper.RECORD_SUBDIR, "startedAt": 1798405533.0,
-                                  "seconds": 12, "bytes": 3456, "name": "BBC One HD", "stale": False,
-                                  "keeperAlive": True})
+                                  "seconds": 12, "bytes": 3456, "maxSeconds": 14400, "maxBytes": 21474836480,
+                                  "name": "BBC One HD", "stale": False, "keeperAlive": True})
         self.reap_process(keeper)
         self.assertIs(self.status()[1]["record"]["keeperAlive"], False)
         self.rec()                                          # a start in flight: no keeper named yet
@@ -802,7 +803,8 @@ class RepliesTest(RecordVerbCase):
         self.assertEqual(payload["record"], {"state": "ended", "token": TOKEN, "file": FILE_NAME,
                                              "folder": ended["folder"], "startedAt": int(ended["startedAt"]),
                                              "seconds": 61, "bytes": 7654321, "reason": "start_failed",
-                                             "detail": "no_bytes", "name": "BBC One HD"})
+                                             "detail": "no_bytes", "maxSeconds": 14400, "maxBytes": 21474836480,
+                                             "name": "BBC One HD"})
 
     def test_status_with_no_player_left_still_carries_the_record(self):
         # After a stop no player answers, and that is when a ladder's
