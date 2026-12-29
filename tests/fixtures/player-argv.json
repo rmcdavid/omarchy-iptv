@@ -2014,8 +2014,8 @@
       "reads when the probe answers, null when there is none -- a read of the record file, with no record lock and no recording",
       "command. Pinned here like `pid`. `reply` carries a recording's view with every key a live record has, which",
       "tests/test_record_verbs.py holds a real probe's reply to, key for key; an ended record has `reason` and `detail` in place of",
-      "`age`, `stale` and `keeperAlive`. Like `claimed` it is emitted and not parsed: `parsed` gains it when",
-      "Model.parsePlayerProbe reads it, which is the model lane's."
+      "`age`, `stale` and `keeperAlive`. Model.parsePlayerProbe reads it since the model lane's step m1 (Model.recordView:",
+      "each field in its own form, anything else dropped), so `parsed` carries it, key for key in recordView's order."
     ],
     "reply": {
       "ok": true,
@@ -2138,7 +2138,20 @@
           "verb": "stop",
           "seq": 43
         }
-      ]
+      ],
+      "record": {
+        "state": "recording",
+        "token": "0123456789abcdef0123456789abcdef",
+        "file": "IPTV 2026-12-27 10.15.33 BBC One HD.ts",
+        "folder": "~/Videos/omarchy-iptv",
+        "name": "BBC One HD",
+        "startedAt": 1798405533,
+        "seconds": 5,
+        "bytes": 1048576,
+        "age": 0.4,
+        "stale": false,
+        "keeperAlive": true
+      }
     }
   },
   "pendingCensus": {

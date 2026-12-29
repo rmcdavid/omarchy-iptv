@@ -20,6 +20,7 @@ import qs.Commons as Commons
 import "Model.mjs" as Model
 import "Service-pip.js" as ServicePip
 import "Service-player.js" as ServicePlayer
+import "Service-record.js" as ServiceRecord
 import "Service-rewind.js" as ServiceRewind
 import "Service-sources.js" as ServiceSources
 
@@ -92,6 +93,7 @@ Item {
 
   function buildStampPip() { return ServicePip.buildStampPip() }
   function buildStampPlayer() { return ServicePlayer.buildStampPlayer() }
+  function buildStampRecord() { return ServiceRecord.buildStampRecord() }
   function buildStampRewind() { return ServiceRewind.buildStampRewind() }
   function buildStampSources() { return ServiceSources.buildStampSources() }
 
@@ -121,6 +123,8 @@ Item {
     out["Service-pip.js"] = typeof s === "string" ? s : "?"
     try { s = root.buildStampPlayer() } catch (e) { s = "?" }
     out["Service-player.js"] = typeof s === "string" ? s : "?"
+    try { s = root.buildStampRecord() } catch (e) { s = "?" }
+    out["Service-record.js"] = typeof s === "string" ? s : "?"
     try { s = root.buildStampRewind() } catch (e) { s = "?" }
     out["Service-rewind.js"] = typeof s === "string" ? s : "?"
     try { s = root.buildStampSources() } catch (e) { s = "?" }
@@ -761,6 +765,56 @@ Item {
   // The handler name on the guide side is pinned by test_pip.py's
   // signal-join test, the way pipOutcome is.
   signal seekReplied(var reply)
+  // ---- recording the current channel (M2-06; ARCHITECTURE-RECORDING.md on
+  // the dev branch, 10.2). The record a reply carried last (Model.recordView,
+  // or null for none): rebuilt from the player's side by every reply that
+  // carries one (readRecord), and never written to state.json. The guide's
+  // state line, the bar's glyph, tooltip and accessible name and `status`'s
+  // `recording` field read it.
+  property var recording: null
+  // The record slot (recordProc) holds a run whose exit has not been
+  // handled. Its guards read THIS, never a binding on recordProc.running
+  // (D-HOST-26): set where the helper is started (requestRecord), cleared at
+  // the top of the exit handler (handleRecordExit) and in the no-start path
+  // (recordGaveUp).
+  property bool recordInFlight: false
+  // The watchdog signalled a helper still running: its exit is owed, the
+  // slot stays taken until it arrives, and it is read as nothing.
+  property bool recordExitOwed: false
+  // The verb in the slot ("start", "stop", "toggle", and the service's own
+  // "ack" and "settle"; "" for none): the watchdog's bound and the line the
+  // exit says go by it.
+  property string recordVerb: ""
+  // The token an `ack` in the slot asked for ("" otherwise).
+  property string recordAckToken: ""
+  // The ended record a start's reply carried as the one it replaced, read
+  // once by recordReact for its card, then null.
+  property var recordPrevious: null
+  // The service's own record verb ("ack" with its token, or "settle") whose
+  // reply the next recordReact reads: not run again on its own answer.
+  property var recordHeld: null
+  // The watch's memos (Model.recordFollowUp): the tokens whose card was
+  // told, whose acknowledgement answered, and whose stale keeper was asked
+  // the settling stop. Never saved: a shell that starts again cards an
+  // ended record it finds once more, which is the card owed to it.
+  property var recordCarded: []
+  property var recordAcked: []
+  property var recordStaleAsked: []
+  // One line a record verb's reply says (Model.recordReplyLine): a refusal's
+  // sentence or a passing line, emitted once at the slot's exit. The guide
+  // shows it as a passing line; the service never notifies with it.
+  signal recordSaid(string text)
+  function readRecord(reply) { return ServiceRecord.readRecord(reply) }
+  function recordArgs(verb) { return ServiceRecord.recordArgs(verb) }
+  function requestRecord(verb) { return ServiceRecord.requestRecord(verb) }
+  function toggleRecording() { return ServiceRecord.toggleRecording() }
+  function recordIpc(mode) { return ServiceRecord.recordIpc(mode) }
+  function handleRecordExit(exitCode, text) { return ServiceRecord.handleRecordExit(exitCode, text) }
+  function recordGaveUp(signalled) { return ServiceRecord.recordGaveUp(signalled) }
+  function requestRecordOwn(verb, token) { return ServiceRecord.requestRecordOwn(verb, token) }
+  function recordReact() { return ServiceRecord.recordReact() }
+  function recordWatchContext() { return ServiceRecord.recordWatchContext() }
+  function recordWatchTick() { return ServiceRecord.recordWatchTick() }
   // M3-02: the audio and subtitle tracks the player last reported and the
   // state of the question (idle | asking | ready | failed). `tracksQueued`
   // is a request that arrived while another control ran: the channel is
@@ -1513,7 +1567,7 @@ Item {
 
   function playArgs(key) { return ServicePlayer.playArgs(key) }
 
-  function stop() { return ServicePlayer.stop() }
+  function stop(asked) { return ServicePlayer.stop(asked) }
 
   function restartPlayer() { return ServicePlayer.restartPlayer() }
 
@@ -1855,6 +1909,9 @@ Item {
       // the defect was precisely that this number stayed 0 until the fetch
       // exited, and nothing outside the guide could see that.
       logos: Model.logoHaveCount(root.logoHave),
+      // Recording (section 6): a live recording's seconds, bytes and two
+      // marks, or null. Numbers and booleans; no name, no path.
+      recording: Model.ipcRecording(root.recording),
       // D-REL-16: and the stamps' verdict, additive (the `build` verb's own).
       build: {
         running: Model.PLUGIN_VERSION,
@@ -4347,6 +4404,51 @@ Item {
     onTriggered: root.startLogoSurvey(true)
   }
 
+  // Recording (M2-06, 10.2): the record slot, a Process of its own, never
+  // the control slot. Started only through requestRecord (root.runHelper),
+  // which owns the slot by recordInFlight. One JSON line, read at the exit
+  // (handleRecordExit); the stream handlers start nothing, read no
+  // `running` and write no root property.
+  Process {
+    id: recordProc
+    stdout: StdioCollector { id: recordStdout; waitForEnd: true }
+    stderr: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: if (text.trim() !== "") console.warn("omarchy-iptv record:", Model.redactUrls(text.trim()))
+    }
+  }
+  Connections {
+    target: recordProc
+    function onExited(exitCode, exitStatus) { root.handleRecordExit(exitCode, recordStdout.text) }
+  }
+  Timer {
+    // The bound on one record verb: its own sum and the margin
+    // (Model.playerWatchdogMs, held to the helper's by player-bounds.json).
+    // A helper still running is sent SIGTERM and its exit is owed; one that
+    // never started frees the slot (recordGaveUp).
+    id: recordWatchdog
+    interval: Model.playerWatchdogMs(Model.recordSlotBound(root.recordVerb))
+    repeat: false
+    onTriggered: {
+      var running = recordProc.running
+      if (running) recordProc.signal(15)
+      root.recordGaveUp(running)
+    }
+  }
+  Timer {
+    // The service's own watch of a recording (J1022): while the record it
+    // last read is live or not yet acknowledged it asks `status` every
+    // health interval, whether or not the health tick runs -- after a stop,
+    // with no player, the health tick asks nothing, and the card of the
+    // recording that stop ended is owed. Started and stopped by recordReact
+    // after each reading; its handler acts in a turn of its own
+    // (F-HARNESS-176), and re-arms the timer there.
+    id: recordWatchTimer
+    interval: root.healthCheckMs
+    repeat: false
+    onTriggered: Qt.callLater(root.recordWatchTick)
+  }
+
   // Names seen on the stream but not yet folded into `logoHave`. A plain
   // array, mutated in place: nothing binds to it, and rebuilding the map per
   // line would be O(n squared) over 1,436 lines.
@@ -4985,7 +5087,16 @@ Item {
       return Model.ipcJson(n === 0 ? root.seekRefuse(0, "bad_seconds") : root.seekBy(n))
     }
     function live(): string { return Model.ipcJson(root.seekLive()) }
-    function stop(): string { root.stop(); return "ok" }
+    // The user's own stop command: the flag that says the user asked
+    // (J1011), so a recording it ends shows no card.
+    function stop(): string { root.stop(true); return "ok" }
+    // Recording (M2-06, section 6): `record start`, `record stop`, `record
+    // toggle`, always with the argument. `toggle` runs the helper's own
+    // toggle, which chooses (J1009). Answered at once (Model.recordIpcAsk):
+    // {"ok":true,"kind":"record","requested":"toggle","state":"applying"},
+    // or {"ok":false,...,"error":"busy"|"bad_mode"}; the outcome is read
+    // from `status`'s `recording`.
+    function record(mode: string): string { return Model.ipcJson(root.recordIpc(mode)) }
     function next(): string { return root.zap(1) ? "ok" : "nothing playing" }
     function previous(): string { return root.zap(-1) ? "ok" : "nothing playing" }
     function refresh(): string { root.refresh(); return "ok" }

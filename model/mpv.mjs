@@ -819,7 +819,10 @@ var HELPER_ARGS_FLAG = "--args-from-env"
 // { command, environment } form throws a TypeError and starts nothing
 // (measured), so a genuine disable would play on. Keep that launch a plain
 // command list; the token is no secret there.
-var HELPER_PRIVATE_VALUE = { "--cache-dir": true, "--id": true, "--scope": true, "--key": true, "--active": true, "--owner-token": true }
+// Recording (M2-06, 2.5): the record start's channel name and the folder
+// setting (`recordDir`) travel beside `--id`, never on argv.
+var HELPER_PRIVATE_VALUE = { "--cache-dir": true, "--id": true, "--scope": true, "--key": true, "--active": true, "--owner-token": true,
+                             "--name": true, "--record-dir": true }
 var HELPER_PRIVATE_LIST = { "--keep": true }
 var HELPER_PRIVATE_ATTACHED = "--mpv-arg="
 

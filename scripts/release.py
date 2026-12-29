@@ -80,6 +80,7 @@ ALLOWLIST = (
     # guards each one Service.qml declares.
     'Service-pip.js',
     'Service-player.js',
+    'Service-record.js',
     'Service-rewind.js',
     'Service-sources.js',
     # D-REL-5: the model, as ES modules. Model.mjs re-exports the public names
@@ -107,6 +108,7 @@ ALLOWLIST = (
     'model/sources.mjs',
     'model/source-records.mjs',
     'model/form-edit.mjs',
+    'model/record.mjs',
     # D-REL-7: the helper, as a stub that shields and then compiles these
     # parts, in the order its HELPER_PARTS lists, into its own namespace
     # (scripts/split-helper.py cut them from the one-file helper when it

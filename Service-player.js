@@ -205,7 +205,12 @@
   // ladder completes even if this shell is killed one millisecond from now.
   // A user stop never notifies. Issued unconditionally: `player stop`
   // against nothing is a cheap no-op that also tidies a stale socket.
-  function stop() {
+  // Recording (J1011): `asked` true says the USER asked for this stop -- the
+  // guide's Stop, the bar's stop click, the IPC `stop` -- and adds `--asked`,
+  // so a recording it ends reads `player_stopped`, with no card. Every stop
+  // the service makes for itself (restartPlayer's two) passes false, and the
+  // recording reads `player_ended`, with the card.
+  function stop(asked) {
     // [2026-12-04, D-PLY-93 (lane-lookfix, V5): and at a stop, as at a play:
     // the card held for the re-read is told now, as it was before the hold.]
     if (root.timedOutCard !== null) {
@@ -327,7 +332,7 @@
     // has done its job and a reattach must not find it (PO-3 would then mark
     // a perfectly good channel red).
     root.noteSessionOutcome("stopped")
-    Quickshell.execDetached(Model.helperArgv(root.helperPath, Model.playerStopArgv(root.socketPath, root.playSeq)))
+    Quickshell.execDetached(Model.helperArgv(root.helperPath, Model.playerStopArgv(root.socketPath, root.playSeq, "", asked === true)))
   }
 
   // Health verdict: the player is unresponsive. `player restart --from term`
@@ -345,7 +350,7 @@
       // name. There is nothing here to relaunch it to: it ends, as a player
       // whose one relaunch is spent does.
       console.warn("omarchy-iptv: mpv unresponsive on another source's channel, stopping the player")
-      root.stop()
+      root.stop(false)
       return
     }
     var channel = root.channelIndex[root.nowPlaying.id]
@@ -355,7 +360,7 @@
       // and show idle, which is what the QML ladder did with
       // relaunchPending false (a quit exits 0, i.e. silently).
       console.warn("omarchy-iptv: mpv unresponsive again, stopping the player")
-      root.stop()
+      root.stop(false)
       return
     }
     if (playerProc.running) {
@@ -473,6 +478,9 @@
     var kind = root.controlKind
     root.controlKind = ""
     var status = Model.parseHelperStatus(text, kind)
+    // Recording (J1010): `status` and `play` carry the record as it read
+    // when the verb answered, ok or not; the one reader keeps it.
+    root.readRecord(status)
     // M3-02: a queued tracks request goes out once this handler is done,
     // whatever this reply was. Deferred rather than inline because the
     // branches below return early and some issue a control of their own.
@@ -606,7 +614,10 @@
       root.drainPendingPlay()
       return
     }
-    if (kind === "status") {
+    // Recording (J1022): the `status` the service's own record timer asks is
+    // a health reading too while the health tick's conditions hold, as the
+    // tick's own is; outside them it is read for its record alone (above).
+    if (kind === "status" || (kind === Model.RECORD_WATCH_KIND && Model.recordWatchStep(root.recordWatchContext()).health)) {
       var code = status.error ? String(status.error.code) : ""
       if (Model.statusHealthy(status)) {
         // A player observed ALIVE is the one edge on which an open picker
@@ -972,6 +983,9 @@
       return
     }
     var status = Model.parseHelperStatus(text, "player." + kind)
+    // Recording (J1010): `player start` and `restart` carry the record as it
+    // read when the verb answered, ok or not; the one reader keeps it.
+    root.readRecord(status)
     // D-PLY-71: this start went out before the user's last stop, which
     // withdrew its intent (issuePlayerSession recorded its seq; every reply
     // of a start or a restart is this one's, the slot running one verb).
@@ -1389,6 +1403,11 @@
 
   function applyProbe(text) {
     var probe = Model.parsePlayerProbe(text)
+    // Recording (J1010, J1022): a probe that answered carries the record
+    // beside the socket -- at a shell's start, the reattach to a recording
+    // that outlived the last shell. Read from the reply's own text, so a
+    // reply without the key keeps what is kept.
+    if (probe.valid) root.readRecord(text)
     // D-PLY-80: the other instance's last word (below), declared here.
     var word = null
     if (!probe.valid) {

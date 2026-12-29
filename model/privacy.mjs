@@ -28,6 +28,9 @@ import {
   CONTROL_RE, isAsciiAlnumCode, alikeRun, HOST_WITHHELD, runHostParts,
   validateSourceUrl
 } from "./sources.mjs"
+import {
+  recordCardText
+} from "./record.mjs"
 
 // D-REL-16. This part's build stamp: the version of the last cut that
 // changed it, written by build_stamps.py (dev branch) at the cut.
@@ -222,10 +225,17 @@ function playerStartArgv(socket, cacheDir, id, seq, scope, since, mpvArgs, owner
 // `from` picks the first rung: "" or "quit" starts at `quit` over IPC,
 // "term" skips straight to SIGTERM (the health verdict, where IPC is by
 // definition not answering), "kill" to SIGKILL.
-function playerStopArgv(socket, seq, from) {
+// Recording (J1011, J1035): `asked` true -- and only true -- adds `--asked`,
+// which says the USER asked for this stop, so a recording it ends reads
+// `player_stopped` with no card. The service passes it for the user's own
+// stop alone (the guide's Stop, the bar's stop click, the IPC `stop`); every
+// stop it makes for itself leaves it off, and the recording it ends reads
+// `player_ended`, with the card.
+function playerStopArgv(socket, seq, from, asked) {
   var argv = ["player", "stop", "--socket", str(socket), "--seq", seqArg(seq)]
   var rung = str(from)
   if (rung === "quit" || rung === "term" || rung === "kill") argv = argv.concat(["--from", rung])
+  if (asked === true) argv.push("--asked")
   return argv
 }
 
@@ -424,6 +434,14 @@ function notifyArgv(event, params, replaceId) {
     // is world-readable in /proc while it runs) a source's key.
     var kept = mergeConflictNotice(p.conflicts)
     if (kept) spec = { title: kept.title, body: kept.body, glyph: GLYPHS.alert, urgency: "normal", id: NOTIFY_IDS.mergeConflict }
+  } else if (event === "recordEnded") {
+    // Recording (M2-06, section 6, J1010): Model.recordCardText's title and
+    // body and nothing else -- the reason's sentence, the amounts and the
+    // two fixed lines. No channel name, no file name, no path: `params` is
+    // recordEndedNotice's, whose fields are fixed words and numbers. A word
+    // with no card (stopped, player_stopped, player_quit) sends none.
+    var ended = recordCardText(p)
+    if (ended) spec = { title: ended.title, body: ended.body, glyph: GLYPHS.record, urgency: "normal", id: NOTIFY_IDS.recordEnded }
   }
   if (!spec) return null
   var held = notifyReplaceId(replaceId)

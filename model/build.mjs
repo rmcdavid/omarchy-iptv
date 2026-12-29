@@ -50,6 +50,9 @@ import {
 import {
   BUILD_STAMP_FORM_EDIT
 } from "./form-edit.mjs"
+import {
+  BUILD_STAMP_RECORD
+} from "./record.mjs"
 var MAX_ROWS_DEFAULT = 200
 // Helper-side cap on channels.json (the helper's MAX_CHANNELS, S-07);
 // prepareChannels re-applies it so a hand-edited cache stays bounded too.
@@ -131,6 +134,7 @@ var BUILD_FILES = {
   "Model.mjs": "0.23.0",
   "Service-pip.js": "0.21.0",
   "Service-player.js": "0.22.0",
+  "Service-record.js": "0.23.0",
   "Service-rewind.js": "0.21.0",
   "Service-sources.js": "0.23.0",
   "model/text.mjs": "0.21.0",
@@ -149,7 +153,8 @@ var BUILD_FILES = {
   "model/view.mjs": "0.23.0",
   "model/sources.mjs": "0.23.0",
   "model/source-records.mjs": "0.23.0",
-  "model/form-edit.mjs": "0.23.0"
+  "model/form-edit.mjs": "0.23.0",
+  "model/record.mjs": "0.23.0"
 }
 
 // Both arguments are strings; anything unparseable answers false, because a
@@ -210,6 +215,7 @@ function modelBuildStamps() {
   out["model/sources.mjs"] = BUILD_STAMP_SOURCES
   out["model/source-records.mjs"] = BUILD_STAMP_SOURCE_RECORDS
   out["model/form-edit.mjs"] = BUILD_STAMP_FORM_EDIT
+  out["model/record.mjs"] = BUILD_STAMP_RECORD
   return out
 }
 
@@ -341,7 +347,10 @@ var GLYPHS = {
   pencil: "\udb80\udfeb",    // U+F03EB nf-md-pencil            edit action button
   closeCircle: "\udb80\udd59", // U+F0159 nf-md-close_circle    remove action button
   // Channel numbers (M2-03 4.6)
-  dialpad: "\udb81\ude1c"    // U+F061C nf-md-dialpad           number entry chip
+  dialpad: "\udb81\ude1c",   // U+F061C nf-md-dialpad           number entry chip
+  // Recording (M2-06, section 6): the bar's lead glyph while a recording is
+  // live, above paused, and the recordEnded card's.
+  record: "\udb81\udc4a"     // U+F044A nf-md-record            recording (bar lead glyph)
 }
 
 // Settings clamps (R2). `showChannelName` is `!== false`; strings are trimmed.
@@ -358,7 +367,12 @@ var SETTING_RANGES = {
   // 1366x768 display in both axes, and omarchy-hyprland-window-pop's
   // 1300x900 is taller than the screen.
   pipSizePercent: { def: 30, min: 15, max: 60 },
-  pipMargin: { def: 16, min: 0, max: 200 }
+  pipMargin: { def: 16, min: 0, max: 200 },
+  // Recording (M2-06, section 6): the two bounds a start hands the helper.
+  // settingsFrom reads them through Model.recordClamp, the helper's own
+  // clamp (record-amounts.json), which holds these same numbers.
+  recordMaxMinutes: { def: 240, min: 1, max: 1440 },
+  recordMaxGiB: { def: 20, min: 1, max: 1024 }
 }
 
 // Channel numbers (M2-03 1.2 / 9.1). A number is at most 5 major digits and
@@ -824,7 +838,12 @@ var NOTIFY_IDS = {
   // this machine could not be opened -- no audio device, the sound server
   // down (Model.deathReport card "outputFailed"). Its own id, because it
   // blames this machine and marks no channel.
-  outputFailed: 74023
+  outputFailed: 74023,
+  // Recording (M2-06, section 6, J1010): a recording ended and the user did
+  // not ask for it (Model.recordEndedNotice): one card per ended record,
+  // shown once for its token and then acknowledged. Its own id, because it
+  // names no channel and blames no stream.
+  recordEnded: 74024
 }
 
 // Long enough to cover a first-load failure and the user's reaction, short

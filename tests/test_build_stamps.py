@@ -3,7 +3,7 @@
 Rule 12: every case runs the shipping module -- its judge over the cases'
 small tree (tests/fixtures/build-stamps/cases.json, the same cases --check
 runs as its self-test), and its cut over a scratch git repository holding
-THIS tree's 26 runtime files, read through release.py's own runtime_files.
+THIS tree's 28 runtime files, read through release.py's own runtime_files.
 Rule 11: each decision of the guard was broken one at a time in a copy of
 the script and this suite went red for it; the mutants and the counts are
 in docs/QA-RESULTS.md, "D-REL-16: the build stamps and their guard".
@@ -74,7 +74,9 @@ class TheTree(unittest.TestCase):
         text = out.stdout.decode()
         self.assertEqual(0, out.returncode, text)
         n = len(build_stamps.load_cases()['cases'])
-        self.assertIn('build-stamps: check ok (26 runtime file(s), 26 stamp(s) read, 25 BUILD_FILES row(s); '
+        # Recording (M2-06): model/record.mjs (step m1) and Service-record.js
+        # (step m2) are runtime files 27 and 28.
+        self.assertIn('build-stamps: check ok (28 runtime file(s), 28 stamp(s) read, 27 BUILD_FILES row(s); '
                       'self-test %d of %d cases)' % (n, n), text)
 
 
@@ -210,7 +212,7 @@ class TheNames(unittest.TestCase):
 
 class TheCut(unittest.TestCase):
     """--cut and the cut's own check over a scratch repository holding this
-    tree's 26 runtime files and its manifest: REF is a commit there, and the
+    tree's 28 runtime files and its manifest: REF is a commit there, and the
     working tree is what a cut would commit."""
 
     def setUp(self):
@@ -275,15 +277,15 @@ class TheCut(unittest.TestCase):
                 del lines[at[rel]]
             write(os.path.join(self.dir, rel), '\n'.join(lines))
         found, _read, _at = build_stamps.judge(build_stamps.read_texts(self.dir, self.order), self.order)
-        self.assertEqual(sorted(['missing'] * 25 + ['table']), sorted(p.kind for p in found))
+        self.assertEqual(sorted(['missing'] * 27 + ['table']), sorted(p.kind for p in found))
 
-    def test_a_ref_without_stamps_restamps_all_26_and_a_second_cut_changes_nothing(self):
+    def test_a_ref_without_stamps_restamps_all_28_and_a_second_cut_changes_nothing(self):
         self.unstamped()
         self.commit_ref()
         for rel in self.order + ['manifest.json']:
             write(os.path.join(self.dir, rel), read(os.path.join(ROOT, rel)))
         self.bump('9.9.9')
-        self.assertEqual(25, len(build_stamps.cut_problems(self.dir, 'ref', '9.9.9', runtime=self.order)))
+        self.assertEqual(27, len(build_stamps.cut_problems(self.dir, 'ref', '9.9.9', runtime=self.order)))
         written = self.cut()
         self.assertEqual(self.order, written)
         self.assertEqual(dict((rel, '9.9.9') for rel in self.order), dict(self.stamps()))
