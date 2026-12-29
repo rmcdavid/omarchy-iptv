@@ -205,7 +205,9 @@ there, which is why the owner holds it.]**
 ## Branches: `dev` is the tree, `main` is the artifact
 
 You are on `dev`. Everything is here. `main` holds ONLY the install artifact:
-the files in `ALLOWLIST` in `scripts/release.py` (47 since
+the files in `ALLOWLIST` in `scripts/release.py` (50 since the recording
+build added `bin/helper/13-record.py`, `model/record.mjs` and
+`Service-record.js`, 2026-12-29, unreleased; 47 since
 D-REL-14's C4 added `Service-player.js` and `Service-pip.js`, 2026-11-24,
 released in 0.21.0; 45 since its C3 moved code into `Service-rewind.js` and
 `Service-sources.js`, 2026-11-23; 43 since D-SINK-102 added
@@ -269,7 +271,13 @@ Consequences you must respect:
   rule 6b) and record its count in `docs/QA-RESULTS.md` (the
   live arm is the only observer of the start-up window that D-SRC-15 lives
   in; `check.sh` runs just its 11-check preflight, and a README that
-  promises the live run is only true while this step is run), then
+  promises the live run is only true while this step is run); a cut that
+  changes a recording file (helper part 13, `model/record.mjs`,
+  `Service-record.js`, the stub player's dump answers) or follows a host
+  round also runs `scripts/dev-harness/record-scenario.sh live ... --modes
+  real,stub all` once, about 3 h 10 min, and records its count there, and
+  any other cut runs only the gate's `check-tree` of it (the lead's call
+  J1084 under the owner's standing authority of 2026-11-09), then
   `scripts/release.py build --gate-already-green` (which refuses while
   origin's `main` holds a commit the local `main` lacks, while the local
   `main` holds a merge commit origin's lacks, or while origin already has
@@ -445,7 +453,7 @@ Read these before changing anything; they outrank your instincts.
 | `docs/UX-SOURCES.md`, `docs/ARCHITECTURE-SOURCES.md` | The Sources feature. The rulings SR1-SR32 at the end of the architecture file override everything earlier |
 | `docs/PLAN-M2.md` | Current milestone plan, lane splits, risks, process rules |
 | `docs/ARCHITECTURE-PLAYER.md` | The detached player (M2-02). Section 12 is my rulings, section 13 is a binding amendment that withdraws part of section 9 |
-| `docs/ARCHITECTURE-RECORDING.md` | Recording the current channel (M2-06). The design the build works from: settled by the lead's calls J961 to J995 and measured on 2026-12-27, not built. Its lifecycle table and its bounds outrank the paper plan; two questions in its section 9 wait for the owner |
+| `docs/ARCHITECTURE-RECORDING.md` | Recording the current channel (M2-06). The design the build works from, kept level with it: settled by the lead's calls J961 to J1118 and measured on 2026-12-27 and by the rig. Built through the service (the helper, the rig, the model, `Service-record.js`); the guide, the bar and O8's pin not built. Its lifecycle table and its bounds outrank the paper plan; O7 and O8 in its section 9 are the owner's decisions of 2026-12-28, O8 not built |
 | `docs/SPIKE-QUICKSHELL-SOCKET.md` | Proof of how Quickshell's socket type really behaves. Read before writing socket code; a failed connect is permanent |
 | `docs/M2-03-CHANNEL-NUMBERS.md` | Channel numbers and numeric zap. Section 13 is my rulings CN1-CN14 |
 | `docs/ACCESSIBILITY-INVESTIGATION.md` | Why nothing the guide declares reaches a screen reader. Section 6 settles the cause with measurements; section 8 is what we change regardless; section 9 holds the upstream drafts; section 11 is why the bus shows a hidden item view's delegates (D-A11Y-13), read first when the bus shows something the guide does not |
@@ -2390,7 +2398,8 @@ The service is going the same way (D-REL-14; C3 merged into `dev` on
 2026-11-23 and C4 on 2026-11-24, released in 0.21.0): `Service.qml` keeps a one-line forwarder for each
 function moved into a code-behind, `Service-<domain>.js` imported as
 `Service<Domain>` (today `Service-player.js`, `Service-pip.js`,
-`Service-rewind.js` and `Service-sources.js`), and
+`Service-rewind.js`, `Service-sources.js` and, since the recording build,
+`Service-record.js`), and
 the body lives there. Edit a moved function in its code-behind, never its
 forwarder. Move more only with `scripts/split-service.py --cut`, which
 verifies the move byte for byte, never by hand; the gate's "service split
