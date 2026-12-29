@@ -737,7 +737,11 @@ class KeeperEndingsTest(unittest.TestCase):
         self.assertEqual(record["reason"], "channel_changed")
 
     def test_a_stop_that_a_new_entry_follows_inside_the_event_wait_is_a_changed_channel(self):
+        # Only a player launched `--idle=yes` is still there after its own
+        # `stop` for an entry to follow (J1081, K28: the helper's
+        # `--idle=once` player quits); the keeper's branch stays for one.
         def act(rig):
+            rig.lever("idle-yes")
             rig.lever("idle")
             rig.env.once("keeper:over", lambda: rig.env.once("wait", rig.load))
         _rig, record = self.ending(act)
@@ -2107,16 +2111,19 @@ class StatesToggleTest(unittest.TestCase):
         self.assertEqual(rig.record()["state"], "ending")
 
     def test_the_key_over_an_ending_record_starts_once_the_keeper_has_settled(self):
+        # An ending that leaves a player to start on (J1081: the helper's
+        # `--idle=once` player quits at its own `stop`, K28): a newly
+        # selected track ends the dump and the picture plays on.
         rig = Rig(self)
         rig.recording()
-        rig.lever("idle")
+        rig.lever("track")
         rig.env.party.run_until("keeper:ending-written")
         self.assertEqual(rig.record()["state"], "ending")
         old = token_of(rig)
         rig.play()                                                # the next channel is playing
         reply = helper.record_toggle(rig.args(), rig.env)
         self.assertEqual((reply["state"], reply["previous"]["reason"], reply["previous"]["token"]),
-                         ("recording", "player_idle", old))
+                         ("recording", "tracks_changed", old))
         self.assertNotEqual(token_of(rig), old)
 
 
@@ -2419,9 +2426,12 @@ class FinalSizeTest(unittest.TestCase):
             seen.update(state=rig.record()["state"], lock=lock is not None, shown=rig.env.keeper.client.sent)
             os.close(lock)
         rig.env.script["keeper:unlocked"] = unlocked
-        rig.lever("idle")
+        # An ending that leaves a picture for the line (J1081: the helper's
+        # `--idle=once` player quits at its own `stop`, K28): a newly
+        # selected track ends the dump and the picture plays on.
+        rig.lever("track")
         record = rig.finish()
-        self.assertEqual((seen["state"], seen["lock"], record["reason"]), ("ended", True, "player_idle"))
+        self.assertEqual((seen["state"], seen["lock"], record["reason"]), ("ended", True, "tracks_changed"))
         self.assertEqual(rig.env.keeper.client.sent, seen["shown"] + 1)    # the show-text came after
 
 

@@ -166,10 +166,12 @@ ending (K27 never produced it: every failure it made ended `eof`); a
 `demuxer-cache-state` value that is no object (K50 never saw one); the
 lines of a SIGTERM beyond the dump's `success` (the stub sends a quit's);
 and the word for a command or an event outside the surface table
-(`invalid parameter`). The `idle` ending is listed there too, and is
-WRONG: under `--idle=once` mpv quits after `end-file` `stop` (K28), where
-the stub stays idle; its correction is held back because keeper rows lean
-on it (step r2, BR2-2). Measured in step r2 (K46, K49, K50, K7, K14, K19)
+(`invalid parameter`). The `idle` ending is measured since J1081 (K28):
+under the `--idle=once` the helper launches mpv QUITS after `end-file`
+`stop`, every socket closed, and so does the stub; only under `--idle=yes`
+(the last `--idle` token of the stub's argv, or the `idle-yes` lever) does
+the player stay idle with its socket open. A bare `--idle` is read as
+mpv's yes (INFERRED from its option's form, not measured). Measured in step r2 (K46, K49, K50, K7, K14, K19)
 and moved to the fixture's transcripts: a stop with no dump running; a
 start that is not asynchronous, a relative name, an end that is a number
 and an extension other than `.ts` (all RUN on mpv, so the stub runs them
@@ -183,7 +185,9 @@ stub still sends `data: null`, which no reader of the helper's reads.
 Levers, by word: `Stub.lever()` in a test's own process, STUB_LEVERS (a
 comma list read at start) and STUB_CONTROL (a file read line by line
 while the stub runs) for a stub in a process of its own. `eof`, `error`,
-`idle`, `quit` and `kill` end the file or the player; `track` ends the
+`idle`, `quit` and `kill` end the file or the player (`idle` keeps the
+player only in the `idle-yes` mode; `idle-once`, the default, quits);
+`track` ends the
 dump as a newly selected track does; `write-fail`, `write-stall` and
 `write-resume` are the writer's faults, pulled either before the dump (a
 write that never starts, the stub's own) or while it runs (the measured
@@ -413,6 +417,7 @@ DUMP_BLOCK = 262144
 # load, at the stream's end and at a quit, on the connection that held a
 # dump and on two others).
 EVENTS_BEFORE_END = ("audio-reconfig", "video-reconfig")
+EVENTS_AFTER_IDLE = ("audio-reconfig", "video-reconfig", "idle")
 EVENTS_AFTER_START = ("audio-reconfig", "audio-reconfig", "file-loaded", "video-reconfig", "playback-restart")
 END_REASONS = ("eof", "stop", "quit", "error", "redirect", "unknown")
 # The table of every command and property name the helper sends
@@ -808,6 +813,22 @@ def stub_profiles():
     return out
 
 
+def idle_mode_stays(argv):
+    """Whether an argv leaves the player idle, socket open, after its
+    playlist ends: `--idle=yes` (or a bare `--idle`, mpv's yes) as the last
+    `--idle` token. `once`, `no` and no token at all quit (J1081)."""
+    stays = False
+    for arg in argv:
+        arg = str(arg)
+        if arg == "--idle":
+            stays = True
+        elif arg == "--no-idle":
+            stays = False
+        elif arg.startswith("--idle="):
+            stays = arg.split("=", 1)[1] == "yes"
+    return stays
+
+
 def _env_float(name, default):
     try:
         return float(os.environ.get(name, "") or default)
@@ -916,6 +937,12 @@ class Stub(object):
         self.values, self.from_cli = read_argv(
             (["--tls-verify=yes"] if tls_verify else []) + [str(a) for a in argv])
         self.profiles = stub_profiles()
+        # What an idle ending leaves (J1081): under the `--idle=once` the
+        # helper launches the player QUITS (measured, K28); only `--idle=yes`
+        # keeps it. The last `--idle` token on the argv decides, as mpv's
+        # last token wins; with none the stub stands for the helper's own
+        # player, which quits. The levers `idle-yes` and `idle-once` set it.
+        self.idle_stays = idle_mode_stays(argv)
         # Absent until something sets or loads them - mpv reports
         # "property unavailable" for these on an idle player, and the
         # stand-down decision reads exactly that difference.
@@ -1552,10 +1579,25 @@ class Stub(object):
                 self.file_turn(d, ended, word, 0)
                 self.leave(0)
             elif word == "idle":
-                # mpv's own `stop`: the file ends and nothing follows.
-                # Whether an `--idle=once` player then quits: not measured.
+                # mpv's own `stop`, or a cleared playlist: the file ends and
+                # nothing follows, and the `--idle=once` player the helper
+                # launches QUITS (measured, K28 and K49: the holder read the
+                # reconfig pair, its dump's `success` and `end-file` `stop`,
+                # then end of file).
+                # Under mpv's `--idle=yes` the player stays, idle, with its
+                # socket open (the rig's launcher `idle=yes`, K49's
+                # stop-to-idle): after `end-file` every client hears the
+                # reconfig pair again and an `idle` event, and `idle-active`
+                # reads true. The `idle-yes` mode.
                 d, ended = self.take_dump(), self.unload()
                 self.file_turn(d, ended, "stop", 0)
+                if not self.idle_stays:
+                    self.leave(0)
+                else:
+                    for name in EVENTS_AFTER_IDLE:
+                        self.emit({"event": name})
+            elif word in ("idle-yes", "idle-once"):
+                self.idle_stays = word == "idle-yes"
             elif word == "quit":
                 d, ended = self.take_dump(), self.unload()
                 self.file_turn(d, ended, "quit", 0)
@@ -2897,9 +2939,9 @@ def self_test():
             "a-stop-with-no-dump-running", "a-write-that-blocks", "a-write-that-fails", "an-end-other-than-no",
             "an-extension-other-than-ts", "the-cache-state-read-that-errors", "the-entry-id-is-new-at-every-load",
             "the-entry-id-of-an-idle-player", "the-first-load-of-an-idle-player", "the-holder-closes",
-            "the-loaders-own-lines-at-a-load", "the-streams-end-ends-the-dump",
+            "the-idle-ending", "the-idle-ending-under-idle-yes", "the-loaders-own-lines-at-a-load", "the-streams-end-ends-the-dump",
             "the-tracks-set-to-auto-before-a-load"]
-        UNMEASURED = ["the-cache-state-that-is-no-object", "the-error-ending", "the-idle-ending"]
+        UNMEASURED = ["the-cache-state-that-is-no-object", "the-error-ending"]
 
         def section(self):
             with open(self.FIXTURE, encoding="ascii") as handle:
@@ -2927,14 +2969,38 @@ def self_test():
             # Every transcript, by name: one that left the fixture would
             # otherwise leave the replay green and shorter.
             self.assertEqual(sorted(row["name"] for row in section["transcripts"]), self.MEASURED)
-            self.assertEqual(self.replay_all(section["transcripts"]), 266)
+            self.assertEqual(self.replay_all(section["transcripts"]), 291)
 
         def test_the_stubs_own_answers_say_they_are_unmeasured_and_replay(self):
             section = self.section()
             self.assertEqual(sorted(row["name"] for row in section["unmeasured"]), self.UNMEASURED)
             for row in section["unmeasured"]:
                 self.assertTrue(row["what"].strip() and row["stub"].strip(), row["name"])
-            self.assertEqual(self.replay_all(section["unmeasured"]), 28)
+            self.assertEqual(self.replay_all(section["unmeasured"]), 15)
+
+        def test_the_last_idle_token_decides_whether_the_idle_ending_quits(self):
+            # J1081: the helper launches `--idle=once`, and mpv QUITS after
+            # its own `stop` (K28); `--idle=yes` keeps it (K49). The last
+            # token wins, as for every mpv option.
+            cases = ((["--idle=once"], False), (["--idle=yes"], True), (["--idle=yes", "--idle=once"], False),
+                     (["--idle=once", "--idle=yes"], True), (["--idle"], True), (["--idle=yes", "--no-idle"], False),
+                     (["--idle=no"], False), ([], False))
+            for argv, stays in cases:
+                stub = Stub("/nonexistent/stub.sock", clock=self.clock, argv=argv)
+                self.assertIs(stub.idle_stays, stays, argv)
+                stub.dispatch({"command": ["loadfile", "http://127.0.0.1:9/a.m3u8", "replace"], "request_id": 1})
+                self.clock.tick(5.0)
+                held = FakeConn()
+                stub.conns.append(held)
+                self.assertTrue(stub.lever("idle"))
+                self.assertIs(held.closed, not stays, argv)
+                events = [line.get("event") for line in held.take()]
+                self.assertEqual(events[-1], "idle" if stays else "end-file", argv)
+            stub = Stub("/nonexistent/stub.sock", clock=self.clock, argv=["--idle=once"])
+            self.assertTrue(stub.lever("idle-yes"))
+            self.assertIs(stub.idle_stays, True)
+            self.assertTrue(stub.lever("idle-once"))
+            self.assertIs(stub.idle_stays, False)
 
         def test_both_replies_are_written_before_the_file_is_let_go(self):
             # Measured: the stop's reply after 0.3 ms, the dump's own after

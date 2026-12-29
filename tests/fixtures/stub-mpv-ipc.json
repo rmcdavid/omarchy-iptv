@@ -9654,6 +9654,193 @@
      }
     ],
     "evidence": "Real player, K19: workflow-scripts/recording/build/r/evidence/K19-real-1228-124427-753-2-transcript.log."
+   },
+   {
+    "name": "the-idle-ending",
+    "what": "mpv's own `stop`, or a cleared playlist, under the `--idle=once` the helper launches: the reconfig pair, the dump's `success`, `end-file` `stop`, and the player quits: every socket closes (K28).",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "lever": "idle"
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       },
+       {
+        "event": "end-file",
+        "reason": "stop",
+        "playlist_entry_id": 1
+       }
+      ]
+     },
+     {
+      "closed": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "tail"
+      ]
+     }
+    ],
+    "evidence": "Real player, K28: workflow-scripts/recording/build/r/evidence/K28-real-1228-125011-216-2-transcript.log."
+   },
+   {
+    "name": "the-idle-ending-under-idle-yes",
+    "what": "mpv's own `stop` under `--idle=yes` (the rig's launcher `idle=yes`; the stub's `idle-yes` lever): the reconfig pair, the dump's `success`, `end-file` `stop`, then the reconfig pair again and an `idle` event; the player stays, its socket open, and `idle-active` reads true. The lines after `end-file` and `idle-active` are K49's stop-to-idle (no dump ran there); the dump's `success` before `end-file` is K28's order.",
+    "steps": [
+     {
+      "lever": "idle-yes"
+     },
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "open",
+       "blocks"
+      ]
+     },
+     {
+      "lever": "idle"
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       },
+       {
+        "event": "end-file",
+        "reason": "stop",
+        "playlist_entry_id": 1
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "idle"
+       }
+      ]
+     },
+     {
+      "closed": "keeper",
+      "is": false
+     },
+     {
+      "file": "a.ts",
+      "is": [
+       "released",
+       "tail"
+      ]
+     },
+     {
+      "send": "keeper",
+      "id": 4,
+      "command": [
+       "get_property",
+       "idle-active"
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 4,
+        "error": "success",
+        "data": true
+       }
+      ]
+     }
+    ],
+    "evidence": "Real player, K49 (stop-to-idle) and K28: workflow-scripts/recording/build/r/evidence/K49-real-1228-120727-393-2-transcript.log and K28-real-1228-125011-216-2-transcript.log."
    }
   ],
   "unmeasured": [
@@ -9731,103 +9918,6 @@
       "is": [
        "released",
        "tail"
-      ]
-     }
-    ]
-   },
-   {
-    "name": "the-idle-ending",
-    "what": "mpv's own `stop`: the file ends and no entry follows (K28). Never produced in the spike.",
-    "stub": "The dump's `success`, `end-file` with reason `stop`, no `start-file`; the player is idle and its socket stays open. K28 (step r2) measured otherwise under the `--idle=once` the helper launches: another client's `stop`, or `playlist-clear` and `playlist-remove current`, gave the holder the reconfig pair, its dump's `success` and `end-file` `stop`, and then the player QUIT and every socket closed (workflow-scripts/recording/build/r/evidence/K28-real-1228-125011-216-2-transcript.log). The correction is held back: three keeper rows lean on this answer (step r2's BR2-2).",
-    "steps": [
-     {
-      "setup": "playing"
-     },
-     {
-      "send": "keeper",
-      "id": 2,
-      "command": [
-       "dump-cache",
-       "18.0",
-       "no",
-       "@DIR@/a.ts"
-      ],
-      "async": true
-     },
-     {
-      "quiet": "keeper"
-     },
-     {
-      "file": "a.ts",
-      "is": [
-       "exists",
-       "open"
-      ]
-     },
-     {
-      "advance": 6.0
-     },
-     {
-      "quiet": "keeper"
-     },
-     {
-      "file": "a.ts",
-      "is": [
-       "open",
-       "blocks"
-      ]
-     },
-     {
-      "lever": "idle"
-     },
-     {
-      "expect": "keeper",
-      "lines": [
-       {
-        "event": "audio-reconfig"
-       },
-       {
-        "event": "video-reconfig"
-       },
-       {
-        "request_id": 2,
-        "error": "success",
-        "data": null
-       },
-       {
-        "event": "end-file",
-        "reason": "stop",
-        "playlist_entry_id": 1
-       }
-      ]
-     },
-     {
-      "closed": "keeper",
-      "is": false
-     },
-     {
-      "file": "a.ts",
-      "is": [
-       "released",
-       "tail"
-      ]
-     },
-     {
-      "send": "keeper",
-      "id": 4,
-      "command": [
-       "get_property",
-       "idle-active"
-      ]
-     },
-     {
-      "expect": "keeper",
-      "lines": [
-       {
-        "request_id": 4,
-        "error": "success",
-        "data": true
-       }
       ]
      }
     ]
