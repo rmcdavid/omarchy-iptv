@@ -2,7 +2,10 @@
 recordings base it is handed, the leak search's needles, and the readings
 step h2c added (J1083): whether a picture is past the range J1073 starts
 in, whether a kept file's name lost its channel part (J1076), and the long
-folder K1 records into (J1075). The rig itself
+folder K1 records into (J1075); and step sh2's (J1110): the row tables held
+to a literal list (CR-4), the live edge a run must prove (CR-3), a held
+verb's cache answers (J1106), the keeper's ticks (J1107), the evidence
+made private (CR-11) and the base bound itself, never the real home (CR-10). The rig itself
 starts players and is run by scripts/dev-harness/record-scenario.sh, never
 by unittest discovery."""
 import importlib.util
@@ -182,6 +185,152 @@ class LongFolderTest(unittest.TestCase):
     def test_a_base_longer_than_the_size_is_refused(self):
         with self.assertRaises(ValueError):
             rig.long_folder_path("/" + "b" * 50, 20)
+
+
+class RowTableTest(unittest.TestCase):
+    """CR-4: check-tree holds the row tables to a literal list."""
+
+    def test_the_rigs_own_tables_are_whole(self):
+        self.assertEqual(rig.row_table_problems(rig.ROWS, rig.ROW_FUNCS), [])
+        self.assertEqual(len(rig.ROWS), 55)
+
+    def test_a_row_dropped_from_both_tables_is_named(self):
+        rows = tuple(r for r in rig.ROWS if r != "K51")
+        funcs = {k: v for k, v in rig.ROW_FUNCS.items() if k != "K51"}
+        self.assertEqual(rig.row_table_problems(rows, funcs), ["row K51 is owed and not in ROWS"])
+
+    def test_a_row_without_its_function_or_a_function_without_its_row_is_named(self):
+        funcs = {k: v for k, v in rig.ROW_FUNCS.items() if k != "K7"}
+        self.assertIn("no function for row K7", rig.row_table_problems(rig.ROWS, funcs))
+        rows = tuple(r for r in rig.ROWS if r != "K7")
+        self.assertIn("a function for row K7, which ROWS does not name",
+                      rig.row_table_problems(rows, rig.ROW_FUNCS))
+
+    def test_a_row_twice_or_one_not_owed_is_named(self):
+        problems = rig.row_table_problems(rig.ROWS + ("K3", "K52"), dict(rig.ROW_FUNCS, K52=None))
+        self.assertIn("row K3 named twice", problems)
+        self.assertIn("row K52 is not one the rig owes", problems)
+
+    def test_a_k_number_neither_owed_nor_merged_is_named(self):
+        expected = tuple(r for r in rig.EXPECTED_ROWS if r != "K20")
+        problems = rig.row_table_problems(expected, {r: None for r in expected}, expected)
+        self.assertEqual(problems, ["K20 has no row and is not merged into one"])
+        problems = rig.row_table_problems(expected, {r: None for r in expected}, expected, {"K20": "K99",
+                                                                                            **rig.K_MERGED})
+        self.assertEqual(problems, ["K20 is merged into K99, which is not owed"])
+
+
+class LastRangeTest(unittest.TestCase):
+    """CR-3: past_last_range, the live edge a run must prove."""
+
+    def test_past_every_range_end(self):
+        self.assertIs(rig.past_last_range({"time-pos": 11.2187, "ranges": [(0.0, 11.1387)]}), True)
+        self.assertIs(rig.past_last_range({"time-pos": 83.04, "ranges": [(6.0, 81.96), (0.0, 3.0)]}), True)
+
+    def test_inside_or_at_a_range_end_or_before_a_later_range_is_not(self):
+        self.assertIs(rig.past_last_range({"time-pos": 10.0, "ranges": [(0.0, 11.0)]}), False)
+        self.assertIs(rig.past_last_range({"time-pos": 11.0, "ranges": [(0.0, 11.0)]}), False)
+        self.assertIs(rig.past_last_range({"time-pos": 20.0, "ranges": [(0.0, 11.0), (30.0, 40.0)]}), False)
+
+    def test_nothing_to_judge(self):
+        self.assertIsNone(rig.past_last_range({"time-pos": None, "ranges": [(0.0, 1.0)]}))
+        self.assertIsNone(rig.past_last_range({"time-pos": 5.0, "ranges": []}))
+        self.assertIsNone(rig.past_last_range({"time-pos": 5.0, "ranges": [(0.0, None)]}))
+
+
+class CacheAnswersTest(unittest.TestCase):
+    """J1106's K38 case: the answers to a held verb's own cache reads."""
+
+    def test_only_the_cache_reads_answers_in_order(self):
+        notes = [(1.0, 'SEND {"command": ["get_property", "time-pos"], "request_id": 4}'),
+                 (1.1, 'SEND {"command": ["get_property", "demuxer-cache-state"], "request_id": 5}'),
+                 (1.2, 'RECV {"request_id":4,"error":"success","data":1.5} | '
+                       '{"request_id":5,"error":"property unavailable"}'),
+                 (1.3, 'RECV {"event":"start-file","playlist_entry_id":5}'),
+                 (1.4, 'SEND {"command": ["get_property", "demuxer-cache-state"], "request_id": 7}'),
+                 (1.5, 'RECV {"data":{"seekable-ranges":[]},"request_id":7,"error":"success"}'),
+                 (None, "keeper.run returned 0")]
+        self.assertEqual(rig.cache_answers(notes), ["property unavailable", "success"])
+
+    def test_an_answer_read_twice_counts_once_and_garbage_is_skipped(self):
+        notes = [(1.0, 'SEND {"command": ["get_property", "demuxer-cache-state"], "request_id": 2}'),
+                 (1.1, 'RECV {"request_id":2,"error":"success"} | {"request_id":2,"error":"success"} | {not json')]
+        self.assertEqual(rig.cache_answers(notes), ["success"])
+
+
+class TickRowsTest(unittest.TestCase):
+    def test_one_row_a_tick_the_first_sample_after_it(self):
+        samples = [{"t": 0.0, "tick": None}, {"t": 1.0, "tick": 10.0, "underrun": False, "cache_end": 5.0, "rate": 9,
+                                              "noData": None, "state": "recording", "size": 1},
+                   {"t": 2.0, "tick": 10.0, "underrun": True},
+                   {"t": 6.0, "tick": 15.0, "underrun": True, "cache_end": 5.0, "rate": 9, "noData": False,
+                    "state": "recording", "size": 2}]
+        self.assertEqual(rig.tick_rows(samples), [(1.0, False, 5.0, 9, None, "recording", 1),
+                                                  (6.0, True, 5.0, 9, False, "recording", 2)])
+
+
+class PrivateEvidenceTest(unittest.TestCase):
+    """CR-11 and CR-10: the evidence is 0600 from its creation, in a folder
+    no other account can enter; the base is bound itself; the real home."""
+
+    def setUp(self):
+        self.top = tempfile.mkdtemp(prefix="rig-ev-")
+        self.mask = os.umask(0o022)
+
+    def tearDown(self):
+        os.umask(self.mask)
+        shutil.rmtree(self.top)
+
+    def test_a_new_file_is_0600_under_umask_022(self):
+        path = rig.private_file(os.path.join(self.top, "out.json"))
+        self.assertEqual(oct(os.stat(path).st_mode & 0o777), "0o600")
+
+    def test_an_existing_open_file_is_made_0600_and_empty(self):
+        path = os.path.join(self.top, "old.json")
+        with open(path, "w") as fh:
+            fh.write("x")
+        os.chmod(path, 0o644)
+        rig.private_file(path)
+        self.assertEqual((oct(os.stat(path).st_mode & 0o777), os.path.getsize(path)), ("0o600", 0))
+
+    def test_a_link_is_refused(self):
+        target = os.path.join(self.top, "t")
+        link = os.path.join(self.top, "l")
+        os.symlink(target, link)
+        with self.assertRaises(OSError):
+            rig.private_file(link)
+        self.assertFalse(os.path.exists(target))
+
+    def test_the_evidence_folder_must_be_closed_to_others(self):
+        folder = os.path.join(self.top, "ev")
+        self.assertIn("does not exist", rig.evidence_refusal(folder))
+        os.mkdir(folder, 0o700)
+        self.assertEqual(rig.evidence_refusal(folder), "")
+        os.chmod(folder, 0o755)
+        self.assertIn("open to other accounts", rig.evidence_refusal(folder))
+        os.chmod(folder, 0o710)
+        self.assertIn("open to other accounts", rig.evidence_refusal(folder))
+        link = os.path.join(self.top, "evl")
+        os.symlink(folder, link)
+        self.assertIn("not a plain folder", rig.evidence_refusal(link))
+
+    def test_the_base_itself_is_bound_never_its_parent(self):
+        a = type("A", (), {"tree": "/t", "rec_dir": "/x/y/recbase", "media": "/m", "evidence": "/e"})()
+        argv = rig.bwrap_argv(a, ["true"])
+        at = argv.index("/x/y/recbase")
+        self.assertEqual(argv[at - 1:at + 2], ["--bind", "/x/y/recbase", "/rr/recbase"])
+        self.assertNotIn("/x/y", argv)
+        self.assertEqual(rig.rec_mount_of("/x/y/recbase/"), "/rr/recbase")
+
+    def test_the_real_home_is_asked_before_home(self):
+        self.assertEqual(rig.homes_of({"HOME": "/s/home", "OMARCHY_IPTV_HARNESS_REAL_HOME": "/home/u"}),
+                         ["/home/u", "/s/home"])
+        self.assertEqual(rig.homes_of({}), [])
+        base = os.path.join(self.top, "u")
+        rig.rec_dir_make(base)
+        refusals = [rig.rec_dir_refusal(helper, base, h, disk)
+                    for h in rig.homes_of({"HOME": os.path.join(self.top, "s"), "OMARCHY_IPTV_HARNESS_REAL_HOME": base})]
+        self.assertIn("home folder", refusals[0])
 
 
 if __name__ == "__main__":

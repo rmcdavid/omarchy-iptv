@@ -71,6 +71,26 @@ refused dump reads `channel_changed` (J1077); K1 also records into a
 folder at RECORD_DIR_BYTES (J1075); K28 reads the player's quit (J1081);
 K44's stub half uses the stub's `drop-buffers` lever.
 
+Step sh2 of the settle round (fix3; J1102 to J1110): check-tree holds the
+rows to a literal list, K1 to K51 but the two merged entries, HOLD and the
+N rows, so a row dropped from both tables is red (CR-4), and a missing part
+of the rig is red whatever a missing tool says (CR-13); every live-edge
+start is judged as one only when the picture read before it was past the
+last range's end, and reads NOT REACHED otherwise, and K25 seeks to the
+live edge before each such run (CR-3); K3's environments and ffprobe tags
+count only when read, K43 reads its pin and its verb's own lines, K47 its
+intent write, and k51_once keeps a run whose load was never written apart
+(CR-6); the recordings base itself is bound, never its parent, and is never
+the real home (CR-10); every evidence file is made 0600 before it is
+written, into a folder no other account can enter (CR-11). K38's two
+`sent` cases keep the channel's name and hold only the old channel (J1102)
+and K38 gains a start inside a zap's load (J1106); K51 expects the rename
+and only the new channel; K19 gains the audio switched off past the stall
+bound, `tracks_changed` (J1105); K27, K29 and K33 expect the no-data mark
+no earlier than RECORD_NO_DATA_MARK_S (J1107); and K29 records, at the real
+player, the keeper's ticks at the live edge of an HLS channel of 10 s
+segments (media T10), noted whichever way it reads (J1107).
+
 SUBCOMMANDS
   check-tree         the gate's preflight: no player, no namespace entered
                      for long, nothing left behind (record-scenario.sh)
@@ -149,6 +169,10 @@ CHANNELS = {
     # Step r3: a low-bitrate audio-only channel (K20, K33), from media AU.
     "hls-audio": ("38 HLS audio", BASE + "/live/%s/%s/kanal7768/index.m3u8" % (USER, PASSWORD),
                   "/live/%s/%s/kanal7768/" % (USER, PASSWORD), "hls", False),
+    # J1107 (fix3's measurement): an HLS channel of 10 s segments, from media
+    # T10, read at its live edge, where mpv reads nothing between segments.
+    "hls-ten": ("39 HLS ten", BASE + "/live/%s/%s/kanal7769/index.m3u8" % (USER, PASSWORD),
+                "/live/%s/%s/kanal7769/" % (USER, PASSWORD), "hls", False),
     "hls-dead": ("37 HLS dead", BASE + "/live/%s/%s/kanal7767/index.m3u8" % (USER, PASSWORD),
                  "/live/%s/%s/kanal7767/" % (USER, PASSWORD), "hls", False),
 }
@@ -156,6 +180,11 @@ CHANNELS = {
 B_KEYS = (CHANNELS["hls-b"][2], CHANNELS["ts-b"][2])
 DEAD_KEYS = (CHANNELS["hls-dead"][2],)
 AUDIO_KEYS = (CHANNELS["hls-audio"][2],)
+T10_KEYS = (CHANNELS["hls-ten"][2],)
+MEDIA_T10 = "t10"        # the 10 s segment media's folder, under the media folder
+MEDIA_T10_SECONDS = 240  # 24 segments of 10 s, served in a loop
+SEG_T10 = 10.0           # seconds a segment of media T10
+START_T10 = 3            # its segment being produced when the server starts
 MEDIA_AUDIO = "au"         # the audio-only media's folder, under the media folder
 MEDIA_AUDIO_SECONDS = 900  # 450 segments of 48 kbit/s AAC, served in a loop
 MEDIA_B = "b"          # media B's folder, under the media folder
@@ -175,6 +204,16 @@ ROWS = ("K1", "K2", "K3", "K4", "K6", "K8", "K9", "K10", "K13", "K15", "K16", "K
         # step r3: the rows nobody had observed, first half
         "K5", "K11", "K12", "K20", "K21", "K22", "K23", "K26", "K29", "K30", "K31", "K33",
         "K34", "K35", "K36", "K37", "K38", "K39", "K40", "K41", "K42", "K43", "K44", "K45", "K47", "K48")
+# CR-4 (J1110): the rows the rig owes, written out literally, so that a row
+# dropped from BOTH tables above and below is red at check-tree: K1 to K51
+# of docs/ARCHITECTURE-RECORDING.md 10.5 (K24 and K32 are table entries that
+# now read "now K38's" and "now K42's" and have no row of their own), the
+# hold (HOLD) and what the stub cannot show (N1, N2, N4, N5, N6; N3 is K19's).
+K_MERGED = {"K24": "K38", "K32": "K42"}
+EXPECTED_ROWS = ("K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10", "K11", "K12", "K13", "K14", "K15",
+                 "K16", "K17", "K18", "K19", "K20", "K21", "K22", "K23", "K25", "K26", "K27", "K28", "K29", "K30",
+                 "K31", "K33", "K34", "K35", "K36", "K37", "K38", "K39", "K40", "K41", "K42", "K43", "K44", "K45",
+                 "K46", "K47", "K48", "K49", "K50", "K51", "HOLD", "N1", "N2", "N4", "N5", "N6")
 # The names a namespace or root built here must see; check-tree asks each.
 TOOLS = ("mpv", "ffmpeg", "ffprobe", "gdb", "unshare", "bwrap", "ip", "prlimit", "python3")
 MARK = ".made-by-record-rig"
@@ -242,6 +281,25 @@ def rec_dir_refusal(helper, base, home, kind_of=mount_type):
     return ""
 
 
+def evidence_refusal(folder):
+    """'' when the rig may write its evidence (transcripts, ffprobe's
+    output, the server's log, all holding the synthetic logins) into
+    `folder`, else why not: an existing plain folder of this account that
+    no other account can enter, as qa_transcript_start asks of its own
+    (CR-11)."""
+    try:
+        st = os.lstat(folder)
+    except OSError:
+        return "the evidence folder does not exist"
+    if not stat.S_ISDIR(st.st_mode):
+        return "the evidence folder is not a plain folder"
+    if st.st_uid != os.getuid():
+        return "the evidence folder is not this account's"
+    if st.st_mode & 0o077:
+        return "the evidence folder is open to other accounts (mode %o): make it 0700" % stat.S_IMODE(st.st_mode)
+    return ""
+
+
 def rec_dir_make(base):
     if not os.path.isdir(base):
         os.mkdir(base, 0o700)
@@ -258,6 +316,12 @@ def media_ready(media):
 def media_b_ready(media):
     folder = os.path.join(media, MEDIA_B)
     return os.path.isfile(os.path.join(folder, "table.json")) and len(glob.glob(os.path.join(folder, "sgmt*.ts"))) >= 50
+
+
+def media_t10_ready(media):
+    folder = os.path.join(media, MEDIA_T10)
+    return os.path.isfile(os.path.join(folder, "table.json")) and \
+        len(glob.glob(os.path.join(folder, "sgmt*.ts"))) >= MEDIA_T10_SECONDS // int(SEG_T10)
 
 
 def media_audio_ready(media):
@@ -284,7 +348,7 @@ def gen_audio(media, seconds, say, env):
     return done.returncode == 0 and bool(segs)
 
 
-def gen_media(media, seconds, say, env, picture="testsrc2", tones=(440,)):
+def gen_media(media, seconds, say, env, picture="testsrc2", tones=(440,), seg=2):
     """The fixture media, once: about 4 Mbit/s H.264 with AAC in 2 s MPEG-TS
     segments, a keyframe every 2 s, and the table of its video packets
     (pts, size, crc32) that finds a recorded file's first frame by content.
@@ -302,7 +366,7 @@ def gen_media(media, seconds, say, env, picture="testsrc2", tones=(440,)):
            "-vf", "noise=alls=12:allf=t", "-c:v", "libx264", "-preset", "ultrafast", "-b:v", "3700k",
            "-minrate", "3700k", "-maxrate", "3700k", "-bufsize", "3700k",
            "-x264-params", "nal-hrd=cbr:keyint=50:min-keyint=50:scenecut=0", "-pix_fmt", "yuv420p",
-           "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-t", str(seconds), "-f", "hls", "-hls_time", "2",
+           "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-t", str(seconds), "-f", "hls", "-hls_time", str(seg),
            "-hls_list_size", "0", "-hls_flags", "independent_segments",
            "-hls_segment_filename", os.path.join(media, "sgmt%05d.ts"), os.path.join(media, "index.m3u8")]
     t = time.monotonic()
@@ -328,10 +392,24 @@ def gen_media(media, seconds, say, env, picture="testsrc2", tones=(440,)):
     return bool(rows)
 
 
+def private_file(path):
+    """CR-11 (J1110): `path` made, or emptied, 0600 BEFORE anything writes
+    it (a link refused), so an evidence file is never readable by others,
+    not even for the moment between an open and a chmod. ffprobe's `-o`
+    opens an existing file with O_TRUNC and keeps its mode. -> the path."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    try:
+        os.fchmod(fd, 0o600)
+    finally:
+        os.close(fd)
+    return path
+
+
 def ffprobe(args, out, env, timeout=300.0):
     """ffprobe under gdb, with no core: (how it ended, its output text). A
     file cut by a kill is what crashes a parser, and a crash under gdb
-    makes no core and no journal entry."""
+    makes no core and no journal entry. `out` is made 0600 first (CR-11)."""
+    private_file(out)
     argv = ["prlimit", "--core=0", "gdb", "-q", "-batch", "-ex", "handle all nopass", "-ex", "run", "-ex", "kill",
             "--args", "ffprobe", "-hide_banner", "-v", "error"] + list(args) + ["-o", out]
     done = run(argv, timeout=timeout, env=env)
@@ -370,8 +448,7 @@ class Fixture:
         self.lock = threading.Lock()
         self.requests = []
         self.connections = 0
-        self.logfh = open(logpath, "w")
-        os.chmod(logpath, 0o600)
+        self.logfh = open(private_file(logpath), "w")
         fixture = self
 
         class Server(http.server.ThreadingHTTPServer):
@@ -388,10 +465,20 @@ class Fixture:
         self.httpd.fx = self
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
 
-    def cur(self):
+    def cur(self, key=""):
+        if key in T10_KEYS:
+            return int((time.monotonic() - self.t0) / SEG_T10) + START_T10
         return int((time.monotonic() - self.t0) / SEG) + START
 
+    @staticmethod
+    def seg_seconds(key):
+        return SEG_T10 if key in T10_KEYS else SEG
+
     def segs_of(self, key):
+        if key in T10_KEYS:
+            if getattr(self, "segs_t10", None) is None:
+                self.segs_t10 = sorted(glob.glob(os.path.join(self.dir, MEDIA_T10, "sgmt*.ts")))
+            return self.segs_t10
         if key in AUDIO_KEYS:
             if getattr(self, "segs_au", None) is None:
                 self.segs_au = sorted(glob.glob(os.path.join(self.dir, MEDIA_AUDIO, "sgmt*.ts")))
@@ -428,13 +515,13 @@ class Fixture:
         with self.lock:
             if word:
                 self.levers[key] = word
-                self.stalled_at[key] = self.cur() - 1
+                self.stalled_at[key] = self.cur(key) - 1
             else:
                 self.levers.pop(key, None)
 
     def end(self, key):
         with self.lock:
-            self.ended.setdefault(key, self.cur() - 1)
+            self.ended.setdefault(key, self.cur(key) - 1)
             return self.ended[key]
 
     def record(self, handler, status):
@@ -508,15 +595,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def media_playlist(self, key):
         fx = self.server.fx
-        last = fx.ended.get(key, fx.cur() - 1)
+        last = fx.ended.get(key, fx.cur(key) - 1)
         if fx.levers.get(key) == "stall":
             last = fx.stalled_at.get(key, last)
         first = max(0, last - WINDOW + 1)
-        out = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:2", "#EXT-X-MEDIA-SEQUENCE:%d" % first]
+        seg = fx.seg_seconds(key)
+        out = ["#EXTM3U", "#EXT-X-VERSION:3", "#EXT-X-TARGETDURATION:%d" % seg, "#EXT-X-MEDIA-SEQUENCE:%d" % first]
         for i in range(first, last + 1):
             if i and i % len(fx.segs_of(key)) == 0:
                 out.append("#EXT-X-DISCONTINUITY")
-            out += ["#EXTINF:2.000,", "sgmt%05d.ts" % i]
+            out += ["#EXTINF:%.3f," % seg, "sgmt%05d.ts" % i]
         if key in fx.ended:
             out.append("#EXT-X-ENDLIST")
         return "\n".join(out) + "\n"
@@ -922,6 +1010,12 @@ class Session:
         self.results[key] = value
         self.log("NOTE", **{key: value})
 
+    def not_reached(self, label, why):
+        """A check this run could not reach: neither PASS nor FAIL (a check
+        that confirms nothing is no check), counted in the row's results."""
+        self.say("NOT REACHED %s %s: %s -- %s" % (self.row, self.mode, label, why))
+        self.results.setdefault("not_reached", []).append(label)
+
     # -- the helper, as the service runs it
     def env(self, extra=None, path_first=""):
         path = "/usr/bin:/bin"
@@ -1171,7 +1265,7 @@ class Session:
 
     def decode_errors(self, path, tag):
         """ffprobe's error lines over the whole file's video, decoded."""
-        out = self.evidence("ffprobe-%s-decode.txt" % tag)
+        out = private_file(self.evidence("ffprobe-%s-decode.txt" % tag))
         argv = ["prlimit", "--core=0", "gdb", "-q", "-batch", "-ex", "handle all nopass", "-ex", "run", "-ex", "kill",
                 "--args", "ffprobe", "-hide_banner", "-v", "error", "-select_streams", "v:0", "-show_frames",
                 "-show_entries", "frame=pts_time", "-of", "csv", "-o", out, path]
@@ -1257,6 +1351,9 @@ class Rig:
             if not media_b_ready(self.media):
                 gen_media(os.path.join(self.media, MEDIA_B), MEDIA_B_SECONDS, S.say,
                           {"PATH": "/usr/bin", "LANG": "C.UTF-8", "HOME": self.home}, "testsrc", (660, 880))
+            if not media_t10_ready(self.media):
+                gen_media(os.path.join(self.media, MEDIA_T10), MEDIA_T10_SECONDS, S.say,
+                          {"PATH": "/usr/bin", "LANG": "C.UTF-8", "HOME": self.home}, seg=int(SEG_T10))
             self.fx = Fixture(self.media, os.path.join(self.evid, "server-%s.jsonl" % S.stamp))
             self.parse(S)
         return self.fx
@@ -1716,6 +1813,17 @@ def past_range_end(st):
     return True
 
 
+def past_last_range(st):
+    """CR-3 (J1110): whether the picture read in `st` was at the live edge
+    the way J1073 changed: past the END of the last range, every range
+    ending before it. None when the state holds no number or no range."""
+    pos = st.get("time-pos")
+    ends = [r[1] for r in st.get("ranges") or [] if len(r) == 2 and all(isinstance(x, (int, float)) for x in r)]
+    if not isinstance(pos, (int, float)) or not ends:
+        return None
+    return pos > max(ends)
+
+
 def row_K3(rig, S):
     """K3: no login anywhere, on a file of every scheme: the command lines
     and environments of every process of the helper's (the keeper's and the
@@ -1749,13 +1857,26 @@ def row_K3(rig, S):
         # checks and no no_range at the keeper's own reading. Whether the
         # picture read before the start was past its range's end (the case
         # J1073 changed) is noted, so a run that never met the edge says so.
-        S.note("%s_past_range_end_before_start" % name, past_range_end(before))
+        edge = past_last_range(before)
+        S.note("%s_past_range_end_before_start" % name, edge)
         settled = wait_state(S, ("recording", "ended"), 10) or {}
-        S.check("%s: not refused at the live edge (no cannot_record, no no_range)" % name,
-                rcode(reply) != "cannot_record" and (reply.get("record") or {}).get("detail") != "no_range"
-                and settled.get("detail") != "no_range",
-                "code %s, detail %s, settled %s/%s" % (rcode(reply), (reply.get("record") or {}).get("detail"),
-                                                       settled.get("state"), settled.get("detail")))
+        refused_ok = (rcode(reply) != "cannot_record" and (reply.get("record") or {}).get("detail") != "no_range"
+                      and settled.get("detail") != "no_range")
+        detail = "code %s, detail %s, settled %s/%s; picture %s, last range's end %s" % (
+            rcode(reply), (reply.get("record") or {}).get("detail"), settled.get("state"), settled.get("detail"),
+            before.get("time-pos"), max([r[1] for r in before.get("ranges") or [] if isinstance(r[1], (int, float))],
+                                        default=None))
+        # CR-3: the live-edge claim is judged only where the picture read
+        # before the start was past the last range's end; elsewhere the
+        # start is still held to not being refused, under its own label,
+        # and the live-edge claim reads NOT REACHED.
+        if edge:
+            S.check("%s: not refused at the live edge, the picture past the last range's end (no cannot_record, "
+                    "no no_range)" % name, refused_ok, detail)
+        else:
+            S.check("%s: not refused inside a range (no cannot_record, no no_range)" % name, refused_ok, detail)
+            S.not_reached("%s: a start at the live edge" % name, "the picture read before the start was not past the "
+                          "last range's end (%s)" % detail)
         path = recorded_path(S, base, reply)
         for _ in range(16):
             time.sleep(0.5)
@@ -1768,7 +1889,8 @@ def row_K3(rig, S):
                 except OSError:
                     pass
             records.append(text)
-        envs = rig.outer_environ([S.pid("keeper"), S.pid("relay"), S.pid("player")])
+        env_pids = {"keeper": S.pid("keeper"), "relay": S.pid("relay"), "player": S.pid("player")}
+        envs = rig.outer_environ(list(env_pids.values()))
         replies.append(S.status())
         stop = S.rec_stop()
         replies.append(stop)
@@ -1790,11 +1912,22 @@ def row_K3(rig, S):
         S.check("%s: a file was recorded" % name, size > 0, "%d bytes" % size)
         S.check("%s: no needle on any command line of the helper's processes (%d)" % (name, len(mine)), not cmd_hits,
                 str(cmd_hits))
-        S.check("%s: no needle in the keeper's, relay's or player's environment" % name, not env_hits, str(env_hits))
+        # CR-6: an environment counts as read only when its process was
+        # found and the reader returned its text; an error or an absent
+        # pid is no reading, so the needle check cannot pass on nothing.
+        unread = sorted(who for who, pid in env_pids.items()
+                        if not pid or not isinstance(envs.get(pid), str) or "=" not in envs.get(pid, ""))
+        S.check("%s: the keeper's, relay's and player's environments were read" % name, not unread,
+                "unread: %s" % unread)
+        S.check("%s: no needle in the keeper's, relay's or player's environment" % name, not unread and not env_hits,
+                str(env_hits))
         S.check("%s: no login or place in the record or intent file" % name, not rec_hits, str(rec_hits))
         S.check("%s: no login or place in any reply" % name, not reply_hits, str(reply_hits))
         S.check("%s: no needle in the recorded bytes" % name, not byte_hits, str(list(byte_hits)))
-        S.check("%s: no needle in ffprobe's tags" % name, not info.get("tag_hits"), str(info.get("tag_hits")))
+        # CR-6: ffprobe's tags are judged only when ffprobe opened the file.
+        S.check("%s: no needle in ffprobe's tags (ffprobe opened the file)" % name,
+                bool(info.get("opens")) and not info.get("tag_hits"),
+                "opens %s, ffprobe %s, hits %s" % (info.get("opens"), info.get("ffprobe"), info.get("tag_hits")))
         clean_base(S, base)
     met = sorted(n for n in K3_CHANNELS if S.results.get("%s_past_range_end_before_start" % n))
     S.note("live_edge_met", met if met else "NOT REACHED in this run: no picture read before a start was past its "
@@ -2291,6 +2424,13 @@ def row_K25(rig, S):
     edge_met = []
     for n in range(3):
         for where in ("live edge", "range start"):
+            if where == "live edge":
+                # CR-3: every live-edge run first seeks to the live edge, the
+                # move that put the picture past the range's end in the
+                # third run of every earlier K25 (the first two read 1 to 5 s
+                # inside the range).
+                S.helper_run(["player", "seek", "--socket", S.sock, "--live"])
+                time.sleep(2)
             c = S.conn("k25", quiet=True)
             if where == "range start":
                 st = S.cache_state(c)
@@ -2307,6 +2447,7 @@ def row_K25(rig, S):
             stop = S.rec_stop()
             size = os.path.getsize(path) if path and os.path.exists(path) else -1
             S.note("helper %s run %d" % (where, n + 1), {"picture": st, "past_range_end": past_range_end(st),
+                                                         "past_last_range": past_last_range(st),
                                                          "state": rec.get("state"), "size": size,
                                                          "reason": (stop.get("record") or {}).get("reason"),
                                                          "detail": (stop.get("record") or {}).get("detail")})
@@ -2315,12 +2456,20 @@ def row_K25(rig, S):
             if where == "live edge":
                 # J1073, J1083: the start at the live edge is never refused
                 # (BR1-2 refused it whenever the picture was past the range).
-                S.check("helper, live edge, run %d: not refused at the live edge (no cannot_record, no no_range)"
-                        % (n + 1), rcode(reply) != "cannot_record" and rec.get("detail") != "no_range"
-                        and (stop.get("record") or {}).get("detail") != "no_range",
-                        "code %s, detail %s" % (rcode(reply), rec.get("detail")))
-                if past_range_end(st):
+                # CR-3: judged as the live edge only where the picture read
+                # before the start was past the last range's end; any other
+                # run reads NOT REACHED for it.
+                if past_last_range(st):
+                    S.check("helper, live edge, run %d: not refused at the live edge, the picture %.2f s past the "
+                            "last range's end (no cannot_record, no no_range)" % (
+                                n + 1, st["time-pos"] - max(r[1] for r in st["ranges"])),
+                            rcode(reply) != "cannot_record" and rec.get("detail") != "no_range"
+                            and (stop.get("record") or {}).get("detail") != "no_range",
+                            "code %s, detail %s" % (rcode(reply), rec.get("detail")))
                     edge_met.append(n + 1)
+                else:
+                    S.not_reached("helper, live edge, run %d" % (n + 1), "the picture read before the start was not "
+                                  "past the last range's end: %s" % st)
             clean_base(S, base)
             if where == "range start":
                 S.helper_run(["player", "seek", "--socket", S.sock, "--live"])
@@ -2687,8 +2836,7 @@ def k51_once(rig, S, kind, A, B, delay, n, base):
         loaded.update(bare_load(rig, S, B, on_write))
     th = threading.Thread(target=loader, daemon=True)
     th.start()
-    if not written.wait(10):
-        row["result"] = "the load was never written"
+    never_written = not written.wait(10)
     if delay:
         time.sleep(delay / 1000.0)
     t_go = let_go(ctl)
@@ -2719,7 +2867,8 @@ def k51_once(rig, S, kind, A, B, delay, n, base):
         "old_name_left": bool(row.get("name_before")) and row.get("name_before") != rec.get("file")
         and os.path.lexists(os.path.join(base, "omarchy-iptv", row["name_before"])),
     })
-    row["result"] = "ran"
+    # CR-6: a run whose load was never written did not run the case.
+    row["result"] = "the load was never written" if never_written else "ran"
     listener.close()
     if loaded.get("client"):
         loaded["client"].close()
@@ -2789,6 +2938,15 @@ def row_K51(rig, S):
                         else "the stub's bytes carry no channel", "bad": bad})
     S.check("every kept file lost its channel part (renamed, IPTV <date> <time>[ (n)].ts, no renameFailed, "
             "the old name gone): %d kept" % len(kept), not bad, str(bad))
+    # J1102: in K51 the new entry's start-file reaches the keeper while its
+    # dump's reply is owed, so the dump holds the new channel: every kept
+    # (renamed) file holds only media B's packets.
+    if S.mode == "real":
+        if kept:
+            S.check("every kept file holds only the new channel's packets (J1102)",
+                    held["a_only"] == 0 and held["both"] == 0 and held["neither"] == 0, str(held))
+        else:
+            S.not_reached("the kept files' content", "no run kept a file")
     clean_base(S, base)
 
 
@@ -3396,7 +3554,8 @@ def row_K19(rig, S):
     S.check("the raw cases ran", True)
     # helper: a newly selected track
     hb = rig.base("k19rec")
-    for case in ("newly-selected", "zap-on-chosen"):
+    h = rig.helper_mod
+    for case in ("newly-selected", "zap-on-chosen", "audio-off"):
         S.player_stop()
         S.gone(5)
         if not S.play("ts-b", settle=10):
@@ -3411,6 +3570,30 @@ def row_K19(rig, S):
             o.close()
             continue
         time.sleep(4)
+        if case == "audio-off":
+            # J1105 (BH2b-2): the audio switched off while it records holds
+            # the dump (no byte more) while the cache's end moves; at the
+            # stall's bound the keeper reads `aid` once, and `no` ends
+            # `tracks_changed` ("The tracks changed."), the file kept.
+            path = os.path.join(hb, "omarchy-iptv", (S.record_file() or {}).get("file") or "x")
+            t = time.monotonic()
+            o.ask(["set_property", "aid", "no"])
+            seen = follow(S, path, h.RECORD_STALL_MIN_S + 120, 1.0, True)
+            took = round(time.monotonic() - t, 1)
+            rec = S.record_file() or {}
+            size = size_of(path)
+            S.note("helper-" + case, {"record": {k: rec.get(k) for k in ("state", "reason", "detail", "bytes")},
+                                      "seconds": took, "size": size, "seen": seen[::5],
+                                      "card": h.record_card_sentence(rec.get("reason"), rec.get("detail"))})
+            S.say("  K19 helper audio-off: %s after %.1f s, file %d bytes" % (rec.get("reason"), took, size))
+            S.check("helper audio-off: tracks_changed past the stall bound (%d s)" % h.RECORD_STALL_MIN_S,
+                    rec.get("reason") == "tracks_changed" and took >= h.RECORD_STALL_MIN_S,
+                    "%s at %.1f s" % (rec.get("reason"), took))
+            S.check("helper audio-off: the file is kept with its bytes", size > 0, "%d bytes" % size)
+            o.close()
+            ack(S)
+            clean_base(S, hb)
+            continue
         if case == "newly-selected":
             o.ask(["set_property", "aid", 2])
         else:
@@ -3494,6 +3677,11 @@ def row_K27(rig, S):
         if expect == "no_data":
             S.check("%s %s: the record shows no data before it ends (J1078)" % (name, lever), nodata_at is not None,
                     str(nodata_at))
+            # J1107: the mark only once no data has lasted
+            # RECORD_NO_DATA_MARK_S, counted from the lever.
+            S.check("%s %s: the mark no earlier than %d s into the stall (J1107)" % (
+                name, lever, h.RECORD_NO_DATA_MARK_S), nodata_at is not None and nodata_at >= h.RECORD_NO_DATA_MARK_S,
+                str(nodata_at))
             S.check("%s %s: no_data at the bound (%d s) or later" % (name, lever, h.RECORD_NO_DATA_S),
                     rec.get("reason") == "no_data" and took >= h.RECORD_NO_DATA_S,
                     "%s at %.1f s" % (rec.get("reason"), took))
@@ -4677,6 +4865,8 @@ def row_K29(rig, S):
         S.say("  K29 %s: %s after %.1f s (noData mark at %s s); end-file %s" % (
             name, rec2.get("reason"), took, nodata_at, ended))
         S.check("%s: the record shows no data before it ends" % name, nodata_at is not None, str(nodata_at))
+        S.check("%s: the mark no earlier than %d s into the stall (J1107)" % (name, h.RECORD_NO_DATA_MARK_S),
+                nodata_at is not None and nodata_at >= h.RECORD_NO_DATA_MARK_S, str(nodata_at))
         # J1078, J1083: no_data at the bound; or, where mpv ends the file
         # first (raw MPEG-TS: its own `end-file` `eof` at about 60 s, r3),
         # `stream_ended` with that `end-file` seen before the bound.
@@ -4688,6 +4878,80 @@ def row_K29(rig, S):
         listener.close()
         ack(S)
         clean_base(S, base)
+    k29_ten_second_edge(rig, S)
+
+
+def tick_rows(samples):
+    """The keeper's ticks out of one-second samples: one row a tick (the
+    first sample after the record's `tickMono` changed), as
+    (seconds, underrun, cache-end, rate, noData, state, size)."""
+    out, last = [], None
+    for row in samples:
+        tick = row.get("tick")
+        if tick is None or tick == last:
+            continue
+        last = tick
+        out.append((row["t"], row.get("underrun"), row.get("cache_end"), row.get("rate"), row.get("noData"),
+                    row.get("state"), row.get("size")))
+    return out
+
+
+def k29_ten_second_edge(rig, S):
+    """J1107's measurement (fix3): an HLS channel of 10 s segments, the
+    player put at its live edge by `player seek --live`, then 120 s of the
+    keeper's ticks while it records: at each tick mpv's `underrun`, the
+    cache's end and the rate, and whether the no-data mark was ever set.
+    OBSERVED whichever way it reads: noted, not judged. Real player only:
+    the stub has no segments."""
+    h = rig.helper_mod
+    if S.mode == "stub":
+        return S.not_reached("ten-second live edge", "the stub serves no segments")
+    base = rig.base("k29t")
+    S.player_stop()
+    S.gone(5)
+    if not S.play("hls-ten", settle=20):
+        return S.check("ten-second segments: the channel plays", False)
+    S.helper_run(["player", "seek", "--socket", S.sock, "--live"])
+    time.sleep(3)
+    cs = S.conn("k29t-cache", quiet=True)
+    before = S.cache_state(cs)
+    rec, path, reply = rec_go(S, "hls-ten", base)
+    if not S.check("ten-second segments: it records", rec.get("state") == "recording", str(short(rec))):
+        cs.close()
+        return clean_base(S, base)
+    samples = []
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < 120 + h.RECORD_TICK_S:
+        st = cs.get("demuxer-cache-state")
+        st = st if isinstance(st, dict) else {}
+        r = S.record_file() or {}
+        tick = r.get("tickMono")
+        samples.append({"t": round(time.monotonic() - t0, 1), "tick": round(tick, 3) if isinstance(tick, (int, float))
+                        else None, "underrun": st.get("underrun"), "cache_end": st.get("cache-end"),
+                        "rate": st.get("raw-input-rate"), "time_pos": cs.get("time-pos"), "noData": r.get("noData"),
+                        "state": r.get("state"), "reason": r.get("reason"), "size": size_of(path)})
+        if r.get("state") == "ended":
+            break
+        time.sleep(1.0)
+    cs.close()
+    stop = S.rec_stop()
+    ticks = tick_rows(samples)
+    marked = [row["t"] for row in samples if row.get("noData")]
+    S.note("ten-second-live-edge", {"picture_before": before, "past_last_range": past_last_range(before),
+                                    "ticks": ticks, "samples": samples, "mark_set_at_s": marked[:20],
+                                    "ended": [row.get("reason") for row in samples if row.get("state") == "ended"][:1],
+                                    "stop": short(view_of(stop))})
+    S.say("  K29 ten-second live edge: %d ticks over %.0f s; picture past the last range before the start: %s; "
+          "underrun at %d of %d ticks; the mark %s; stop %s" % (
+              len(ticks), samples[-1]["t"] if samples else 0, past_last_range(before),
+              sum(1 for t in ticks if t[1]), len(ticks), "set at %s s" % marked[:5] if marked else "never set",
+              view_of(stop).get("reason")))
+    for t in ticks:
+        S.say("    tick %6.1f s: underrun %s, cache-end %s, rate %s, noData %s, %s, %s bytes" % t)
+    S.check("ten-second segments: 120 s of the keeper's ticks were read", len(ticks) >= 120 // h.RECORD_TICK_S - 1,
+            "%d ticks" % len(ticks))
+    ack(S)
+    clean_base(S, base)
 
 
 # -- K30: a same-channel reload
@@ -4881,6 +5145,8 @@ def row_K33(rig, S):
             nodata_at = next((r[0] for r in seen if r[4]), None)
             S.check("nodata-first: the record shows no data before it ends (J1078)", nodata_at is not None,
                     str(nodata_at))
+            S.check("nodata-first: the mark no earlier than %d s (J1107)" % h.RECORD_NO_DATA_MARK_S,
+                    nodata_at is not None and nodata_at >= h.RECORD_NO_DATA_MARK_S, str(nodata_at))
             S.check("nodata-first: no_data at 120 s or later", rec2.get("reason") == "no_data" and took >= 120,
                     "%s at %.1f s" % (rec2.get("reason"), took))
             S.check("nodata-first: the file removed when empty, kept with its bytes otherwise",
@@ -5477,11 +5743,12 @@ def row_K38(rig, S):
         if rec.get("state") != "ended":
             rec = ended_record(S, 20) or (view_of(stop_reply) if stop_reply else {})
         time.sleep(0.5)
-        # J1076: a file kept after the entry changed across the dump loses
-        # its channel part, and the record follows the new name; read the
-        # file by the name the record ends with. Whether the sent-bare case
-        # should be renamed (its file holds only the old channel on mpv) is
-        # the lead's question (BH2a-1): noted here, not judged.
+        # J1102: a file loses its channel part only when the new entry's
+        # start-file reached the keeper while its dump's reply was owed. In
+        # the two `sent` cases the dump runs first and the load ends it (its
+        # reply comes before the start-file, K7's holder): the NAME is kept
+        # and the file holds only the old channel's packets. Read the file
+        # by the name the record ends with, whatever it is.
         if rec.get("file") and rec.get("file") != file_name:
             path = os.path.join(rbase, "omarchy-iptv", rec["file"])
         S.note(case + " name", {"before": file_name, "after": rec.get("file"),
@@ -5500,9 +5767,114 @@ def row_K38(rig, S):
             S.check("%s: after the dump: a file with bytes kept and named, or none" % case, bool(kept_ok), str(facts)[:300])
             if facts.get("video_b") and facts["video_b"][0]:
                 S.check("%s: a file holding the other channel carries the card" % case, bool(card_of(h, rec)))
+            if facts.get("exists") and facts.get("size", 0) > 0:
+                S.check("%s: the kept file keeps its channel's name (J1102)" % case,
+                        rec.get("file") == file_name and not bare_record_name(rec.get("file")),
+                        "%s -> %s" % (file_name, rec.get("file")))
+                if S.mode == "real":
+                    S.check("%s: the kept file holds only the old channel's packets (J1102)" % case,
+                            (facts.get("video_a") or [0])[0] > 0 and not (facts.get("video_b") or [0])[0]
+                            and not (facts.get("video_unknown") or [0])[0], str(facts.get("order")))
+            else:
+                S.not_reached("%s: the kept file's name and content" % case, "no file with bytes was kept (%s)"
+                              % str(facts)[:200])
         if want == "stopped":
             S.check("%s: no card" % case, not card_of(h, rec))
         finish_case(S, rbase, ctl)
+    k38_start_in_load(rig, S, rbase)
+
+
+def cache_answers(notes):
+    """The answers, in order, to every `get_property demuxer-cache-state` a
+    held verb sent, read from its own socket's lines (LoggedSock's SEND and
+    RECV notes, as read_notes gives them): each answer's error word."""
+    asked, out = {}, []
+    for _t, text in notes:
+        if text.startswith("SEND "):
+            try:
+                msg = json.loads(text[5:])
+            except ValueError:
+                continue
+            if isinstance(msg, dict) and msg.get("command") == ["get_property", "demuxer-cache-state"]:
+                asked[msg.get("request_id")] = True
+        elif text.startswith("RECV "):
+            for part in text[5:].split(" | "):
+                try:
+                    msg = json.loads(part)
+                except ValueError:
+                    continue
+                if isinstance(msg, dict) and "event" not in msg and asked.pop(msg.get("request_id"), False):
+                    out.append(msg.get("error"))
+    return out
+
+
+def k38_start_in_load(rig, S, rbase):
+    """K38, a start inside a zap's load (J1106, BH2b-1): the start verb held
+    before its checks, the service's zap (`play` with `--since`, which
+    writes the stash) of the channel, and the start let go the moment the
+    stash names the new entry. A cache state still opening answers
+    `property unavailable` (about 25 ms on mpv, K50); the start asks again
+    inside RECORD_CHECKS_S and records. Reached when at least one of the
+    start's own cache reads answered unavailable (its socket's lines);
+    past the bound it would refuse `not_playing` with no playback position,
+    `cannot_record` with one."""
+    h = rig.helper_mod
+    case = "start-in-load"
+    if not ensure_playing(S):
+        return S.check("%s: the channel plays" % case, False)
+    ctl, proc = held_job(rig, S, "hls-b", rbase, start_hold="start:locked", start_fifo=True)
+    if not S.check("%s: the start held before its checks" % case, held_reached(ctl, proc, 25, "held-start")):
+        let_go(ctl, "go-start.fifo")
+        finish_held(S, proc)
+        return finish_case(S, rbase, ctl)
+    look = S.conn("k38-look", quiet=True)
+    zap = {}
+    th = threading.Thread(target=lambda: zap.update(reply=S.helper_run(
+        ["play", "--socket", S.sock], ["--id", S.ids["hls-b"], "--cache-dir", S.cache,
+                                       "--since", str(int(time.time()))])[1]), daemon=True)
+    t0 = time.monotonic()
+    th.start()
+    stash, t_go = None, None
+    while time.monotonic() - t0 < 15:
+        stash = look.get(h.USER_DATA_STASH, 2.0)
+        if isinstance(stash, dict) and stash.get("id") == S.ids["hls-b"] and isinstance(stash.get("entryId"), int):
+            t_go = let_go(ctl, "go-start.fifo")
+            break
+        time.sleep(0.001)
+    if t_go is None:
+        let_go(ctl, "go-start.fifo")
+    reply = finish_held(S, proc)
+    th.join(30)
+    look.close()
+    answers = cache_answers(read_notes(ctl, "start.out"))
+    rec = wait_state(S, ("recording", "ended"), 10) or {}
+    path = os.path.join(rbase, "omarchy-iptv", rec.get("file") or "") if rec.get("file") else ""
+    time.sleep(3)
+    stop = S.rec_stop() if rec.get("state") == "recording" else {}
+    size = size_of(path) if path else -1
+    unavailable = sum(1 for a in answers if a == "property unavailable")
+    S.note(case, {"go_after_zap_s": round(t_go - t0, 3) if t_go else None,
+                  "zap": {k: (zap.get("reply") or {}).get(k) for k in ("ok", "entryId")},
+                  "start_reply": {"ok": reply.get("ok"), "state": reply.get("state"), "code": rcode(reply)},
+                  "cache_answers": answers, "record": short(rec), "stop": short(view_of(stop)) if stop else None,
+                  "size": size})
+    S.say("  K38 %s: the start's cache reads %s; reply %s/%s; stop %s; %d bytes" % (
+        case, answers, reply.get("ok"), rcode(reply) or reply.get("state"), view_of(stop).get("reason") if stop
+        else None, size))
+    if unavailable:
+        if answers and answers[-1] == "success":
+            S.check("%s: inside the load (%d unavailable reads), the start asks again and records (J1106)" % (
+                case, unavailable), reply.get("ok") is True and rec.get("state") == "recording" and size > 0
+                and view_of(stop).get("reason") == "stopped", "%s %s, %d bytes" % (rcode(reply), short(rec), size))
+        else:
+            S.check("%s: still opening at the bound: not_playing or cannot_record (J1106)" % case,
+                    rcode(reply) in ("not_playing", "cannot_record"), str(rcode(reply)))
+    else:
+        S.check("%s: the start after the zap records" % case, reply.get("ok") is True
+                and rec.get("state") == "recording" and size > 0, "%s %s" % (rcode(reply), short(rec)))
+        S.not_reached("%s: a start inside the load" % case, "none of the start's cache reads answered "
+                      "unavailable: %s" % answers)
+    finish_case(S, rbase, ctl)
 
 
 # -- K39: the key during a settle (J1009, J1020)
@@ -5923,13 +6295,18 @@ def row_K43(rig, S):
             came = ended_record(S, h.RECORD_TICK_S + 3) or {}
             go_file(ctl, "go-start")
             verb = finish_held(S, proc)
+            kills = [x for _t, x in read_notes(ctl, "start.out") if x.startswith("pidfd_kill")]
             S.note(case, {"pinned": reached, "record": short(came), "verb": {"ok": verb.get("ok"), "code": rcode(verb),
                                                                              "record": short(view_of(verb))},
-                          "keeper_after": proc_state(pid)})
+                          "verb_kills": kills, "keeper_after": proc_state(pid)})
+            # CR-6: the J1043 window is the hold at stop:pinned; a run that
+            # never reached it proves nothing about the window.
+            S.check("came-back: the stop verb was held at its pin (J1043's window)", bool(reached))
             S.check("came-back: the keeper continued and obeyed the intent (not killed: stopped)",
                     came.get("reason") == "stopped", str(came.get("reason")))
-            S.check("came-back: the verb sent no signal and prints it", view_of(verb).get("reason") == "stopped",
-                    str(short(view_of(verb))))
+            S.check("came-back: the verb sent no signal (no pidfd_kill on its own lines) and prints stopped",
+                    not kills and view_of(verb).get("reason") == "stopped",
+                    "kills %s, %s" % (kills, short(view_of(verb))))
         finish_case(S, rbase, ctl)
     S.note("blocked-in-fs", "NOT REACHED: no uninterruptible file-system wait the rig can make without root")
 
@@ -6210,9 +6587,12 @@ def row_K47(rig, S):
             stop = S.rec_stop()
             S.note("recording", {"wrote": wrote, "stop": short(view_of(stop)), "acked": stop.get("acked"),
                                  "intents_after": [os.path.basename(x) for x in intents(S)], "card": card_of(h, view_of(stop))})
+            S.check("recording: the rig's intent was written (the stand-in for the lost stop)", wrote == "written",
+                    str(wrote))
             S.check("recording: keeper_lost, with the card", view_of(stop).get("reason") == "keeper_lost"
                     and bool(card_of(h, view_of(stop))), str(short(view_of(stop))))
-            S.check("recording: the settler removed the intent", not intents(S), str(intents(S)))
+            S.check("recording: the settler removed the intent", wrote == "written" and not intents(S),
+                    "%s, %s" % (wrote, intents(S)))
         finish_case(S, rbase)
 
 
@@ -6522,6 +6902,19 @@ REC_MOUNT = "/rr"
 ROOT_LINKS = (("usr/lib", "/lib"), ("usr/lib", "/lib64"), ("usr/bin", "/bin"), ("usr/bin", "/sbin"))
 
 
+def rec_mount_of(rec_dir):
+    """Where the recordings base is bound inside the rig's root."""
+    return os.path.join(REC_MOUNT, os.path.basename(os.path.normpath(rec_dir)))
+
+
+def homes_of(environ):
+    """CR-10: the folders the recordings base must not be. The real home
+    first: record-scenario.sh moves HOME to its scratch (qa_harness_home)
+    before the rig starts and keeps the real one in
+    OMARCHY_IPTV_HARNESS_REAL_HOME; HOME is asked too."""
+    return [h for h in (environ.get("OMARCHY_IPTV_HARNESS_REAL_HOME", ""), environ.get("HOME", "")) if h]
+
+
 def bwrap_argv(a, inner):
     # --cap-drop ALL: bwrap run as the namespace's root keeps every capability
     # unless told otherwise, and a rig with CAP_SYS_PTRACE reads what the same
@@ -6532,11 +6925,14 @@ def bwrap_argv(a, inner):
     for target, link in ROOT_LINKS:
         argv += ["--symlink", target, link]
     argv += ["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--ro-bind", a.tree, a.tree]
-    # The recordings base's parent is bound at a SHORT path: the keeper reads
-    # its hand-over line, which names the file's path and the folder, up to
-    # RECORD_INTENT_BYTES, and a base under the scratch's own long path makes
-    # every start end start_failed, no_keeper (BR1-1).
-    argv += ["--bind", a.rec_dir_parent, REC_MOUNT]
+    # The recordings base is bound at a SHORT path: the keeper reads its
+    # hand-over line, which names the file's path and the folder, up to
+    # RECORD_INTENT_BYTES, and a base under the scratch's own long path made
+    # every start end start_failed, no_keeper (BR1-1). The base ITSELF is
+    # bound, under /rr, which bwrap makes in its own tmpfs root (0 0755): its
+    # parent was bound until CR-10 (J1110), which put a whole folder of the
+    # user's (the media's, or a home) writable in the root.
+    argv += ["--bind", a.rec_dir, rec_mount_of(a.rec_dir)]
     for path in (a.media, a.evidence):
         argv += ["--bind", path, path]
     argv += ["--setenv", "HOME", "/tmp/h", "--setenv", "PATH", "/usr/bin", "--chdir", "/", "--"]
@@ -6660,6 +7056,42 @@ def stage_inner(a, rows, modes):
 
 # -------------------------------------------------------------- check-tree
 
+def row_table_problems(rows, funcs, expected=EXPECTED_ROWS, merged=K_MERGED):
+    """CR-4: what is wrong with the row tables, one line each. Every row
+    named has its function; the rows are exactly EXPECTED_ROWS, none
+    twice; the K numbers run from K1 to K51 with only K_MERGED's missing,
+    each merged into a row that is there."""
+    out = []
+    for row in rows:
+        if row not in funcs:
+            out.append("no function for row " + row)
+    for row in funcs:
+        if row not in rows:
+            out.append("a function for row %s, which ROWS does not name" % row)
+    seen = set()
+    for row in rows:
+        if row in seen:
+            out.append("row %s named twice" % row)
+        seen.add(row)
+    for row in expected:
+        if row not in seen:
+            out.append("row %s is owed and not in ROWS" % row)
+    for row in rows:
+        if row not in expected:
+            out.append("row %s is not one the rig owes" % row)
+    numbers = set(range(1, 52))
+    named = {int(r[1:]) for r in expected if r.startswith("K") and r[1:].isdigit()}
+    for n in sorted(numbers - named):
+        k = "K%d" % n
+        if k not in merged:
+            out.append("%s has no row and is not merged into one" % k)
+        elif merged[k] not in expected:
+            out.append("%s is merged into %s, which is not owed" % (k, merged[k]))
+    for n in sorted(named - numbers):
+        out.append("K%d is past K51" % n)
+    return out
+
+
 def check_tree(a):
     """The preflight: no player. The rig's parts are whole, the fixtures can
     be generated (an ffmpeg encoder and segmenter present, asked for their
@@ -6678,10 +7110,15 @@ def check_tree(a):
                 fails.append("the helper has no " + name)
     except Exception as exc:  # noqa: BLE001
         fails.append("the helper does not load: %r" % exc)
-    for row in ROWS:
-        if row not in ROW_FUNCS:
-            fails.append("no function for row " + row)
+    fails += row_table_problems(ROWS, ROW_FUNCS)
     missing = [t for t in TOOLS if not shutil.which(t)]
+    if missing and fails:
+        # CR-13: a part of the rig that is missing, or a row table that is
+        # wrong, is red whatever the machine lacks: a tool's skip never
+        # hides it.
+        for line in fails:
+            print("FAIL check-tree: " + line, flush=True)
+        return 1
     if missing:
         print("SKIP check-tree: missing tools: " + " ".join(missing), flush=True)
         return SKIP
@@ -6697,7 +7134,7 @@ def check_tree(a):
     probe = tempfile.mkdtemp(prefix="record-rig-")
     try:
         done = run(["unshare", "-rn"] + bwrap_argv(argparse.Namespace(
-            tree=REPO, rec_dir_parent=probe, media=probe, evidence=probe), ["/usr/bin/true"]), timeout=30)
+            tree=REPO, rec_dir=probe, media=probe, evidence=probe), ["/usr/bin/true"]), timeout=30)
     finally:
         os.rmdir(probe)
     if done.returncode != 0:
@@ -6708,8 +7145,8 @@ def check_tree(a):
     for line in fails:
         print("FAIL check-tree: " + line, flush=True)
     if not fails:
-        print("PASS check-tree: the rig's parts, %d rows, the tools, the encoders, the namespace and the root" % len(ROWS),
-              flush=True)
+        print("PASS check-tree: the rig's parts, %d rows (K1 to K51 but %s, HOLD, N1, N2, N4 to N6), the tools, the "
+              "encoders, the namespace and the root" % (len(ROWS), " and ".join(sorted(K_MERGED))), flush=True)
     return 1 if fails else 0
 
 
@@ -6745,16 +7182,22 @@ def main(argv=None):
                                                           "testsrc", (660, 880)))
         ok = ok and (media_audio_ready(a.media) or gen_audio(os.path.join(a.media, MEDIA_AUDIO),
                                                              MEDIA_AUDIO_SECONDS, print, env))
+        ok = ok and (media_t10_ready(a.media) or gen_media(os.path.join(a.media, MEDIA_T10), MEDIA_T10_SECONDS,
+                                                           print, env, seg=int(SEG_T10)))
         return 0 if ok else 1
     if a.stage == "net":
-        refusal = rec_dir_refusal(load_helper(a.tree), a.rec_dir, os.environ.get("HOME", ""))
+        helper = load_helper(a.tree)
+        homes = homes_of(os.environ)
+        refusal = "" if homes else "the real home folder is not known (OMARCHY_IPTV_HARNESS_REAL_HOME and HOME unset)"
+        for home in homes:
+            refusal = refusal or rec_dir_refusal(helper, a.rec_dir, home)
+        refusal = refusal or evidence_refusal(a.evidence)
         if refusal:
             print("FAIL rig: " + refusal, flush=True)
             return 2
         rec_dir_make(a.rec_dir)
-        a.rec_dir_parent = os.path.dirname(a.rec_dir)
         inner = inner_args(a)
-        inner[inner.index("--rec-dir") + 1] = os.path.join(REC_MOUNT, os.path.basename(a.rec_dir))
+        inner[inner.index("--rec-dir") + 1] = rec_mount_of(a.rec_dir)
         return stage_net(a, ["inner"] + inner + ["--modes", ",".join(modes)] + rows)
     return stage_inner(a, rows, modes)
 
