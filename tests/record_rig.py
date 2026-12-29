@@ -58,6 +58,17 @@ hold of the rig's own over the shipping verbs and keeper (held_job's
 `verb`, `kill_noop`, `holds` and `keeper_bad`); every row in both modes
 runs for hours, so a whole run raises RECORD_SCENARIO_LIMIT.
 
+Step h2c (J1080, J1083), after the helper's fixes: K3 and K25 check that no
+start is refused at the live edge (K3's retry is gone) and note whether a
+run met the edge; K27's resets and 404s expect `stream_ended`, its HLS
+with segments 404 the no-data mark and `no_data` (J1078); K29 and K33's
+no-data cases expect the mark; K33's no-bytes case at the real player,
+`stream_failed` and `player_gone` after SIGTERM say NOT REACHED; K51 and
+K38 read a kept file by its renamed name (J1076) and K51 checks every
+refused dump reads `channel_changed` (J1077); K1 also records into a
+folder at RECORD_DIR_BYTES (J1075); K28 reads the player's quit (J1081);
+K44's stub half uses the stub's `drop-buffers` lever.
+
 SUBCOMMANDS
   check-tree         the gate's preflight: no player, no namespace entered
                      for long, nothing left behind (record-scenario.sh)
@@ -1454,6 +1465,68 @@ def row_K1(rig, S):
     S.check("no other mode was ever seen", {s[1][1] for s in sightings} == {0o600}, str(S.results["modes_seen"]))
     S.log("NOTE", samples=len(w.rows), nonempty=len(w2))
     clean_base(S, base)
+    k1_long_folder(rig, S)
+
+
+def long_folder_path(base, size):
+    """A path under `base` of exactly `size` bytes (ASCII), made of
+    components of at most 200 bytes. ValueError when `base` leaves no room."""
+    path = os.path.join(base, "long")
+    need = size - len(path.encode("utf-8"))
+    if need < 0:
+        raise ValueError("cannot make a folder path of %d bytes under %s" % (size, base))
+    if need == 1:
+        return path + "x"
+    while need > 0:
+        k = min(200, need - 1)
+        if need - (k + 1) == 1:
+            k -= 1
+        path = os.path.join(path, "L" * k)
+        need -= k + 1
+    return path
+
+
+def long_folder(base, size):
+    """long_folder_path, made: each folder 0700. -> its path."""
+    path = long_folder_path(base, size)
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    return path
+
+
+def k1_long_folder(rig, S):
+    """K1, the long folder (BR1-1, J1075): a recordings folder whose path is
+    the folder setting's full length, RECORD_DIR_BYTES, inside the rig's
+    root (the base is bound at /rr, so the length is made by folders under
+    it, not by the bind's path). The keeper the start verb execs reads its
+    whole hand-over line: the start records, the file is 0600 with bytes,
+    and the stop reads `stopped`, not start_failed/no_keeper."""
+    h = rig.helper_mod
+    top = rig.base("k1-long")
+    folder_setting = long_folder(top, h.RECORD_DIR_BYTES)
+    S.note("long_folder_bytes", len(folder_setting.encode("utf-8")))
+    reply = S.rec_start("hls-user", folder_setting)
+    path = recorded_path(S, folder_setting, reply)
+    rec = wait_state(S, ("recording", "ended"), 15) or {}
+    time.sleep(4)
+    stop = S.rec_stop()
+    srec = stop.get("record") or {}
+    try:
+        st = os.stat(path) if path else None
+    except OSError:
+        st = None
+    S.note("long_folder", {"reply": {"ok": reply.get("ok"), "state": reply.get("state"), "code": rcode(reply)},
+                           "state_seen": rec.get("state"), "detail_seen": rec.get("detail"),
+                           "stop": {k: srec.get(k) for k in ("state", "reason", "detail", "bytes")},
+                           "path_bytes": len(path.encode("utf-8")) if path else 0,
+                           "file": st and {"mode": oct(stat.S_IMODE(st.st_mode)), "size": st.st_size}})
+    S.check("long folder (%d bytes): the start records (not start_failed/no_keeper)" % h.RECORD_DIR_BYTES,
+            reply.get("ok") is True and rec.get("state") == "recording", "%s %s/%s" % (
+                rcode(reply), rec.get("state"), rec.get("detail")))
+    S.check("long folder: the stop reads stopped", srec.get("reason") == "stopped",
+            "%s/%s" % (srec.get("reason"), srec.get("detail")))
+    S.check("long folder: the file is 0600 with bytes", bool(st) and stat.S_IMODE(st.st_mode) == 0o600
+            and st.st_size > 0, str(st and (oct(stat.S_IMODE(st.st_mode)), st.st_size)))
+    clean_base(S, top)
 
 
 def row_HOLD(rig, S):
@@ -1625,6 +1698,22 @@ LOGIN_NEEDLES = [USER, PASSWORD, LOGIN_B64, "UAmark7741", "refmark7751", XHDR]
 PLACE_NEEDLES = [PUB_IP, "kanal7", "kanal5", "uinfo", "index.m3u8", "stream.ts", "sgmt"]
 
 
+def past_range_end(st):
+    """Whether the picture read in `st` (Session.cache_state) is past the
+    end of the range J1073 starts the dump in: the range holding time-pos,
+    or else the last range that starts at or before it. None when the state
+    holds no number or no such range (nothing to judge)."""
+    pos = st.get("time-pos")
+    if not isinstance(pos, (int, float)):
+        return None
+    usable = [r for r in st.get("ranges") or [] if all(isinstance(x, (int, float)) for x in r) and r[0] <= pos]
+    if not usable:
+        return None
+    if any(lo <= pos <= hi for lo, hi in usable):
+        return False
+    return True
+
+
 def row_K3(rig, S):
     """K3: no login anywhere, on a file of every scheme: the command lines
     and environments of every process of the helper's (the keeper's and the
@@ -1646,24 +1735,25 @@ def row_K3(rig, S):
             S.player_stop()
             continue
         c = S.conn("k3-cache", quiet=True)
-        S.log("NOTE", scheme=name, cache_before_start=S.cache_state(c))
+        before = S.cache_state(c)
+        S.log("NOTE", scheme=name, cache_before_start=before)
         c.close()
         reply = S.rec_start(name, base)
         replies.append(reply)
-        if rcode(reply) == "cannot_record" or (reply.get("record") or {}).get("detail") == "no_range":
-            # BR1-2: the picture past the last seekable range's end is refused
-            # at the live edge (cannot_record at the start's checks, or
-            # start_failed, no_range at the keeper's own reading a moment
-            # later); K3 asks about logins, so the rig steps the
-            # picture 3 s back into the range and asks once more.
-            S.note("%s_refused_at_live_edge" % name, True)
-            S.helper_run(["player", "seek", "--socket", S.sock, "--by=-3"])
-            time.sleep(1)
-            c = S.conn("k3-cache", quiet=True)
-            S.log("NOTE", scheme=name, cache_after_seek=S.cache_state(c))
-            c.close()
-            reply = S.rec_start(name, base)
-            replies.append(reply)
+        # J1073, J1083: a start at the live edge is not refused, on any
+        # scheme. Until 383a1a70 the rig stepped the picture 3 s back and
+        # asked again here (BR1-2); that retry is gone, and the row asks
+        # that it would never have fired: no cannot_record at the start's
+        # checks and no no_range at the keeper's own reading. Whether the
+        # picture read before the start was past its range's end (the case
+        # J1073 changed) is noted, so a run that never met the edge says so.
+        S.note("%s_past_range_end_before_start" % name, past_range_end(before))
+        settled = wait_state(S, ("recording", "ended"), 10) or {}
+        S.check("%s: not refused at the live edge (no cannot_record, no no_range)" % name,
+                rcode(reply) != "cannot_record" and (reply.get("record") or {}).get("detail") != "no_range"
+                and settled.get("detail") != "no_range",
+                "code %s, detail %s, settled %s/%s" % (rcode(reply), (reply.get("record") or {}).get("detail"),
+                                                       settled.get("state"), settled.get("detail")))
         path = recorded_path(S, base, reply)
         for _ in range(16):
             time.sleep(0.5)
@@ -1704,6 +1794,9 @@ def row_K3(rig, S):
         S.check("%s: no needle in the recorded bytes" % name, not byte_hits, str(list(byte_hits)))
         S.check("%s: no needle in ffprobe's tags" % name, not info.get("tag_hits"), str(info.get("tag_hits")))
         clean_base(S, base)
+    met = sorted(n for n in K3_CHANNELS if S.results.get("%s_past_range_end_before_start" % n))
+    S.note("live_edge_met", met if met else "NOT REACHED in this run: no picture read before a start was past its "
+           "range's end, so the live-edge check above judged starts inside a range only")
 
 
 def row_K4(rig, S):
@@ -2193,6 +2286,7 @@ def row_K25(rig, S):
     base = rig.base("k25")
     if not S.play("hls-user", settle=14):
         return S.check("the channel plays", False)
+    edge_met = []
     for n in range(3):
         for where in ("live edge", "range start"):
             c = S.conn("k25", quiet=True)
@@ -2210,11 +2304,21 @@ def row_K25(rig, S):
             time.sleep(3)
             stop = S.rec_stop()
             size = os.path.getsize(path) if path and os.path.exists(path) else -1
-            S.note("helper %s run %d" % (where, n + 1), {"picture": st, "state": rec.get("state"), "size": size,
+            S.note("helper %s run %d" % (where, n + 1), {"picture": st, "past_range_end": past_range_end(st),
+                                                         "state": rec.get("state"), "size": size,
                                                          "reason": (stop.get("record") or {}).get("reason"),
                                                          "detail": (stop.get("record") or {}).get("detail")})
             S.check("helper, %s, run %d: recorded, not refused, not empty" % (where, n + 1),
                     reply.get("ok") is True and rec.get("state") == "recording" and size > 0, "size %d" % size)
+            if where == "live edge":
+                # J1073, J1083: the start at the live edge is never refused
+                # (BR1-2 refused it whenever the picture was past the range).
+                S.check("helper, live edge, run %d: not refused at the live edge (no cannot_record, no no_range)"
+                        % (n + 1), rcode(reply) != "cannot_record" and rec.get("detail") != "no_range"
+                        and (stop.get("record") or {}).get("detail") != "no_range",
+                        "code %s, detail %s" % (rcode(reply), rec.get("detail")))
+                if past_range_end(st):
+                    edge_met.append(n + 1)
             clean_base(S, base)
             if where == "range start":
                 S.helper_run(["player", "seek", "--socket", S.sock, "--live"])
@@ -2242,6 +2346,8 @@ def row_K25(rig, S):
                     "early %s, answer %s, size %d" % (early, answer, size))
             S.unlink(path)
         c.close()
+    S.note("live_edge_met", edge_met if edge_met else "NOT REACHED in this run: no live-edge picture read before "
+           "a start was past its range's end")
     clean_base(S, base)
 
 
@@ -2523,6 +2629,25 @@ def classify(rig, S, path, tag):
     return res
 
 
+def bare_record_name(name):
+    """Whether `name` is a recording's name with no channel part (J1076's
+    rename): `IPTV <YYYY-MM-DD HH.MM.SS>[ (n)].ts`, n from 2 to 99."""
+    if not isinstance(name, str) or not name.startswith("IPTV ") or not name.endswith(".ts"):
+        return False
+    rest = name[len("IPTV "):-len(".ts")]
+    stamp, counter = rest[:19], rest[19:]
+    shape = "dddd-dd-dd dd.dd.dd"
+    if len(stamp) != len(shape) or any((c == "d") != ch.isdigit() or (c != "d" and c != ch)
+                                       for c, ch in zip(shape, stamp)) or not stamp.isascii():
+        return False
+    if not counter:
+        return True
+    if not (counter.startswith(" (") and counter.endswith(")")):
+        return False
+    digits = counter[2:-1]
+    return digits.isascii() and digits.isdigit() and digits[0] != "0" and 2 <= int(digits) <= 99
+
+
 def k51_once(rig, S, kind, A, B, delay, n, base):
     """One run of K51: the keeper (the shipping class, held after its id
     read) and another client's load of B, the dump let go `delay` ms after
@@ -2547,6 +2672,8 @@ def k51_once(rig, S, kind, A, B, delay, n, base):
         shutil.rmtree(ctl, ignore_errors=True)
         ack(S)
         return row
+    held_rec = S.record_file() or {}
+    row["name_before"] = held_rec.get("file")
     loaded = {}
     written = threading.Event()
 
@@ -2584,6 +2711,11 @@ def k51_once(rig, S, kind, A, B, delay, n, base):
         "keeper_after_dump": got[:20],
         "listener": words(listener, t_load or 0)[:30],
         "file": classify(rig, S, path, "k51-%s-%d-%d" % (kind, delay, n + 1)) if path else {"exists": False},
+        "name_after": rec.get("file"), "renameFailed": rec.get("renameFailed"),
+        "renamed": bool(rec.get("file")) and rec.get("file") != row.get("name_before"),
+        "bare_name": bare_record_name(rec.get("file")),
+        "old_name_left": bool(row.get("name_before")) and row.get("name_before") != rec.get("file")
+        and os.path.lexists(os.path.join(base, "omarchy-iptv", row["name_before"])),
     })
     row["result"] = "ran"
     listener.close()
@@ -2628,6 +2760,33 @@ def row_K51(rig, S):
     S.check("every run reached its dump and its ending", len(ran) == len(table) and bool(table),
             "%d of %d" % (len(ran), len(table)))
     S.check("every run's record ended", all((r.get("record") or {}).get("state") == "ended" for r in ran))
+    # J1077: every run's entry id changed across the dump (the load lands
+    # between the keeper's id read and its dump), so a refused dump reads
+    # channel_changed, never start_failed/dump_refused.
+    refused = [(r["kind"], r["delay_ms"], r["run"]) for r in ran
+               if (r.get("record") or {}).get("reason") == "start_failed"]
+    S.check("a refused dump whose entry id changed reads channel_changed (no start_failed/dump_refused)",
+            not refused, str(refused))
+    S.check("every run's record reads channel_changed",
+            all((r.get("record") or {}).get("reason") == "channel_changed" for r in ran),
+            str(sorted({(r.get("record") or {}).get("reason") for r in ran}, key=str)))
+    # J1076: whenever the id changed across the dump, a kept file loses its
+    # channel part (IPTV <date> <time>[ (n)].ts), in the same folder, and
+    # the record follows the new name.
+    kept = [r for r in ran if (r.get("file") or {}).get("exists") and (r.get("file") or {}).get("size")]
+    bad = [(r["kind"], r["delay_ms"], r["run"], r.get("name_after"), r.get("renameFailed"), r.get("old_name_left"))
+           for r in kept if not r.get("bare_name") or not r.get("renamed") or r.get("renameFailed")
+           or r.get("old_name_left")]
+    held = {"a_only": 0, "b_only": 0, "both": 0, "neither": 0}
+    for r in kept:
+        f = r["file"]
+        a, b = (f.get("video_a") or [0])[0], (f.get("video_b") or [0])[0]
+        held["both" if a and b else "a_only" if a else "b_only" if b else "neither"] += 1
+    S.note("k51_kept", {"runs": len(ran), "kept": len(kept), "renamed": sum(1 for r in kept if r.get("renamed")),
+                        "bare_named": sum(1 for r in kept if r.get("bare_name")), "held": held if S.mode == "real"
+                        else "the stub's bytes carry no channel", "bad": bad})
+    S.check("every kept file lost its channel part (renamed, IPTV <date> <time>[ (n)].ts, no renameFailed, "
+            "the old name gone): %d kept" % len(kept), not bad, str(bad))
     clean_base(S, base)
 
 
@@ -3263,54 +3422,90 @@ def row_K19(rig, S):
 # -- K27: the stream fails
 
 def row_K27(rig, S):
-    """K27 (J997): the server resets raw MPEG-TS's connection mid-stream,
-    and an HLS segment cannot be fetched; mpv's `end-file` reason for each,
-    the record's word, its card; then the service's reload of the channel
-    (the helper's `play` of it) is not a second ending."""
+    """K27 (J997, J1080, J1078): the server resets raw MPEG-TS's connection
+    mid-stream (and answers the reconnect 404), an HLS whose playlist and
+    segments answer 404, and an HLS whose segments alone answer 404; mpv's
+    `end-file` reason for each, the record's word, its card; then the
+    service's reload of the channel (the helper's `play` of it) is not a
+    second ending.
+
+    Measured on mpv 0.42.0 (r2, BR2-4): the first three end `end-file`
+    `eof`, so the record says `stream_ended`; the fourth gets no `end-file`
+    while mpv retries, the cache's end stands, and J1078 reads that as no
+    data: the record's mark, then `no_data` at RECORD_NO_DATA_S. The stub
+    answers each the way mpv was measured to: its `eof` lever for the first
+    three, `provider-stop` for the fourth. `stream_failed` (an `end-file`
+    `error`) was produced by no failure tried on mpv 0.42.0: it is NOT
+    REACHED at the real player and UNVERIFIED there (J1080); the stub's
+    `error` lever shows the helper's branch for it at the stub only."""
     h = rig.helper_mod
-    for name, lever, wait in (("ts-path", "rst", 60), ("ts-path", "rst404", 60), ("hls-path", "seg404", 60),
-                              ("hls-path", "all404", 90)):
+    cases = [("ts-path", "rst", "eof", 60, "stream_ended"), ("ts-path", "rst404", "eof", 60, "stream_ended"),
+             ("hls-path", "seg404", "provider-stop", h.RECORD_NO_DATA_S + 45, "no_data"),
+             ("hls-path", "all404", "eof", 90, "stream_ended")]
+    if S.mode == "stub":
+        cases.append(("ts-path", "error (stub only)", "error", 60, "stream_failed"))
+    for name, lever, stub_lever, wait, expect in cases:
         key = CHANNELS[name][2]
         base = rig.base("k27")
         if not S.play(name, settle=8):
-            S.check("%s: the channel plays" % name, False)
+            S.check("%s %s: the channel plays" % (name, lever), False)
             continue
         S.rec_start(name, base)
         if (wait_state(S, ("recording",), 15) or {}).get("state") != "recording":
-            S.check("%s: it records" % name, False)
+            S.check("%s %s: it records" % (name, lever), False)
             continue
+        rec0 = S.record_file() or {}
+        path = os.path.join(base, "omarchy-iptv", rec0.get("file") or "x")
         listener = S.conn("k27-listen")
         time.sleep(4)
         t = time.monotonic()
         if S.mode == "stub":
-            S.control("error")
+            S.control(stub_lever)
         else:
             rig.fx.lever(key, lever)
-        rec = ended_record(S, wait) or {}
+        seen = follow(S, path, wait, 1.0, True)
         took = time.monotonic() - t
+        rec = S.record_file() or {}
         rig.fx.lever(key, "")
+        if S.mode == "stub" and stub_lever == "provider-stop":
+            S.control("provider-resume")
         ended = [w for w in words(listener, t) if "end-file" in w]
+        nodata_at = next((r[0] for r in seen if r[4]), None)
         token = rec.get("token")
         reply = S.start(name)        # the service's reload of the channel
         rc = reply.get("ok")
         time.sleep(3)
         again = S.record_file() or {}
-        S.note(name, {"lever": lever, "seconds": round(took, 2), "record": {k: rec.get(k) for k in ("reason", "detail", "bytes")},
-                      "end_file": ended, "listener": words(listener, t)[:30],
-                      "card": h.record_card_sentence(rec.get("reason"), rec.get("detail")),
-                      "reload_rc": rc, "reload_record": {k: (reply.get("record") or {}).get(k) for k in ("reason", "state")},
-                      "after_reload": {k: again.get(k) for k in ("token", "state", "reason")}})
-        S.say("  K27 %s (%s): %s in %.1f s; end-file %s" % (name, lever, rec.get("reason"), took, ended))
-        S.check("%s: the record ends stream_failed or stream_ended" % name,
-                rec.get("reason") in ("stream_failed", "stream_ended"), str(rec.get("reason")))
-        S.check("%s: one card" % name, h.record_reason_carded(rec.get("reason")))
-        S.check("%s: the reload is not a second ending" % name,
-                again.get("token") == token and again.get("reason") == rec.get("reason"),
+        S.note("%s %s" % (name, lever), {
+            "lever": lever, "stub_lever": stub_lever if S.mode == "stub" else None, "seconds": round(took, 2),
+            "record": {k: rec.get(k) for k in ("state", "reason", "detail", "bytes")}, "no_data_mark_at_s": nodata_at,
+            "end_file": ended, "listener": words(listener, t)[:30], "seen": seen[::10],
+            "card": h.record_card_sentence(rec.get("reason"), rec.get("detail")),
+            "reload_rc": rc, "reload_record": {k: (reply.get("record") or {}).get(k) for k in ("reason", "state")},
+            "after_reload": {k: again.get(k) for k in ("token", "state", "reason")}})
+        S.say("  K27 %s (%s): %s in %.1f s; noData mark at %s s; end-file %s" % (
+            name, lever, rec.get("reason"), took, nodata_at, ended))
+        if expect == "no_data":
+            S.check("%s %s: the record shows no data before it ends (J1078)" % (name, lever), nodata_at is not None,
+                    str(nodata_at))
+            S.check("%s %s: no_data at the bound (%d s) or later" % (name, lever, h.RECORD_NO_DATA_S),
+                    rec.get("reason") == "no_data" and took >= h.RECORD_NO_DATA_S,
+                    "%s at %.1f s" % (rec.get("reason"), took))
+        else:
+            S.check("%s %s: the record ends %s" % (name, lever, expect), rec.get("reason") == expect,
+                    str(rec.get("reason")))
+        S.check("%s %s: one card" % (name, lever), h.record_reason_carded(rec.get("reason")))
+        S.check("%s %s: the reload is not a second ending" % (name, lever),
+                rec.get("state") == "ended" and again.get("token") == token and again.get("reason") == rec.get("reason"),
                 "%s" % {k: again.get(k) for k in ("token", "state", "reason")})
         listener.close()
         ack(S)
         S.player_stop()
         clean_base(S, base)
+    if S.mode == "real":
+        S.note("stream_failed", "NOT REACHED at the real player: no failure the rig can make (a reset, a reset "
+               "whose reconnect is 404, an HLS all 404, segments 404) gives end-file `error` on mpv 0.42.0 (r2, "
+               "BR2-4); the word stays UNVERIFIED at the player (J1080)")
 
 
 # -- K28: the player goes idle
@@ -3341,6 +3536,15 @@ def row_K28(rig, S):
         S.note("raw-" + case, {"holder": words(k, t), "other": words(o, t), "holder_closed": k.eof_at is not None,
                                "idle_active": idle, "file": file_facts(S, path), "player_alive": bool(S.pid("player"))})
         S.say("  K28 raw %s: holder %s; closed %s; idle %s" % (case, words(k, t), k.eof_at is not None, idle))
+        # J1081, J1083: under the `--idle=once` the helper launches the player
+        # QUITS at the idle ending (measured, r2's K28): the holder reads its
+        # dump's `success` and `end-file` `stop`, then end of file, and no
+        # player of this session is left.
+        hl = words(k, t)
+        S.check("raw %s: the holder reads its dump's success, then end-file stop" % case,
+                any("success" in w for w in hl) and any("end-file(stop)" in w for w in hl), str(hl))
+        S.check("raw %s: the player quits (the holder's connection closes, no player left)" % case,
+                k.eof_at is not None and S.gone(10), "closed %s" % (k.eof_at is not None))
         k.close()
         o.close()
         S.unlink(path)
@@ -3362,8 +3566,10 @@ def row_K28(rig, S):
                 o.ask(cmd)
         o.close()
         rec = ended_record(S, 20) or {}
-        S.note("helper-" + case, {k2: rec.get(k2) for k2 in ("reason", "detail", "bytes")})
+        quit_ = S.gone(10)
+        S.note("helper-" + case, dict({k2: rec.get(k2) for k2 in ("reason", "detail", "bytes")}, player_quit=quit_))
         S.check("helper %s: player_idle" % case, rec.get("reason") == "player_idle", str(rec.get("reason")))
+        S.check("helper %s: the player has quit (no player of this session left)" % case, quit_)
         ack(S)
         S.player_stop()
         clean_base(S, base)
@@ -4465,9 +4671,14 @@ def row_K29(rig, S):
         S.say("  K29 %s: %s after %.1f s (noData mark at %s s); end-file %s" % (
             name, rec2.get("reason"), took, nodata_at, ended))
         S.check("%s: the record shows no data before it ends" % name, nodata_at is not None, str(nodata_at))
-        S.check("%s: no_data after 120 s, or mpv's own ending first" % name,
+        # J1078, J1083: no_data at the bound; or, where mpv ends the file
+        # first (raw MPEG-TS: its own `end-file` `eof` at about 60 s, r3),
+        # `stream_ended` with that `end-file` seen before the bound.
+        S.check("%s: no_data after %d s, or stream_ended after mpv's own end-file came first" % (
+                    name, h.RECORD_NO_DATA_S),
                 (rec2.get("reason") == "no_data" and took >= h.RECORD_NO_DATA_S)
-                or rec2.get("reason") in ("stream_ended", "stream_failed"), "%s at %.1f s" % (rec2.get("reason"), took))
+                or (rec2.get("reason") == "stream_ended" and bool(ended) and took < h.RECORD_NO_DATA_S + 10),
+                "%s at %.1f s, end-file %s" % (rec2.get("reason"), took, ended))
         listener.close()
         ack(S)
         clean_base(S, base)
@@ -4647,13 +4858,25 @@ def row_K33(rig, S):
                       "card": h.record_card_sentence(rec2.get("reason"), rec2.get("detail"))})
         S.say("  K33 %s: %s/%s after %.1f s; rate %s; left %s" % (case, rec2.get("reason"), rec2.get("detail"), took,
                                                                  mid, left))
-        if case == "nobytes":
+        if case == "nobytes" and S.mode == "real":
+            # J1080, J1083: no lever of the rig's reaches no_bytes at mpv
+            # 0.42.0 (r3, BR3-2): packets far back before the start are
+            # refused at the start (cannot_record: the picture is in no
+            # range), and after a start the dump writes its first block at
+            # once from the back cache. The case still runs, so its reading
+            # is kept; it is judged at the stub only.
+            S.note("nobytes_at_the_player", "NOT REACHED: no_bytes is reached by no lever at mpv 0.42.0 (BR3-2); "
+                   "this run read code %s, %s/%s" % (rcode(reply), rec2.get("reason"), rec2.get("detail")))
+        elif case == "nobytes":
             S.check("nobytes: start_failed, no_bytes", rec2.get("reason") == "start_failed"
                     and rec2.get("detail") == "no_bytes", "%s %s" % (rec2.get("reason"), rec2.get("detail")))
             S.check("nobytes: removed when empty, kept with its bytes otherwise",
                     (not left and not rec2.get("bytes")) or (left and left[0][1] > 0 and left[0][0] == name),
                     str(left))
         elif case == "nodata-first":
+            nodata_at = next((r[0] for r in seen if r[4]), None)
+            S.check("nodata-first: the record shows no data before it ends (J1078)", nodata_at is not None,
+                    str(nodata_at))
             S.check("nodata-first: no_data at 120 s or later", rec2.get("reason") == "no_data" and took >= 120,
                     "%s at %.1f s" % (rec2.get("reason"), took))
             S.check("nodata-first: the file removed when empty, kept with its bytes otherwise",
@@ -5250,6 +5473,16 @@ def row_K38(rig, S):
         if rec.get("state") != "ended":
             rec = ended_record(S, 20) or (view_of(stop_reply) if stop_reply else {})
         time.sleep(0.5)
+        # J1076: a file kept after the entry changed across the dump loses
+        # its channel part, and the record follows the new name; read the
+        # file by the name the record ends with. Whether the sent-bare case
+        # should be renamed (its file holds only the old channel on mpv) is
+        # the lead's question (BH2a-1): noted here, not judged.
+        if rec.get("file") and rec.get("file") != file_name:
+            path = os.path.join(rbase, "omarchy-iptv", rec["file"])
+        S.note(case + " name", {"before": file_name, "after": rec.get("file"),
+                                "renamed": bool(rec.get("file")) and rec.get("file") != file_name,
+                                "bare": bare_record_name(rec.get("file")), "renameFailed": rec.get("renameFailed")})
         facts = classify(rig, S, path, "k38-" + case) if os.path.exists(path) else {"exists": False}
         S.note(case, {"loaded": loaded, "record": short(rec), "file": facts, "dumps": len(keeper_dumps(ctl)),
                       "start_reply": short(view_of(start_reply)),
@@ -5583,6 +5816,11 @@ def row_K42(rig, S):
         else:
             S.check("sigterm: player_quit (the quit read) or player_gone (only the close)",
                     rec2.get("reason") in ("player_quit", "player_gone"), str(rec2.get("reason")))
+            if rec2.get("reason") != "player_gone":
+                # J1080: mpv 0.42.0 reads SIGTERM as a quit in every run
+                # (r4, BR4-4), so the close-only word is not seen here.
+                S.note("sigterm_player_gone", "NOT REACHED: SIGTERM to the player read %s, never the close alone "
+                       "(player_gone stays UNVERIFIED after SIGTERM, J1080)" % rec2.get("reason"))
         S.check("%s: the card as the word gives it (%s)" % (case, card_of(h, rec2) or "none"),
                 bool(card_of(h, rec2)) == h.record_reason_carded(rec2.get("reason")))
         if case == "keep-site":
@@ -5778,10 +6016,12 @@ def row_K44(rig, S):
             decoy = other_build_player(S)
             extra["decoy_up"] = bool(decoy) and decoy.poll() is None and os.path.exists(S.sock)
         elif case == "no_range" and S.mode == "stub":
-            # The stub answers `drop-buffers` with `invalid parameter`
-            # (step r4); its own no-range lever stands in.
-            S.control("no-range")
-            extra["drop"] = "the stub's no-range lever"
+            # The stub runs `drop-buffers` as mpv does since b46c9196
+            # (J1082 c: success, no range until the next load), but its
+            # surface table refuses the name over the socket, because the
+            # helper never sends it (BH2b-3): the lever runs the same function.
+            S.control("drop-buffers")
+            extra["drop"] = "the stub's drop-buffers lever"
         elif case == "no_range":
             c = S.conn("k44-drop")
             extra["drop"] = c.ask(["drop-buffers"], 3)
