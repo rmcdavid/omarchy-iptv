@@ -308,7 +308,7 @@ qa_outcome() {
   return 1
 }
 
-# qa_adopted <reported-pid> <staged-pid> <staged-alive 0|1>
+# qa_adopted <reported-pid> <staged-pid> <staged-alive 0|1> [<replaced 0|1>]
 # D-SINK-16. Did the shell that came up after the upgrade MEET the player that
 # was already running, or did it start one of its own? Nothing else in the
 # adoption scenario means anything until that is settled: a run where the new
@@ -323,12 +323,24 @@ qa_outcome() {
 #             have seen the process alive after the old shell went away, and the
 #             stream it is reading must outlast the measurement, or "gone" is
 #             just a player that reached the end of its file.
-#   1  other   the service names a DIFFERENT live pid while the staged one is
-#             still running: it spawned instead of adopting. Never a pass --
-#             this is the vacuous run the predicate exists to catch.
+#   0  replaced  (F-HARNESS-94, 2026-12-29; only with the fourth argument 1)
+#             the service names a DIFFERENT pid, the staged player is gone,
+#             and the caller read in the shell's own log that it replaced
+#             another build's player and rejected none. Restart on adoption
+#             makes that a legitimate order: the shell meets the staged
+#             player, ladders it down and names its own launch, and a witness
+#             whose first poll comes after that never sees the staged pid
+#             named. THE CALLER OWES THE LOG READING: exactly the
+#             replacement's line and no rejection line, or it passes 0.
+#   1  other   the service names a DIFFERENT live pid and nothing above
+#             holds: with the staged one still running it spawned instead of
+#             adopting; with it gone and no replacement read, it may have
+#             rejected it. Never a pass -- this is the vacuous run the
+#             predicate exists to catch.
 #   1  none    neither yet. Keep waiting; never a pass.
-#   2  VACUOUS the staged pid is not a pid, or the alive flag is not 0/1. A
-#             caller that cannot say whether the process is there gets no
+#   2  VACUOUS the staged pid is not a pid, or the alive flag is not 0/1, or
+#             a fourth argument is given and is not 0/1. A caller that cannot
+#             say whether the process is there, or what the log said, gets no
 #             answer rather than a reassuring one.
 #
 # Every sentinel qa_field can produce -- NOSTATE, NOFIELD, "" -- has to read as
@@ -336,10 +348,17 @@ qa_outcome() {
 # like a shell that adopted. qa-lib-test.sh drives all three, and drives the two
 # natural ways to write this that pass a run with no adoption in it.
 qa_adopted() {
-  local reported=${1-} staged=${2-} alive=${3-}
+  local reported=${1-} staged=${2-} alive=${3-} replaced=0
   if [[ ! $staged =~ ^[1-9][0-9]*$ || ! $alive =~ ^[01]$ ]]; then
     printf '%s\n' "$QA_NO_DELTA"
     return 2
+  fi
+  if (( $# >= 4 )); then
+    replaced=$4
+    if [[ ! $replaced =~ ^[01]$ ]]; then
+      printf '%s\n' "$QA_NO_DELTA"
+      return 2
+    fi
   fi
   if [[ $reported == "$staged" ]]; then
     printf 'pid\n'
@@ -356,6 +375,14 @@ qa_adopted() {
   # Neither legitimate arm is affected: the reload case has reported ==
   # staged and the stop case has no reported pid at all.
   if [[ $reported =~ ^[1-9][0-9]*$ ]]; then
+    # F-HARNESS-94: the one way a different pid is not a vacuous run. The
+    # staged player must be gone (a replacement ladders it down before it
+    # spawns) AND the caller must have read the replacement in the log, so
+    # the rejection above still answers `other`.
+    if (( alive == 0 && replaced == 1 )); then
+      printf 'replaced\n'
+      return 0
+    fi
     printf 'other\n'
     return 1
   fi

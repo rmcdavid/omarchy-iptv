@@ -942,7 +942,10 @@ socket, cache and state and adopts it through `player probe` and `applyProbe`.
 Four questions follow, all at the attacker's log: the adoption happened at all
 (`qa_adopted` -- the service names the staged player's pid, or that player is
 gone, and NOT that it named one of its own, which would mean the segment
-re-tested S1); the already-open stream stopped being fed (`qa_stream_stopped`
+re-tested S1; since F-HARNESS-94 (2026-12-29) one of its own beside a staged
+player that is gone, with the shell's own replacement line read in its log
+and no rejection line, is `replaced`, because restart on adoption can name
+the new player before the witness's first poll); the already-open stream stopped being fed (`qa_stream_stopped`
 over the paced body, where the wait giving up IS the finding); the attacker
 logged no new request across the adoption, which is what reds if the properties
 are migrated AFTER the reload instead of before it; and a zap issued after the

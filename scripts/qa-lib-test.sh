@@ -3519,6 +3519,60 @@ st "and says so with 2" 2 qa_adopted "$QA_NO_FIELD" 4242 ""
 is "a staged pid that is not a pid is vacuous too" "$(qa_adopted 4242 NOFIELD 1)" "$QA_NO_DELTA"
 is "and so is a staged pid of 0, which is what a probe answers for no player" \
    "$(qa_adopted 0 0 1)" "$QA_NO_DELTA"
+# F-HARNESS-94 (2026-12-29, the daily run): restart on adoption REPLACES a
+# player another build launched, so the shell naming a pid of its own is a
+# legitimate end of S6's meeting, and a witness whose first poll came after
+# it read `other`. The fourth argument is the caller's reading of the
+# shell's own log (the replacement's line, and no rejection line). It moves
+# one answer and only that one: a different pid, the staged player gone,
+# the replacement read.
+is "a different pid beside a staged player that is gone, with the replacement read in the shell's log, is the replacement" \
+   "$(qa_adopted 9191 4242 0 1)" "replaced"
+st "which answers 0" 0 qa_adopted 9191 4242 0 1
+is "the same two pids with no replacement read stay 'other', the rejection the predicate was reordered for; a live staged player is 'other' whatever the log said; and the three-argument form answers as it always did" \
+   "$(qa_adopted 9191 4242 0 0) $(qa_adopted 9191 4242 1 1) $(qa_adopted 9191 4242 0)" "other other other"
+is "the log reading moves no other answer: pid, gone and none read as before" \
+   "$(qa_adopted 4242 4242 1 1) $(qa_adopted "$QA_NO_FIELD" 4242 0 1) $(qa_adopted "$QA_NO_FIELD" 4242 1 1)" "pid gone none"
+is "a fourth argument that is neither 0 nor 1 is VACUOUS, an empty one included" \
+   "$(qa_adopted 9191 4242 0 yes) $(qa_adopted 9191 4242 0 "")" "$QA_NO_DELTA $QA_NO_DELTA"
+st "and says so with 2" 2 qa_adopted 9191 4242 0 ""
+# The witness itself, DRIVEN: tls-scenario's own adopt_witness and
+# s6_log_replaced, cut from its text with the two line patterns, over a
+# service, a staged player and a harness log this check scripts. Each run is
+# a list of polls, `<reported pid>:<staged alive>:<log lines so far>` (R one
+# replacement line, J one rejection line), the last repeated; `sleep` waits
+# for nothing, so a give-up is the loop's own count. Six runs: the order
+# F-HARNESS-94 names (the first poll already reads the new pid; the old
+# witness answered `other` at once); the line landing two polls after the
+# pid; the staged pid named; a different pid beside a LIVE staged player
+# (`other` at the first poll, not waited on); a different pid, the staged
+# player gone, never a line (`other` at the bound, saying it gave up); and
+# a replacement line beside a rejection line (the same).
+TLS_S="$ROOT/scripts/dev-harness/tls-scenario.sh"
+aw_run() {
+  ( secs=$1; shift
+    d=$(mktemp -d "$TMP/aw.XXXXXX") || exit 1
+    eval "$(grep -E "^S6_(RESTART_LINE|REJECT_LINES)='" "$TLS_S")"
+    eval "$(awk '/^s6_log_replaced\(\) \{/,/^\}/' "$TLS_S")"
+    eval "$(awk '/^adopt_witness\(\) \{/,/^\}/' "$TLS_S")"
+    n=0; for st in "$@"; do printf '%s' "$st" >"$d/s$n"; n=$((n + 1)); done
+    : >"$d/polls"
+    HARNESS_LOG="$d/harness.log"; stage_pid=4242
+    cur() { local k; k=$(wc -l <"$d/polls"); (( k >= n )) && k=$((n - 1)); cat "$d/s$k"; }
+    # svc is the witness's FIRST read of a poll, so it also writes the log
+    # that poll sees; staged_alive, its second, ends the poll.
+    svc() { local c l; c=$(cur); l=${c##*:}; : >"$HARNESS_LOG"
+      [[ $l == *R* ]] && echo "iptv: $S6_RESTART_LINE" >>"$HARNESS_LOG"
+      [[ $l == *J* ]] && echo "iptv: found a player this shell cannot identify, stopping it" >>"$HARNESS_LOG"
+      c=${c%%:*}; printf '%s' "${c:-$QA_NO_FIELD}"; }
+    staged_alive() { local c; c=$(cur); echo x >>"$d/polls"; c=${c#*:}; [[ ${c%%:*} == 1 ]]; }
+    sleep() { :; }
+    out=$(adopt_witness "$secs" 2>"$d/err"); rc=$?
+    printf '%s rc:%s polls:%s%s' "$out" "$rc" "$(wc -l <"$d/polls")" "$(grep -q "gave up after ${secs}s" "$d/err" && echo ' gave-up')" )
+}
+is "tls-scenario's adopt_witness, driven: a replacement already made at its first poll is 'replaced', and so is one whose log line lands after the new pid is named; the staged pid named is 'pid'; a different pid beside a live staged player is 'other' at once; one beside a dead staged player with no replacement line, or with a rejection line too, is 'other' at the bound" \
+   "$(aw_run 2 '9191:0:R') | $(aw_run 2 '9191:0:' '9191:0:' '9191:0:R') | $(aw_run 2 ':1:' '4242:1:') | $(aw_run 2 '9191:1:R') | $(aw_run 2 '9191:0:') | $(aw_run 2 '9191:0:RJ')" \
+   "replaced rc:0 polls:1 | replaced rc:0 polls:3 | pid rc:0 polls:2 | other rc:0 polls:1 | other rc:1 polls:20 gave-up | other rc:1 polls:20 gave-up"
 
 section "qa_stream_stopped: an already-open stream must stop being FED"
 
@@ -5346,7 +5400,11 @@ is "player-scenario.sh --only <not P15>, --cross-trials 0 or 13, and 13 trials o
 # the part-count checks read the count from scripts/helper_files.py, and one
 # check holds that count above one. Red on 14080247: three checks wanted
 # twelve parts where the stub loads thirteen.
-EXPECTED=928
+# 928 -> 935 on 2026-12-29 (F-HARNESS-94, the daily run): qa_adopted's
+# fourth argument, the shell's own replacement read in its log (six), and
+# tls-scenario's adopt_witness cut from its text and driven over six runs
+# (one). Red on 603fa31d's qa-lib.sh and tls-scenario.sh.
+EXPECTED=935
 section "summary"
 printf '%d passed, %d failed\n' "$pass" "$fail"
 if (( pass + fail != EXPECTED )); then
