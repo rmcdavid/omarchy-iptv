@@ -87,9 +87,16 @@
 
   // The record key (Ctrl+R in the guide's list, search and wall): a run of
   // the helper's toggle and nothing else (J1009). -> what requestRecord
-  // answered.
+  // answered. A press is never silent (J1088): while the service's own
+  // acknowledgement or settling stop holds the slot it says the toggle's
+  // `busy` sentence (Model.recordKeyBusyLine); while a run of the user's own
+  // does, a second press says nothing.
   function toggleRecording() {
-    return root.requestRecord("toggle")
+    var slotVerb = root.recordVerb
+    var why = root.requestRecord("toggle")
+    var line = why === "busy" ? Model.recordKeyBusyLine(slotVerb) : ""
+    if (line !== "") root.recordSaid(line)
+    return why
   }
 
   // The IPC verb `record <mode>`: the same run, answered at once
@@ -151,9 +158,13 @@
   // never started -- a command that cannot start gives no exit at all --
   // so the slot is freed here (the no-start path). A signalled run's exit is
   // owed: the slot stays taken until it arrives, and it is read as nothing.
-  // Nothing is said either way; the record, whatever the helper did to it,
-  // is read at the next reply that carries it.
+  // A run of the user's own verb says `Recording did not answer. Try again.`
+  // once, here, either way (J1088; Model.recordNoAnswerLine); the service's
+  // own say nothing. The record, whatever the helper did to it, is read at
+  // the next reply that carries it.
   function recordGaveUp(signalled) {
+    var line = Model.recordNoAnswerLine(root.recordVerb)
+    if (line !== "") root.recordSaid(line)
     if (signalled === true) {
       root.recordExitOwed = true
       return false

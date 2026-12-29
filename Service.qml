@@ -814,8 +814,12 @@ Item {
   property int recordAskedSeq: -1
   property int controlAskedSeq: -1
   // One line a record verb's reply says (Model.recordReplyLine): a refusal's
-  // sentence or a passing line, emitted once at the slot's exit. The guide
-  // shows it as a passing line; the service never notifies with it.
+  // sentence or a passing line, emitted once at the slot's exit; or the line
+  // owed to the user's stop at a later reading (J1086), `Recording did not
+  // answer. Try again.` at the watchdog's bound of a user's verb, and the
+  // key's `busy` sentence while the service's own verb holds the slot
+  // (J1088). The guide shows it as a passing line; the service never
+  // notifies with it.
   signal recordSaid(string text)
   function readRecord(reply, askedSeq) { return ServiceRecord.readRecord(reply, askedSeq) }
   function recordArgs(verb) { return ServiceRecord.recordArgs(verb) }

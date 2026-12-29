@@ -39218,13 +39218,13 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
   }, [[], [], []])
 
   // The settings and the bounds a start hands the helper.
-  checkCall("Recording: settingsFrom reads the three settings -- recordDir as text, trimmed; the two bounds clamped as the helper clamps (a value that is no whole number reads the default) -- and recordBounds turns them into the helper's seconds and bytes, the floor its constant", () => {
+  checkCall("Recording: settingsFrom reads the three settings -- recordDir as text, trimmed; the two bounds parsed as every integer setting is (J1091: a text \"90\" is 90, 1.5 is 1) inside the settings' ranges -- and recordBounds turns them into the helper's seconds and bytes, the floor its constant", () => {
     const s = e => { const v = Model.settingsFrom(e); return [v.recordDir, v.recordMaxMinutes, v.recordMaxGiB] }
     return [s({}), s({ recordDir: "  ~/Rec  ", recordMaxMinutes: 90, recordMaxGiB: 2 }), s({ recordMaxMinutes: 0, recordMaxGiB: 5000 }),
             s({ recordMaxMinutes: "90", recordMaxGiB: 1.5 }), Model.recordBounds(Model.settingsFrom({})),
             Model.recordBounds({ recordMaxMinutes: 90, recordMaxGiB: 1 }), Model.recordBounds({ recordMaxMinutes: 99999, recordMaxGiB: 99999 }),
             Model.recordBounds(null)]
-  }, [["", 240, 20], ["~/Rec", 90, 2], ["", 1, 1024], ["", 240, 20],
+  }, [["", 240, 20], ["~/Rec", 90, 2], ["", 1, 1024], ["", 90, 1],
       { maxSeconds: 14400, maxBytes: 21474836480, minFreeBytes: 2147483648 },
       { maxSeconds: 5400, maxBytes: 1073741824, minFreeBytes: 2147483648 },
       { maxSeconds: 86400, maxBytes: 1099511627776, minFreeBytes: 2147483648 },
@@ -39267,10 +39267,10 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
   }, ["Recording 12:05, 840 MiB", "Recording (waiting) 12:05, 840 MiB", "Recording (no data) 12:05, 840 MiB", "Starting recording",
       "1:32 behind live, recording 12:05", "paused" + Model.SEP + "0:42 behind live, recording 1:02:05",
       "1:32 behind live", "1:32 behind live", "", "", ""])
-  checkCall("Recording: the passing lines -- where it records (the folder as shown, nothing without one) and the user's own stop", () => {
+  checkCall("Recording: the passing lines -- where it records (the folder as shown, nothing without one) and the user's own stop, which says the picture's `Nothing was recorded.` for a recording with no byte (J1089)", () => {
     return [Model.recordToLine(live()), Model.recordToLine(Model.recordView({ state: "starting" })), Model.recordSavedLine(ended()),
             Model.recordSavedLine(ended({ seconds: 30, bytes: 0 }))]
-  }, ["Recording to ~/Videos/omarchy-iptv", "", "Recording saved: 12 min, 840 MiB", "Recording saved: 0 min, 0 MiB"])
+  }, ["Recording to ~/Videos/omarchy-iptv", "", "Recording saved: 12 min, 840 MiB", "Nothing was recorded."])
   checkCall("Recording: the footer fit -- the recording state leads the playing line, before the name, so a long name loses its tail and never the numbers; at the bounds' largest values the state is 38 characters", () => {
     const longest = Model.playbackStateText({ recording: live({ seconds: 86400, bytes: 1099511627776, noData: true }) })
     const line = Model.footerStatus({ configured: true, count: 5, playingName: "A very long channel name " + "x".repeat(80), playbackState: longest })
@@ -39303,14 +39303,12 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
       [false, true, true, true]])
 
   // IPC.
-  checkCall("Recording: IPC -- `status`'s field is numbers and booleans or null; the record verb's reply is `{ ok, recording, seconds, bytes }` or `{ ok: false, error }` with a fixed word, never a name or a path", () => {
-    return [Model.ipcRecording(live({ waiting: true })), Model.ipcRecording(ended()), Model.ipcRecording(null),
-            Model.ipcRecordReply(JSON.stringify({ ok: true, kind: "player-record", record: { state: "starting", token: TOKEN, name: "BBC", folder: "~/V" } })),
-            Model.ipcRecordReply(JSON.stringify({ ok: false, error: { code: "disk_low", message: "x" }, record: null })),
-            Model.ipcRecordReply(JSON.stringify({ ok: false, error: { code: "busy", message: "x" } })),
-            Model.ipcRecordReply(JSON.stringify({ ok: false, error: { code: "/home/u/secret path", message: "x" } })), Model.ipcRecordReply("")]
-  }, [{ seconds: 725, bytes: 880803840, waiting: true, noData: false }, null, null, { ok: true, recording: true, seconds: 0, bytes: 0 },
-      { ok: false, error: "disk_low" }, { ok: false, error: "busy" }, { ok: false, error: "error" }, { ok: false, error: "no_output" }])
+  checkCall("Recording: IPC -- `status`'s field is numbers and booleans or null; the record verb answers as `pip` does (recordIpcAsk), so the reply reader written for section 6's first form is gone (J1090)", () => {
+    return [Model.ipcRecording(live({ waiting: true })), Model.ipcRecording(ended()), Model.ipcRecording(null), typeof Model.ipcRecordReply,
+            Model.recordIpcAsk("toggle", ""), Model.recordIpcAsk("stop", "busy"), Model.recordIpcAsk("pause", "")]
+  }, [{ seconds: 725, bytes: 880803840, waiting: true, noData: false }, null, null, "undefined",
+      { ok: true, kind: "record", requested: "toggle", state: "applying" }, { ok: false, kind: "record", requested: "stop", error: "busy" },
+      { ok: false, kind: "record", error: "bad_mode" }])
 
   // The card.
   checkCall("Recording: the card by reason word -- recordEndedNotice gives none for `stopped`, `player_stopped` and `player_quit` and one for every other word of the fixture and an unknown one; none for a record that is not ended or has no token in form; the limit phrase prints the bounds in force", () => {
@@ -39357,7 +39355,13 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
     const footer = [{ mode: "list" }, { mode: "list", wall: true }, { mode: "search", query: "" }, { mode: "search", query: "x" }]
       .map(o => Model.footerHints(Object.assign({ playing: true }, o)).filter(p => p[0] === Model.RECORD_KEY).length)
     return [Model.RECORD_KEY, row("Channel list"), row("Search"), footer]
-  }, ["Ctrl+R", ["Record this channel, or stop recording"], ["Record this channel, or stop recording"], [0, 0, 0, 0]])
+  }, ["Ctrl+R", ["record this channel, or stop recording"], ["record this channel, or stop recording"], [0, 0, 0, 0]])
+  checkCall("Recording (J1092): the help row's meaning is lower case like every neighbour's in its sections", () => {
+    const map = Model.keyboardMap()
+    const firsts = map.filter(x => x.title === "Channel list" || x.title === "Search")
+      .map(x => x.rows.filter(r => /^[A-Z]/.test(String(r[1]))).map(r => r[0] + " " + r[1]))
+    return [firsts, Model.RECORD_KEY_MEANING.charAt(0)]
+  }, [[[], []], "r"])
 
   // The player model: the record slot's watchdog and the verdicts.
   checkCall("Recording: the record slot's watchdog is each verb's sum and the margin, equal to player-bounds.json's `watchdogMs`, and the verb's bound its own sum", () => {
@@ -39457,6 +39461,75 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
   }, [["ending", 725, true], ["ending", undefined, null], null, null, null, null,
       ["recording", 730, null], ["recording", 730, null], ["ending", 730, 7], ["ending", 730, 7],
       ["ended", 725, null], ["recording", 725, null], [null, null, null], ["ending", undefined, null], ["recording", 725, null], 2000])
+  // ---- m4b: words, settings and the rest (J1088 to J1092, J1079; CM-3)
+  checkCall("Recording (m4b, J1088): a user's record verb whose helper answered a code no table holds -- bad_arguments, helper_damaged, no output, a bare error -- says `Recording did not answer. Try again.`; the service's own `ack` and `settle` say nothing; a code the tables hold keeps its own sentence, and `busy` its verb's", () => {
+    const refuse = code => Model.parseHelperStatus(code === "" ? "" : JSON.stringify({ ok: false, kind: "player", error: { code, message: "x" } }), "player-record")
+    const out = []
+    for (const verb of ["start", "stop", "toggle", "ack", "settle"]) {
+      out.push([verb, ["bad_arguments", "helper_damaged", "", "error"].map(c => Model.recordReplyLine(verb, refuse(c))), Model.recordNoAnswerLine(verb)])
+    }
+    return [out, Model.recordReplyLine("toggle", refuse("disk_low")), Model.recordReplyLine("stop", refuse("busy")), Model.recordReplyLine("ack", refuse("busy")),
+            Model.recordNoAnswerLine(""), Model.recordNoAnswerLine("constructor")]
+  }, [[["start", Array(4).fill("Recording did not answer. Try again."), "Recording did not answer. Try again."],
+       ["stop", Array(4).fill("Recording did not answer. Try again."), "Recording did not answer. Try again."],
+       ["toggle", Array(4).fill("Recording did not answer. Try again."), "Recording did not answer. Try again."],
+       ["ack", ["", "", "", ""], ""], ["settle", ["", "", "", ""], ""]],
+      "Not enough free space to record.", "The recording could not be stopped yet.", "", "", ""])
+  checkCall("Recording (m4b, J1088): recordKeyBusyLine -- the key says the toggle's `busy` sentence while the service's own `ack` or settling stop holds the slot, and nothing while a run of the user's own does", () =>
+    ["ack", "settle", "toggle", "start", "stop", "", "__proto__"].map(v => Model.recordKeyBusyLine(v)),
+    ["The last recording is still being finished. Try again.", "The last recording is still being finished. Try again.", "", "", "", "", ""])
+  checkCall("Recording (m4b, J1089): the user's stop owed at a later reading says `Nothing was recorded.` for a record that ended with no byte, as the stop's own reply does", () => {
+    const B = Model.recordBounds({})
+    const emptied = ended({ reason: "stopped", seconds: 4, bytes: 0, file: "" })
+    return [Model.recordFollowUp(emptied, null, { stopAsked: TOKEN }, B).said,
+            Model.recordReplyLine("toggle", { ok: true, record: emptied }), Model.recordReplyLine("stop", { ok: true, record: emptied }),
+            Model.recordSavedLine(ended({ reason: "stopped", seconds: 4, bytes: 1 }))]
+  }, ["Nothing was recorded.", "Nothing was recorded.", "Nothing was recorded.", "Recording saved: 0 min, 0 MiB"])
+  checkCall("Recording (m4b, J1091): the two bounds parse as every integer setting does -- \"90\", 90, 90.5, \"x\", null and each edge of the settings' range -- and recordBounds clamps them to the helper's range", () => {
+    const one = (m, g) => { const v = Model.settingsFrom({ recordMaxMinutes: m, recordMaxGiB: g }); const b = Model.recordBounds(v); return [v.recordMaxMinutes, v.recordMaxGiB, b.maxSeconds, b.maxBytes] }
+    return [one("90", "5"), one(90, 5), one(90.5, 5.5), one("x", "x"), one(null, null), one(0, 0), one(1, 1), one(1440, 1024), one(1441, 1025), one(-5, -5),
+            [Model.clampSetting("recordMaxMinutes", "90"), Model.clampSetting("recordMaxGiB", "5")]]
+  }, [[90, 5, 5400, 5368709120], [90, 5, 5400, 5368709120], [90, 5, 5400, 5368709120], [240, 20, 14400, 21474836480], [240, 20, 14400, 21474836480],
+      [1, 1, 60, 1073741824], [1, 1, 60, 1073741824], [1440, 1024, 86400, 1099511627776], [1440, 1024, 86400, 1099511627776], [1, 1, 60, 1073741824],
+      [90, 5]])
+  checkCall("Recording (m4b, J1079): a record carries the bounds it was started with (`maxSeconds`, `maxBytes`, whole numbers above 0) and the card's limit phrase reads them; a record that carries none, or carries them in another form, reads the current settings", () => {
+    const B = Model.recordBounds({ recordMaxMinutes: 240, recordMaxGiB: 20 })
+    const card = v => { const n = Model.recordEndedNotice(v, B); return n === null ? null : Model.recordCardText(n).body }
+    const view = Model.recordView({ state: "ended", token: TOKEN, reason: "limit_time", seconds: 5400, bytes: 1048576, maxSeconds: 5400, maxBytes: 2147483648 })
+    const forms = [90.5, "5400", -1, 0, true, null].map(x => Model.recordView({ state: "ended", token: TOKEN, reason: "limit_time", seconds: 60, bytes: 1048576, maxSeconds: x }).maxSeconds)
+    return [[view.maxSeconds, view.maxBytes], card(view),
+            card(Model.recordView({ state: "ended", token: TOKEN, reason: "limit_size", seconds: 60, bytes: 2147483648, maxSeconds: 5400, maxBytes: 2147483648 })),
+            card(Model.recordView({ state: "ended", token: TOKEN, reason: "limit_time", seconds: 60, bytes: 1048576 })), forms,
+            Model.recordView({ state: "recording", token: TOKEN, maxSeconds: 600, maxBytes: 67108864 }).maxSeconds]
+  }, [[5400, 2147483648], "It reached the 90 minute limit. Saved 90 min (1 MiB).", "It reached the 2 GiB limit. Saved 1 min (2 GiB).",
+      "It reached the 4 hour limit. Saved 1 min (1 MiB).", [undefined, undefined, undefined, undefined, undefined, undefined], 600])
+  checkCall("Recording (m4b, CM-3 h): an acknowledgement's answer clears the kept record only when it is the ended record of the token asked; another ended record, or a live one, is kept", () => {
+    const T2 = "fedcba9876543210fedcba9876543210"
+    const r = (kept, token) => { const a = Model.recordAckRead(kept, { ok: true }, token, []); return [a.recording === null ? null : a.recording.token === TOKEN ? "T" : "T2", a.done, a.acked] }
+    return [r(ended(), TOKEN), r(ended({ token: T2 }), TOKEN), r(live(), TOKEN), r(null, TOKEN)]
+  }, [[null, true, [TOKEN]], ["T2", true, [TOKEN]], ["T", true, [TOKEN]], [null, true, [TOKEN]]])
+  checkCall("Recording (m4b, CM-3 i): the stale path's settling stop needs a token in form -- a record whose keeper is alive and stale but whose token is not the start verb's form is asked nothing, and memoes nothing", () => {
+    const B = Model.recordBounds({})
+    const f = v => { const r = Model.recordFollowUp(v, null, {}, B); return [r.settle, r.staleAsked.length] }
+    return [f(live({ stale: true })), f(Model.recordView({ state: "recording", token: "x", keeperAlive: true, stale: true })),
+            f(Model.recordView({ state: "recording", keeperAlive: true, stale: true }))]
+  }, [[true, 1], [false, 0], [false, 0]])
+  checkCall("Recording (m4b, CM-3 k): the saved line is said after a `stop` as after a `toggle` -- the IPC's `record stop` over a record that ended inside its wait -- and never after a `start`, an `ack` or a `settle`", () => {
+    const done = { ok: true, record: ended({ reason: "stopped", seconds: 125, bytes: 5 * 1048576 }) }
+    return ["stop", "toggle", "start", "ack", "settle"].map(v => Model.recordReplyLine(v, done))
+  }, ["Recording saved: 2 min, 5 MiB", "Recording saved: 2 min, 5 MiB", "", "", ""])
+  checkCall("Recording (m4b, J1092): the shared helper-args fixture's record cases are the record builders' own argv, in order -- start, toggle, the settling stop, ack, recordings list and dir -- and the values helperSpawn moves off argv are the channel id, its name and the folder setting, never the ack's token", () => {
+    const HA = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/helper-args.json"), "utf8"))
+    const S = "/run/user/1000/omarchy-iptv/mpv.sock", dir = "/home/u/Private Videos", ch = { id: "u:1a2b3c4d", name: "Sports http://u:s3cret@cdn.test/x" }
+    const B = Model.recordBounds({ recordMaxMinutes: 90, recordMaxGiB: 5 })
+    const built = [Model.recordStartArgv(S, ch, dir, B), Model.recordToggleArgv(S, ch, dir, B), Model.recordStopArgv(S, true),
+                   Model.recordAckArgv(S, TOKEN), Model.recordingsListArgv(dir, S), Model.recordingsDirArgv(dir)].map(v => Model.helperArgv("/plugin/bin/omarchy-iptv", v))
+    const mine = HA.cases.filter(c => c.argv[3] === "recordings" || (c.argv[3] === "player" && c.argv[4] === "record"))
+    return [mine.length, mine.map((c, i) => JSON.stringify(c.argv) === JSON.stringify(built[i])),
+            mine.map(c => c.private.filter((x, i) => i % 2 === 0)), mine.map(c => c.command.indexOf(TOKEN) !== -1)]
+  }, [6, [true, true, true, true, true, true],
+      [["--id", "--name", "--record-dir"], ["--id", "--name", "--record-dir"], [], [], ["--record-dir"], ["--record-dir"]],
+      [false, false, false, true, false, false]])
 })()
 
 // ---- The helper-slot round (D-STATE-18, D-SRC-103, F-HARNESS-183; 2026-12-25) ----

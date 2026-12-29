@@ -108,6 +108,16 @@ var RECORD_CARD_TITLE = "Recording stopped"
 var RECORD_CARD_NOTHING = "Nothing was saved."
 var RECORD_CARD_GAP = "The recording may have a gap."
 var RECORD_CARD_UNANSWERED = "The disk may be slow or stuck."
+// The passing lines a record verb of the user's says when the helper gave no
+// answer the tables hold (J1088): a run that timed out, one that never
+// started, or a refusal whose code no table names. And the saved line's form
+// for a recording that ended before its first byte (J1089), the picture's
+// words.
+var RECORD_NO_ANSWER = "Recording did not answer. Try again."
+var RECORD_NOTHING_RECORDED = "Nothing was recorded."
+// The user's own record verbs; the service's own (`ack`, `settle`) say no
+// line of this kind.
+var RECORD_USER_VERBS = ["start", "stop", "toggle"]
 
 // The amounts (section 4): one unit for a size, powers of 1,024.
 var RECORD_MIB = 1048576
@@ -132,12 +142,16 @@ var RECORD_LIVE_STATES = ["creating", "starting", "recording"]
 var RECORD_OTHER = "other"
 var RECORD_TOKEN_LENGTH = 32
 var RECORD_VIEW_NUMBERS = ["startedAt", "seconds", "bytes"]
+// The bounds a record was started with (J1079), whole numbers above 0 as
+// record_view prints them; the card's limit phrase reads these, and the
+// current settings only for a record that carries none.
+var RECORD_VIEW_BOUNDS = ["maxSeconds", "maxBytes"]
 var RECORD_VIEW_MARKS = ["unsettled", "waiting", "noData", "gap", "unanswered"]
 
 // The guide's key (section 6): Ctrl+R in the list, search and wall, one key
 // for start and stop. Its help row; no footer pair in list mode (J976).
 var RECORD_KEY = "Ctrl+R"
-var RECORD_KEY_MEANING = "Record this channel, or stop recording"
+var RECORD_KEY_MEANING = "record this channel, or stop recording"
 
 // The tracks panel's sentence while a recording runs (the helper's
 // RECORD_TRACKS_CODE and RECORD_TRACKS_REFUSAL, J987).
@@ -284,6 +298,7 @@ function recordViewValue(key, value) {
   if (RECORD_VIEW_NUMBERS.indexOf(key) !== -1) {
     return typeof value === "number" && isFinite(value) && value >= 0 ? Math.floor(value) : undefined
   }
+  if (RECORD_VIEW_BOUNDS.indexOf(key) !== -1) return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined
   if (RECORD_VIEW_MARKS.indexOf(key) !== -1 || key === "stale") return typeof value === "boolean" ? value : undefined
   if (key === "reason") return recordReason(value)
   if (key === "detail") return recordOwn(RECORD_DETAILS, value) ? value : undefined
@@ -304,7 +319,7 @@ function recordView(raw) {
   if (typeof state !== "string" || RECORD_STATES.indexOf(state) === -1) return { state: RECORD_OTHER }
   var view = { state: state }
   var keys = ["token", "file", "folder", "name", "startedAt", "seconds", "bytes", "unsettled", "waiting", "noData",
-              "gap", "unanswered", "reason", "detail", "age", "stale"]
+              "gap", "unanswered", "reason", "detail", "age", "stale", "maxSeconds", "maxBytes"]
   for (var i = 0; i < keys.length; i++) {
     var shown = recordViewValue(keys[i], raw[keys[i]])
     // `name` is always there, "" when the record has none (the helper's own).
@@ -393,8 +408,11 @@ function recordToLine(view) {
   return folder === "" ? "" : "Recording to " + folder
 }
 
+// A recording that ended with no byte (its empty file removed) says the
+// picture's words instead (J1089).
 function recordSavedLine(view) {
   var v = view && typeof view === "object" ? view : {}
+  if (recordCount(v.bytes) === 0) return RECORD_NOTHING_RECORDED
   return "Recording saved: " + recordMinutesText(v.seconds) + ", " + recordSizeText(v.bytes)
 }
 
@@ -424,21 +442,6 @@ function ipcRecording(view) {
   if (!recordLive(view)) return null
   return { seconds: recordCount(view.seconds), bytes: recordCount(view.bytes),
            waiting: view.waiting === true, noData: view.noData === true }
-}
-
-// The IPC `record` verb's reply from a record verb's reply text (section
-// 6): `{ ok: true, recording, seconds, bytes }`, or `{ ok: false, error }`
-// with the refusal's code, which is a fixed word or "error".
-function ipcRecordReply(text) {
-  var doc = null
-  try { doc = JSON.parse(str(text)) } catch (e) { doc = null }
-  if (!doc || typeof doc !== "object" || Array.isArray(doc)) return { ok: false, error: "no_output" }
-  if (doc.ok !== true) {
-    var code = doc.error && typeof doc.error === "object" ? doc.error.code : ""
-    return { ok: false, error: recordOwn(RECORD_REFUSALS, code) || code === "busy" ? code : "error" }
-  }
-  var view = recordView(doc.record)
-  return { ok: true, recording: recordLive(view), seconds: recordCount(view ? view.seconds : 0), bytes: recordCount(view ? view.bytes : 0) }
 }
 
 // What the service keeps of a reply's record (`root.recording`, rebuilt from
@@ -499,10 +502,29 @@ function recordStopMemo(verb, reply, memo) {
   return held
 }
 
+// What a run of one of the user's record verbs says when the helper gave no
+// answer the tables hold (J1088): it timed out, it never started, or it
+// refused with a code no table names. "" for the service's own verbs
+// (`ack`, `settle`), which say nothing.
+function recordNoAnswerLine(verb) {
+  return RECORD_USER_VERBS.indexOf(str(verb)) !== -1 ? RECORD_NO_ANSWER : ""
+}
+
+// What the record key says when the slot is busy (J1088): the toggle's
+// `busy` sentence while the service's own acknowledgement or settling stop
+// holds the slot (`slotVerb` the verb in it), "" while a run of the user's
+// own does (a second press of a key whose first is still running says
+// nothing).
+function recordKeyBusyLine(slotVerb) {
+  var v = str(slotVerb)
+  return v === "ack" || v === "settle" ? RECORD_BUSY.toggle : ""
+}
+
 // What the service says once at the end of one of its record verbs (section
 // 6), from the reply parseHelperStatus made of it: a refusal's sentence by
-// the verb that asked (`busy` by verb, the acknowledge's saying nothing, and
-// a code the refusal table does not hold saying nothing); for an answer,
+// the verb that asked (`busy` by verb, the acknowledge's saying nothing), and
+// for a code the refusal table does not hold the user's verbs say
+// RECORD_NO_ANSWER (J1088) and the service's own nothing; for an answer,
 // `Recording to <folder as shown>` when the record now reads live after a
 // start or a toggle, `Recording saved: ...` when it reads ended by the
 // record verb's own word (`stopped`) after a stop or a toggle; "" otherwise:
@@ -512,7 +534,8 @@ function recordReplyLine(verb, reply) {
   var v = str(verb)
   if (r.ok !== true) {
     var code = r.error && typeof r.error === "object" ? str(r.error.code) : ""
-    return recordRefusalSentence(code, v)
+    if (code === "busy" || recordOwn(RECORD_REFUSALS, code)) return recordRefusalSentence(code, v)
+    return recordNoAnswerLine(v)
   }
   var view = recordView(r.record)
   if (recordLive(view)) return v === "start" || v === "toggle" ? recordToLine(view) : ""
@@ -558,8 +581,10 @@ function recordEndedNotice(view, bounds) {
     bytes: recordCount(view.bytes),
     gap: view.gap === true || view.waiting === true,
     unanswered: view.unanswered === true,
-    maxSeconds: b.maxSeconds === undefined ? RECORD_CLAMPS.maxSeconds[2] : b.maxSeconds,
-    maxBytes: b.maxBytes === undefined ? RECORD_CLAMPS.maxBytes[2] : b.maxBytes
+    // J1079: the bounds the record was started with, when it carries them;
+    // the current settings' otherwise.
+    maxSeconds: view.maxSeconds !== undefined ? view.maxSeconds : b.maxSeconds === undefined ? RECORD_CLAMPS.maxSeconds[2] : b.maxSeconds,
+    maxBytes: view.maxBytes !== undefined ? view.maxBytes : b.maxBytes === undefined ? RECORD_CLAMPS.maxBytes[2] : b.maxBytes
   }
 }
 
@@ -849,23 +874,24 @@ export {
   RECORD_REASON_UNKNOWN, RECORD_LIMIT_WORDS, RECORD_REASON_DETAILED,
   RECORD_DETAILS, RECORD_DETAIL_UNKNOWN, RECORD_REFUSALS, RECORD_BUSY,
   RECORD_CARD_TITLE, RECORD_CARD_NOTHING, RECORD_CARD_GAP,
-  RECORD_CARD_UNANSWERED, RECORD_MIB, RECORD_GIB, RECORD_MAX_MINUTES_DEFAULT,
+  RECORD_CARD_UNANSWERED, RECORD_NO_ANSWER, RECORD_NOTHING_RECORDED,
+  RECORD_USER_VERBS, RECORD_MIB, RECORD_GIB, RECORD_MAX_MINUTES_DEFAULT,
   RECORD_MAX_GIB_DEFAULT, RECORD_CLAMPS, RECORD_STATES, RECORD_LIVE_STATES,
-  RECORD_OTHER, RECORD_TOKEN_LENGTH, RECORD_VIEW_NUMBERS, RECORD_VIEW_MARKS,
-  RECORD_KEY, RECORD_KEY_MEANING, RECORD_TRACKS_CODE, RECORD_TRACKS_REFUSAL,
-  recordOwn, recordCount, recordSizeText, recordMinutesText,
-  recordLimitTimeText, recordLimitText, recordClamp, recordStartSpaceRefused,
-  recordSpaceLow, recordBounds, recordReason, recordReasonCarded,
-  recordDetailSentence, recordCardSentence, recordRefusalSentence,
-  recordTokenOk, recordViewValue, recordView, recordFromReply, recordLive,
-  recordEndedUnacked, recordPhase, recordAmountText, recordStateText,
-  recordToLine, recordSavedLine, recordTooltipLine, barWheelZaps,
-  ipcRecording, ipcRecordReply, recordKept, recordPreviousOf, recordStopMemo,
-  recordReplyLine, recordIpcAsk, recordIpcMode, recordEndedNotice,
-  recordCardText, RECORD_WATCH_KIND, RECORD_MEMO_MAX, recordMemoHas,
-  recordMemoAdd, recordWatched, recordFollowUp, recordAckRead,
-  recordWatchStep, recordEndingView, recordHeldEnding, RECORD_LOOK_MS,
-  recordSlotBound, recordLimitArgs, recordChannelArgs, recordStartArgv,
-  recordToggleArgv, recordStopArgv, recordAckArgv, recordingsListArgv,
-  recordingsDirArgv
+  RECORD_OTHER, RECORD_TOKEN_LENGTH, RECORD_VIEW_NUMBERS, RECORD_VIEW_BOUNDS,
+  RECORD_VIEW_MARKS, RECORD_KEY, RECORD_KEY_MEANING, RECORD_TRACKS_CODE,
+  RECORD_TRACKS_REFUSAL, recordOwn, recordCount, recordSizeText,
+  recordMinutesText, recordLimitTimeText, recordLimitText, recordClamp,
+  recordStartSpaceRefused, recordSpaceLow, recordBounds, recordReason,
+  recordReasonCarded, recordDetailSentence, recordCardSentence,
+  recordRefusalSentence, recordTokenOk, recordViewValue, recordView,
+  recordFromReply, recordLive, recordEndedUnacked, recordPhase,
+  recordAmountText, recordStateText, recordToLine, recordSavedLine,
+  recordTooltipLine, barWheelZaps, ipcRecording, recordKept, recordPreviousOf,
+  recordStopMemo, recordNoAnswerLine, recordKeyBusyLine, recordReplyLine,
+  recordIpcAsk, recordIpcMode, recordEndedNotice, recordCardText,
+  RECORD_WATCH_KIND, RECORD_MEMO_MAX, recordMemoHas, recordMemoAdd,
+  recordWatched, recordFollowUp, recordAckRead, recordWatchStep,
+  recordEndingView, recordHeldEnding, RECORD_LOOK_MS, recordSlotBound,
+  recordLimitArgs, recordChannelArgs, recordStartArgv, recordToggleArgv,
+  recordStopArgv, recordAckArgv, recordingsListArgv, recordingsDirArgv
 }
