@@ -1203,6 +1203,10 @@ class Stub(object):
                 # value that is no object: never seen (K50), J1029's lever.
                 if self.cache_fault == "error" or self.in_load_window(self.load_cache_s):
                     return (None, "property unavailable")
+                # An idle player, no file loaded: mpv answers `property
+                # unavailable` (K50, 451 reads; BH2b-4), never an object.
+                if self.cache_end() is None:
+                    return (None, "property unavailable")
                 if self.cache_fault == "junk":
                     return ([], None)
                 return (self.cache_state(), None)
@@ -1660,8 +1664,11 @@ class Stub(object):
         if d is None or name not in d["tracks"] or value in ("no", False):
             return False
         # `auto` names the track mpv picks, which on the stub's file is the
-        # first audio track and no subtitle: K19 measured `aid` 1 over a
-        # dump that began at `auto` ending nothing, as `auto` over `auto`.
+        # first audio track and no subtitle. INFERRED, not measured: K19
+        # set `aid` 1 over a dump that began at `auto` only after `no`
+        # (auto, then no, then 1: the file grew on, nothing ended); `aid` 1
+        # set directly over `auto` was not measured, and it is modelled as
+        # `auto` over `auto` is, which was. The `sid` half is UNMEASURED.
         same = {"aid": 1, "sid": "no"}[name]
         def track(v):
             return same if v == "auto" else v
@@ -1964,7 +1971,7 @@ class Stub(object):
         if not reply.pop("_silent", False):
             # The REPLY is point to point, as mpv answers the client that
             # asked.
-            alive = self.send(conn, reply)
+            alive = self.send(conn, wire_reply(reply, verb))
         # mpv's order: the reply says queued; the playloop moves the
         # position and sends the event afterwards.
         if apply is not None and alive:
@@ -2076,6 +2083,22 @@ class Stub(object):
 
 # ---- the self-test: each case names the measured rule it pins, and each
 # was seen red by mutating that rule (docs/QA-REWIND.md section 5).
+
+def wire_reply(reply, verb):
+    """The reply as mpv 0.42.0 writes it on the wire (CR-8): no `data` field
+    on an error but `error running command` (`invalid parameter`, `property
+    not found` and `property unavailable` measured), nor on a
+    `set_property` success (measured; `set_property_string` INFERRED to
+    match); every other command's success, and a dump's `error running
+    command`, carry `"data":null` or the value. `dispatch` keeps the field,
+    for its in-process readers."""
+    error = reply.get("error")
+    if error == "error running command":
+        return reply
+    if error == "success" and verb not in ("set_property", "set_property_string"):
+        return reply
+    return {k: v for k, v in reply.items() if k != "data"}
+
 
 def self_test():
     import unittest
@@ -3201,7 +3224,7 @@ def self_test():
             self.clock.tick(5.0)
             self.assertEqual(self.stub.cache_state()["seekable-ranges"], [])
             self.ask("other", 3, "drop-buffers")
-            self.assertEqual(self.conn("other").take(), [{"request_id": 3, "error": "invalid parameter", "data": None}])
+            self.assertEqual(self.conn("other").take(), [{"request_id": 3, "error": "invalid parameter"}])   # no data field (CR-8)
             self.stub.dispatch({"command": ["loadfile", "http://127.0.0.1:9/b.m3u8", "replace"], "request_id": 4})
             self.clock.tick(5.0)
             self.assertEqual(len(self.stub.cache_state()["seekable-ranges"]), 1)
@@ -3470,10 +3493,10 @@ def self_test():
             self.ask("a", 4, "enable_event", "tick")
             self.ask("a", 5, "get_property", "pause")
             self.assertEqual(self.conn("a").take(), [
-                {"request_id": 1, "error": ERR_NOT_FOUND, "data": None},
-                {"request_id": 2, "error": ERR_NOT_FOUND, "data": None},
-                {"request_id": 3, "error": ERR_PARAMETER, "data": None},
-                {"request_id": 4, "error": ERR_PARAMETER, "data": None},
+                {"request_id": 1, "error": ERR_NOT_FOUND},           # an error has no data field (CR-8)
+                {"request_id": 2, "error": ERR_NOT_FOUND},
+                {"request_id": 3, "error": ERR_PARAMETER},
+                {"request_id": 4, "error": ERR_PARAMETER},
                 {"request_id": 5, "error": "success", "data": False}])
             self.assertEqual(self.stub.outside, [("property", "user-data/not-the-helpers"), ("property", "volume-max"),
                                                  ("command", "playlist-next"), ("event", "tick")])
@@ -3500,13 +3523,24 @@ def self_test():
                 {"kind": "event", "name": "all", "inside": True}])
             self.assertEqual(os.stat(self.stub.surface_path).st_mode & 0o777, 0o600)
 
+        def test_an_idle_player_s_cache_state_is_property_unavailable(self):
+            # BH2b-4: no file loaded, mpv answers the cache state with an
+            # error and no data field (K50, 451 reads), never an object; a
+            # load gives the object.
+            self.ask("a", 1, "get_property", "demuxer-cache-state")
+            self.assertEqual(self.conn("a").take(), [{"request_id": 1, "error": "property unavailable"}])
+            self.playing()
+            self.ask("a", 2, "get_property", "demuxer-cache-state")
+            line, = self.conn("a").take()
+            self.assertEqual((line["error"], isinstance(line["data"], dict)), ("success", True))
+
         def test_a_stub_with_no_table_checks_no_name_and_says_so_in_its_record(self):
             # A copy of this script run from another folder (load_surface).
             self.stub.surface = None
             self.assertIsNone(surface_refusal(None, {"command": ["playlist-next"]}))
             self.ask("a", 1, "set_property", "user-data/not-the-helpers", "kept")
             self.ask("a", 2, "get_property", "user-data/not-the-helpers")
-            self.assertEqual(self.conn("a").take(), [{"request_id": 1, "error": "success", "data": None},
+            self.assertEqual(self.conn("a").take(), [{"request_id": 1, "error": "success"},   # set_property: no data (CR-8)
                                                      {"request_id": 2, "error": "success", "data": "kept"}])
             self.assertEqual(self.stub.outside, [])
 

@@ -7834,8 +7834,7 @@
       "lines": [
        {
         "request_id": 4,
-        "error": "property unavailable",
-        "data": null
+        "error": "property unavailable"
        }
       ]
      },
@@ -7977,8 +7976,7 @@
       "lines": [
        {
         "request_id": 10,
-        "error": "success",
-        "data": null
+        "error": "success"
        }
       ]
      },
@@ -8009,8 +8007,7 @@
       "lines": [
        {
         "request_id": 11,
-        "error": "success",
-        "data": null
+        "error": "success"
        }
       ]
      },
@@ -8472,8 +8469,7 @@
       "lines": [
        {
         "request_id": 10,
-        "error": "success",
-        "data": null
+        "error": "success"
        }
       ]
      },
@@ -8505,8 +8501,7 @@
       "lines": [
        {
         "request_id": 11,
-        "error": "success",
-        "data": null
+        "error": "success"
        }
       ]
      },
@@ -9186,8 +9181,7 @@
       "lines": [
        {
         "request_id": 2,
-        "error": "invalid parameter",
-        "data": null
+        "error": "invalid parameter"
        }
       ]
      },
@@ -9253,8 +9247,7 @@
       "lines": [
        {
         "request_id": 10,
-        "error": "success",
-        "data": null
+        "error": "success"
        }
       ]
      },
@@ -9359,8 +9352,7 @@
       "lines": [
        {
         "request_id": 1,
-        "error": "property not found",
-        "data": null
+        "error": "property not found"
        }
       ]
      }
@@ -9437,8 +9429,7 @@
       "lines": [
        {
         "request_id": 1,
-        "error": "property unavailable",
-        "data": null
+        "error": "property unavailable"
        }
       ]
      }
@@ -9950,7 +9941,7 @@
    },
    {
     "name": "the-tracks-set-to-auto-before-a-load",
-    "what": "`aid` set to `auto` over a dump that began at `auto` ends nothing and the file grows on; set to `auto` over a dump that began on a chosen track it ends the dump, `error running command`, as a newly selected track does (K19, on raw MPEG-TS with two audio tracks, a fresh player each case). Also measured there, and the last dump here: `aid` set to the track `auto` picked (track 1) over a dump that began at `auto` ends nothing. Not modelled: with `aid` set to `no` the file stopped growing until a track was selected again.",
+    "what": "`aid` set to `auto` over a dump that began at `auto` ends nothing and the file grows on; set to `auto` over a dump that began on a chosen track it ends the dump, `error running command`, as a newly selected track does (K19, on raw MPEG-TS with two audio tracks, a fresh player each case). The last dump here is INFERRED, not measured: `aid` set to the track `auto` picked (track 1) directly over a dump that began at `auto` ends nothing; K19 measured track 1 over such a dump only after `no` (auto, then no, then 1: the file grew on), and the subtitle half is unmeasured. Not modelled: with `aid` set to `no` the file stopped growing until a track was selected again.",
     "steps": [
      {
       "setup": "playing"
@@ -10003,8 +9994,7 @@
       "lines": [
        {
         "request_id": 10,
-        "error": "success",
-        "data": null
+        "error": "success"
        }
       ]
      },
@@ -10057,8 +10047,7 @@
       "lines": [
        {
         "request_id": 11,
-        "error": "success",
-        "data": null
+        "error": "success"
        }
       ]
      },
@@ -10097,8 +10086,7 @@
       "lines": [
        {
         "request_id": 12,
-        "error": "success",
-        "data": null
+        "error": "success"
        }
       ]
      },
@@ -10153,8 +10141,7 @@
       "lines": [
        {
         "request_id": 13,
-        "error": "success",
-        "data": null
+        "error": "success"
        }
       ]
      },
