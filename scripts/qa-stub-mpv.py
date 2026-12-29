@@ -143,23 +143,31 @@ transcripts of tests/fixtures/stub-mpv-ipc.json:
   * while nothing is read (a pause past the forward quota), the cache's
     end, the total and the file stand still and `raw-input-rate` is
     absent from `demuxer-cache-state`.
+  * while a provider sends nothing (the connection held, unpaused; step
+    r3's K29, raw MPEG-TS and HLS, mpv 0.42.0), the cache's end and the
+    file stand still, `underrun` reads true, and `raw-input-rate` STAYS,
+    at the last value it read, for as long as the stall lasts (one value
+    over 170 s): the `provider-stop` lever.
 
 What was NOT measured, and is this stub's own answer (each is listed under
-`unmeasured` in the fixture, so nobody reads it as mpv's): a loader that
-does not hold the dump gets its reply before the events (a loader that
-held it was measured so; K7 will measure the other, J1039); a stop with no
-dump running (`success`, the manual's reading; K46 will measure it); a
-start that is not asynchronous, a relative name, an end other than `no`,
-an extension other than `.ts` and a start on an idle player (all refused:
-the helper sends none of them, and a helper that did would be red here);
-`playlist/0/id` on an idle player (`property unavailable`); the `error`
-and `idle` endings (K27, K28); that the first load of an idle player
-sends no `end-file`; a start whose position is no number (`invalid
-parameter`); what `auto` selects when the helper writes it to `aid` and
-`sid` before a load (nothing new over a dump that began at `auto`, a new
-track over one that began on a chosen track); the lines of a SIGTERM beyond the dump's `success` (the
-stub sends a quit's); and the word for a command or an event outside
-the surface table (`invalid parameter`).
+`unmeasured` in the fixture, so nobody reads it as mpv's): the `error`
+ending (K27 never produced it: every failure it made ended `eof`); a
+`demuxer-cache-state` value that is no object (K50 never saw one); the
+lines of a SIGTERM beyond the dump's `success` (the stub sends a quit's);
+and the word for a command or an event outside the surface table
+(`invalid parameter`). The `idle` ending is listed there too, and is
+WRONG: under `--idle=once` mpv quits after `end-file` `stop` (K28), where
+the stub stays idle; its correction is held back because keeper rows lean
+on it (step r2, BR2-2). Measured in step r2 (K46, K49, K50, K7, K14, K19)
+and moved to the fixture's transcripts: a stop with no dump running; a
+start that is not asynchronous, a relative name, an end that is a number
+and an extension other than `.ts` (all RUN on mpv, so the stub runs them
+since); a start that is no number and one on an idle player (refused);
+`playlist/0/id` on an idle player (`property not found`); the first load
+of an idle player; the cache state's error in a load's window; the
+loader's own lines; a kill; and what `auto` selects. Where mpv sends an
+error with no `data` field (`invalid parameter`, a property's errors) the
+stub still sends `data: null`, which no reader of the helper's reads.
 
 Levers, by word: `Stub.lever()` in a test's own process, STUB_LEVERS (a
 comma list read at start) and STUB_CONTROL (a file read line by line
@@ -170,13 +178,15 @@ dump as a newly selected track does; `write-fail`, `write-stall` and
 write that never starts, the stub's own) or while it runs (the measured
 transcripts `a-write-that-fails` and `a-write-that-blocks` pull them after
 whole blocks are written, J1039); `input-stop` and `input-resume` stop and start the
-reading; `no-range` and `range` empty the seekable ranges; `refuse-dump`
+reading (the pause past the quota); `provider-stop` and `provider-resume`
+stop and start it as a provider that sends nothing does (the rate held,
+`underrun` true while unpaused); `no-range` and `range` empty the seekable ranges; `refuse-dump`
 and `accept-dump` refuse a start; `hold-close` and `release-close` hold
 the file open past the replies; `withhold <command>` and `answer
 <command>` leave a command unanswered and unrun; `cache-error` and
 `cache-junk` make `demuxer-cache-state` answer an error, or answer a value
-that is no object, and `cache-answer` puts it back (both UNMEASURED, the
-lead's J1029: marked so in the fixture); `rate <bytes a second>` sets the
+that is no object, and `cache-answer` puts it back (the error measured
+in a load's window by K50; the value that is no object never seen, J1029); `rate <bytes a second>` sets the
 stream's rate. STUB_BYTE_RATE sets it at start. SIGTERM to a
 stub in a process of its own is the `quit` lever: a real player that
 was sent SIGTERM answered its dump `success` (measured), where a
@@ -386,7 +396,6 @@ DUMP_BLOCK = 262144
 # name with none (measured once). `.ts` is the one extension the spike
 # wrote and the one the helper sends; any other is refused here, measured
 # or not, so a helper that sends one is red.
-DUMP_EXTENSIONS = (".ts",)
 # What mpv sends every client around a file's end and start (measured at a
 # load, at the stream's end and at a quit, on the connection that held a
 # dump and on two others).
@@ -837,6 +846,7 @@ class Stub(object):
         self.entry_id = 0
         self.input_off_total = 0.0
         self.input_off_since = None
+        self.provider_off = None   # step r3: the rate a stalled provider leaves held, or None
         self.write_mode = "ok"
         self.refuse_dump = False
         self.hold_close = False
@@ -845,6 +855,10 @@ class Stub(object):
         self.held_files = []
         self.withhold = set()
         self.stalled = []
+        # Requests a connection sent after its own start that was not
+        # asynchronous: mpv answers none of them until that dump is over
+        # (measured, K49).
+        self.sync_held = []
         self.quiet = {}
         self.ended = False
         self.exit = None
@@ -991,6 +1005,11 @@ class Stub(object):
             # reads nothing (measured through a pause past the forward
             # quota: 487,035, then no key, then 336,021).
             state["raw-input-rate"] = int(self.byte_rate)
+        elif self.provider_off is not None:
+            # A provider that sends nothing: mpv 0.42.0 keeps the last rate it
+            # read and reads `underrun` true while unpaused (step r3's K29).
+            state["raw-input-rate"] = self.provider_off
+            state["underrun"] = not self.props.get("pause")
         return state
 
     def _cache_leaves(self, end, floor, reader):
@@ -1077,8 +1096,8 @@ class Stub(object):
                 pos = self.time_pos()
                 return (pos, None) if pos is not None else (None, "property unavailable")
             if name == "demuxer-cache-state":
-                # The two faults are this stub's own, UNMEASURED (J1029):
-                # what mpv answers there is a K row's to measure.
+                # The error: mpv's answer in a load's window (K50). The
+                # value that is no object: never seen (K50), J1029's lever.
                 if self.cache_fault == "error":
                     return (None, "property unavailable")
                 if self.cache_fault == "junk":
@@ -1088,8 +1107,8 @@ class Stub(object):
                 # The entry that plays (the helper loads with `replace`, so
                 # it is entry 0): new at every load, the same address
                 # included (measured). Before the first load there is no
-                # entry 0; what mpv says then was not measured.
-                return (self.entry_id, None) if self.entry_id else (None, "property unavailable")
+                # entry 0, and mpv says `property not found` (measured, K49).
+                return (self.entry_id, None) if self.entry_id else (None, "property not found")
             if name in self.props:
                 return (self.props[name], None)
             if name.startswith("user-data/"):
@@ -1332,6 +1351,12 @@ class Stub(object):
             return
         self.send(d["conn"], {"request_id": d["rid"], "error": error, "data": None})
         self.release(d)
+        if d.get("sync"):
+            with self.lock:
+                held = [(c, r) for c, r in self.sync_held if c is d["conn"]]
+                self.sync_held = [(c, r) for c, r in self.sync_held if c is not d["conn"]]
+            for conn, req in held:
+                self.handle(conn, req, resumed=True)
 
     def file_turn(self, d, ended, reason, started):
         """The lines around a file's end, in the measured order: the two
@@ -1384,24 +1409,28 @@ class Stub(object):
     def dump_refusal(self, req, start, end, name):
         """Why a dump's start is refused at once, or None. Measured: a
         target whose folder is not there, and a name with no extension
-        (`error running command`, nothing made). The rest are this stub's
-        own strictness, marked unmeasured in the fixture: a start that is
-        not asynchronous (mpv would run it and hold that connection; the
-        stub refuses so that a helper which forgets the field is red), an
-        end other than `no`, a start that is no number, an idle player, a
-        name that is not absolute (mpv writes it into its working folder
-        and expands `~/`), and an extension other than `.ts`."""
-        if req.get("async") is not True:
-            return ERR_COMMAND
+        (`error running command`, nothing made); a start that is no number
+        (`invalid parameter`) and one on an idle player (`error running
+        command`), K49. Measured to RUN (K49, mpv 0.42.0): a start that is
+        not asynchronous (dump_cache holds its connection), a name that is
+        not absolute (written into the player's working folder), an end
+        that is a number (dump_cache), and an extension other than `.ts`
+        (mpv picks the container by it: `.mkv` wrote Matroska; this stub
+        writes its own bytes whatever the name)."""
         try:
             float(start)
         except (TypeError, ValueError):
             return ERR_PARAMETER
-        if isinstance(start, bool) or end != "no" or self.loaded_at is None or self.refuse_dump:
+        if isinstance(start, bool) or self.loaded_at is None or self.refuse_dump:
             return ERR_COMMAND
-        if not isinstance(name, str) or not name.startswith("/"):
+        if end != "no":
+            try:
+                float(end)
+            except (TypeError, ValueError):
+                return ERR_PARAMETER
+        if not isinstance(name, str) or not name:
             return ERR_COMMAND
-        if os.path.splitext(os.path.basename(name))[1] not in DUMP_EXTENSIONS:
+        if not os.path.splitext(os.path.basename(name))[1]:
             return ERR_COMMAND
         return None
 
@@ -1409,7 +1438,7 @@ class Stub(object):
         """`dump-cache <start> <end> <file>`. An empty file name stops the
         running dump: `success` to the sender, then the dump's own reply to
         its holder, then the file is let go; with no dump running it is
-        `success` and nothing else (the manual's reading, NOT measured). A
+        `success` and nothing else (measured, K46). A
         start that is refused answers at once and makes nothing. A start
         that runs gets NO reply until the dump is over, and a dump already
         running ends first, with `success` to its holder."""
@@ -1443,6 +1472,21 @@ class Stub(object):
                          "written": 0, "final": 0, "dead": self.write_mode == "fail",
                          "backlog": max(0.0, cache_end - at) * self.byte_rate, "began": self._input_time(),
                          "tracks": {"aid": self.props.get("aid", "auto"), "sid": self.props.get("sid", "auto")}}
+            self.dump["sync"] = req.get("async") is not True
+            if end != "no":
+                # An end inside the cache: the span is written and the dump
+                # answers `success` by itself at once (K49: 21.8 to 24.8
+                # with the cache to 31.9, its reply 2 ms after the start).
+                # An end past the cache's end was not measured.
+                d = self.dump
+                d["backlog"] = max(0.0, min(float(end), cache_end) - at) * self.byte_rate
+                d["began"] = float("inf")
+                self.pump()
+                self.dump = None
+                d["final"] = int(d["backlog"])
+                out["_silent"] = True
+                out["_after"] = [lambda: self.finish_dump(old, "success"), lambda: self.finish_dump(d, "success")]
+                return out
             self.pump()
             out["_silent"] = True
             out["_after"] = [lambda: self.finish_dump(old, "success")]
@@ -1456,7 +1500,13 @@ class Stub(object):
         d = self.dump
         if d is None or name not in d["tracks"] or value in ("no", False):
             return False
-        return value != d["tracks"][name]
+        # `auto` names the track mpv picks, which on the stub's file is the
+        # first audio track and no subtitle: K19 measured `aid` 1 over a
+        # dump that began at `auto` ending nothing, as `auto` over `auto`.
+        same = {"aid": 1, "sid": "no"}[name]
+        def track(v):
+            return same if v == "auto" else v
+        return track(value) != track(d["tracks"][name])
 
     def lever(self, line):
         """Pull one lever, by its word: what a test, STUB_LEVERS and the
@@ -1506,6 +1556,12 @@ class Stub(object):
                     self.handle(conn, req, resumed=True)
             elif word in ("input-stop", "input-resume"):
                 self.set_input(word == "input-resume")
+            elif word in ("provider-stop", "provider-resume"):
+                if word == "provider-stop" and self.provider_off is None:
+                    self.provider_off = int(self.byte_rate)
+                elif word == "provider-resume":
+                    self.provider_off = None
+                self.set_input(word == "provider-resume")
             elif word in ("refuse-dump", "accept-dump"):
                 self.refuse_dump = word == "refuse-dump"
             elif word in ("no-range", "range"):
@@ -1671,6 +1727,9 @@ class Stub(object):
             with self.lock:
                 if self.dump is not None and self.write_mode == "stall":
                     self.stalled.append((conn, req))
+                    return True
+                if self.dump is not None and self.dump.get("sync") and self.dump["conn"] is conn:
+                    self.sync_held.append((conn, req))
                     return True
         if verb in self.withhold:
             return True
@@ -2753,19 +2812,16 @@ def self_test():
         """The recording. The measured transcripts are replayed line for
         line; the cases after them hold what a transcript cannot say."""
 
-        MEASURED = [
-            "a-load-ends-the-dump", "a-newly-selected-track-ends-the-dump", "a-quit-ends-the-dump",
-            "a-second-dump-from-another-connection", "a-start-that-cannot-open-its-target",
-            "a-stop-from-another-connection", "a-stop-from-the-holder", "a-write-that-blocks", "a-write-that-fails",
-            "the-entry-id-is-new-at-every-load", "the-holder-closes", "the-streams-end-ends-the-dump"]
-        UNMEASURED = [
-            "a-kill-of-the-player", "a-name-that-is-not-absolute", "a-start-on-an-idle-player",
-            "a-start-that-is-not-asynchronous", "a-start-whose-position-is-no-number", "a-stop-with-no-dump-running",
-            "an-end-other-than-no",
-            "an-extension-other-than-ts", "the-cache-state-read-that-errors", "the-cache-state-that-is-no-object",
-            "the-entry-id-of-an-idle-player", "the-error-ending",
-            "the-first-load-of-an-idle-player", "the-idle-ending", "the-loaders-own-lines-at-a-load",
+        MEASURED = ["a-kill-of-the-player", "a-load-ends-the-dump", "a-name-that-is-not-absolute",
+            "a-newly-selected-track-ends-the-dump", "a-quit-ends-the-dump", "a-second-dump-from-another-connection",
+            "a-start-on-an-idle-player", "a-start-that-cannot-open-its-target", "a-start-that-is-not-asynchronous",
+            "a-start-whose-position-is-no-number", "a-stop-from-another-connection", "a-stop-from-the-holder",
+            "a-stop-with-no-dump-running", "a-write-that-blocks", "a-write-that-fails", "an-end-other-than-no",
+            "an-extension-other-than-ts", "the-cache-state-read-that-errors", "the-entry-id-is-new-at-every-load",
+            "the-entry-id-of-an-idle-player", "the-first-load-of-an-idle-player", "the-holder-closes",
+            "the-loaders-own-lines-at-a-load", "the-streams-end-ends-the-dump",
             "the-tracks-set-to-auto-before-a-load"]
+        UNMEASURED = ["the-cache-state-that-is-no-object", "the-error-ending", "the-idle-ending"]
 
         def section(self):
             with open(self.FIXTURE, encoding="ascii") as handle:
@@ -2775,7 +2831,14 @@ def self_test():
             steps = 0
             for row in rows:
                 self.fresh()
-                self.replay(row["name"], row["steps"])
+                # A relative target is written into the player's working
+                # folder (K49), so each row runs in its own.
+                here = os.getcwd()
+                os.chdir(self.dir)
+                try:
+                    self.replay(row["name"], row["steps"])
+                finally:
+                    os.chdir(here)
                 steps += len(row["steps"])
             return steps
 
@@ -2786,14 +2849,14 @@ def self_test():
             # Every transcript, by name: one that left the fixture would
             # otherwise leave the replay green and shorter.
             self.assertEqual(sorted(row["name"] for row in section["transcripts"]), self.MEASURED)
-            self.assertEqual(self.replay_all(section["transcripts"]), 159)
+            self.assertEqual(self.replay_all(section["transcripts"]), 266)
 
         def test_the_stubs_own_answers_say_they_are_unmeasured_and_replay(self):
             section = self.section()
             self.assertEqual(sorted(row["name"] for row in section["unmeasured"]), self.UNMEASURED)
             for row in section["unmeasured"]:
                 self.assertTrue(row["what"].strip() and row["stub"].strip(), row["name"])
-            self.assertEqual(self.replay_all(section["unmeasured"]), 108)
+            self.assertEqual(self.replay_all(section["unmeasured"]), 28)
 
         def test_both_replies_are_written_before_the_file_is_let_go(self):
             # Measured: the stop's reply after 0.3 ms, the dump's own after
@@ -2870,6 +2933,26 @@ def self_test():
             self.advance(6.0)
             state = self.stub.get("demuxer-cache-state")[0]
             self.assertEqual(state["raw-input-rate"], 174080)
+            self.assertEqual(state["cache-end"], round(end + 6.0, 3))
+            self.assertGreater(self.size("a.ts"), size)
+
+        def test_a_provider_that_sends_nothing_holds_the_rate_and_reads_underrun(self):
+            self.playing()
+            self.dump("keeper", 2, "a.ts")
+            self.advance(6.0)
+            state = self.stub.get("demuxer-cache-state")[0]
+            self.assertTrue(self.stub.lever("provider-stop"))
+            end, size = state["cache-end"], self.size("a.ts")
+            self.advance(30.0)
+            state = self.stub.get("demuxer-cache-state")[0]
+            self.assertEqual(state["raw-input-rate"], 174080)
+            self.assertTrue(state["underrun"])
+            self.assertEqual(state["cache-end"], end)
+            self.assertEqual(self.size("a.ts"), size)
+            self.assertTrue(self.stub.lever("provider-resume"))
+            self.advance(6.0)
+            state = self.stub.get("demuxer-cache-state")[0]
+            self.assertFalse(state["underrun"])
             self.assertEqual(state["cache-end"], round(end + 6.0, 3))
             self.assertGreater(self.size("a.ts"), size)
 

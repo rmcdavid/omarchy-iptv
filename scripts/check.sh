@@ -28,6 +28,9 @@
 #                                D-SINK-102)
 #   6d. chno preflight           (scripts/dev-harness/chno-scenario.sh check-tree:
 #                                the channel-number seams; F-HARNESS-122)
+#   6e. record preflight         (scripts/dev-harness/record-scenario.sh check-tree:
+#                                the recording rig's parts, rows, tools,
+#                                namespace and root; M2-06)
 #   7. ASCII check on code files (glyphs are allowed in .qml only) and the
 #                                control-byte check. BOTH scan the working
 #                                TREE, not the index: `git ls-files --cached
@@ -2770,6 +2773,13 @@ OPEN_PREFLIGHT_MIN=${OPEN_PREFLIGHT_MIN:-19}
 # control set to fifo_size=1115505 turns only the control red. The tree
 # 320 passed.
 RELAY_SCENARIO_MIN=${RELAY_SCENARIO_MIN:-320}
+# M2-06 (2026-12-28, the recording rig's step r4): the record scenario's
+# preflight (scripts/dev-harness/record-scenario.sh check-tree,
+# tests/record_rig.py): ONE check line over the rig's own parts -- its 55
+# rows each with a function, the tools, the encoders, a private network
+# namespace with its dummy interface and the bwrap root -- starting no
+# player. The rows themselves are the live mode's, run under the heavy lock.
+RECORD_PREFLIGHT_MIN=${RECORD_PREFLIGHT_MIN:-1}
 # D-REL-14 (C2, 2026-11-22, lane-relsplit2): the service split guard
 # (scripts/split-service.py --check) judges every `root.N` site in the
 # service's files against the root's members -- 2,267 on this tree, all in
@@ -3729,6 +3739,32 @@ elif (( relay_rc == 77 )); then
   fi
 else
   cat "$relay_log"; bad "relay scenario (exit $relay_rc)"
+fi
+
+step "scripts/dev-harness/record-scenario.sh check-tree (M2-06)"
+# The recording rig (docs/ARCHITECTURE-RECORDING.md 10.5) observes the
+# keeper, the start and stop verbs and the player at the real mpv and at
+# the stub, in a private namespace and a bwrap root; its live rows run
+# for hours and are a lane's or the lead's. This preflight proves only that
+# the rig can run here: every row has its function, the tools and encoders
+# are present, and the namespace and root can be built. A machine that
+# cannot answers 77 with the reason: RED here unless
+# RECORD_PREFLIGHT_SKIP_OK=1 is set, for the logo step's reason -- a skipped
+# rig is red unless the machine cannot run it (10.5).
+record_log=$CHECK_TMP/record-scenario.log
+"$ROOT/scripts/dev-harness/record-scenario.sh" check-tree >"$record_log" 2>&1; record_rc=$?
+if (( record_rc == 0 )); then
+  record_n=$(grep -c '^PASS' "$record_log" || true)
+  if (( record_n < RECORD_PREFLIGHT_MIN )); then cat "$record_log"; bad "record preflight ran $record_n checks, expected at least $RECORD_PREFLIGHT_MIN"; else ok "record preflight ($record_n checks)"; fi
+elif (( record_rc == 77 )); then
+  record_why=$(grep -a '^SKIP' "$record_log" | head -1 | sed 's/^SKIP record-scenario: //')
+  if [[ ${RECORD_PREFLIGHT_SKIP_OK:-0} == 1 ]]; then
+    printf 'SKIP record preflight (RECORD_PREFLIGHT_SKIP_OK=1): %s\n' "$record_why"
+  else
+    bad "record preflight SKIPPED, which is not green: $record_why (set RECORD_PREFLIGHT_SKIP_OK=1 to accept a gate that built no rig)"
+  fi
+else
+  cat "$record_log"; bad "record preflight (exit $record_rc)"
 fi
 
 step "ascii check (code files)"
