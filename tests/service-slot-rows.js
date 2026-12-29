@@ -457,7 +457,7 @@ module.exports = function slotRows(t) {
   }, { armed: Model.playerWatchdogMs("record-toggle"), fallen: { running: false, inFlight: true }, before: true,
        atBound: { inFlight: false, owed: false, signals: [], said: ["Recording did not answer. Try again."] }, next: "", starts: 1 })
 
-  checkCall("Recording (the owed exit, J726's shape): a record helper still running at the bound is sent SIGTERM and its exit is owed -- the slot stays taken (a press is busy) -- `Recording did not answer. Try again.` is said once at the bound (J1088), and that exit, whatever it printed, is read as nothing: no second line, the kept record unchanged; then the slot is free", () => {
+  checkCall("Recording (the owed exit, J726's shape; J1112): a record helper still running at the bound is sent SIGTERM and its exit is owed -- the slot stays taken (a press is busy) and nothing is said yet -- and that exit, whatever it printed, is read as nothing (the kept record unchanged); it asks one reading, which here shows the same record as before the press (none), so `Recording did not answer. Try again.` is said once; then the slot is free", () => {
     const h = playingBoot()
     h.ipc.record("start")
     const armed = h.ids.recordWatchdog.armedInterval
@@ -465,9 +465,14 @@ module.exports = function slotRows(t) {
     h.elapse(armed)
     const atBound = { signals: h.ids.recordProc.signals.slice(), owed: h.root.recordExitOwed, inFlight: h.root.recordInFlight, press: h.root.toggleRecording(), said: said(h) }
     h.recordExit(0, recReply("start", live()))
-    return { armed, atBound, said: said(h), recording: h.root.recording, inFlight: h.root.recordInFlight, owed: h.root.recordExitOwed, next: h.root.toggleRecording() }
-  }, { armed: Model.playerWatchdogMs("record-start"), atBound: { signals: [15], owed: true, inFlight: true, press: "busy", said: ["Recording did not answer. Try again."] },
-       said: ["Recording did not answer. Try again."], recording: null, inFlight: false, owed: false, next: "" })
+    h.drain()
+    const atExit = { said: said(h).slice(), recording: h.root.recording, asked: h.root.controlKind === Model.RECORD_WATCH_KIND && h.ids.controlProc.running }
+    h.ids.controlProc.running = false
+    h.root.handleControlResult(JSON.stringify({ ok: true, kind: "status", running: true, record: null }) + "\n")
+    h.drain()
+    return { armed, atBound, atExit, said: said(h), inFlight: h.root.recordInFlight, owed: h.root.recordExitOwed, next: h.root.toggleRecording() }
+  }, { armed: Model.playerWatchdogMs("record-start"), atBound: { signals: [15], owed: true, inFlight: true, press: "busy", said: [] },
+       atExit: { said: [], recording: null, asked: true }, said: ["Recording did not answer. Try again."], inFlight: false, owed: false, next: "" })
 
   checkCall("Recording: the watchdog is armed with the bound of the verb in the slot -- start, stop and toggle each its own sum and the margin (Model.playerWatchdogMs, held to the helper's by player-bounds.json)", () => {
     const out = []
@@ -820,61 +825,168 @@ module.exports = function slotRows(t) {
     return { runs: out.runs, card: cards(h), ack: recRun(h).verb }
   }, { runs: [[10, W], [20, W], [30, W]], card: ["The player was stopped. Saved 2 min (5 MiB)."], ack: "ack" })
 
-  checkCall("Recording (J1086): the user's stop is always told -- a toggle over the live record answered `ending` says nothing then; the later reading that shows that token ended `stopped` says `Recording saved: ...` once and acknowledges it; a second reading of it while the acknowledgement is out says nothing more, and the answered acknowledgement lets the token go; red on 9ce09cfa, which never said it (BM3-2)", () => {
+  // ---- the settle round's S-M (J1111): one rule tells every ending once, by its card or by its line ----
+  const SAVED = "Recording saved: 2 min, 5 MiB"
+  checkCall("Recording (S-M, J1111): the key's stop told by its reply -- a toggle answered ended `stopped` and printed (not acknowledged) says its line once; the readings after it, before and after its acknowledgement, say nothing more, and the told list is empty once the record is acknowledged", () => {
+    const h = playingBoot()
+    h.root.recording = Model.recordView(live())
+    h.root.toggleRecording()
+    h.recordExit(0, recReply("toggle", ended(), { acked: false }))
+    h.drain()
+    const atReply = [said(h).slice(), h.root.recordTold.length]
+    ctl(h, "status", { ok: true, kind: "status", running: true, record: ended() })
+    const run = recRun(h)
+    h.recordExit(0, recReply("ack", null, { acked: true }))
+    h.drain()
+    ctl(h, "status", { ok: true, kind: "status", running: true, record: null })
+    return { atReply, said: said(h), ack: [run.verb, run.token === TOKEN], told: h.root.recordTold, recording: h.root.recording }
+  }, { atReply: [[SAVED], 1], said: [SAVED], ack: ["ack", true], told: [], recording: null })
+
+  checkCall("Recording (S-M, J1111): the key's stop told by a later reading -- a toggle answered `ending` says nothing then; the reading that shows that token ended `stopped` says the saved line once and acknowledges it; a second reading of it while the acknowledgement is out says nothing more", () => {
     const h = playingBoot()
     h.root.recording = Model.recordView(live())
     h.root.toggleRecording()
     h.recordExit(0, recReply("toggle", live({ state: "ending" })))
     h.drain()
-    const atReply = { said: said(h), held: h.root.recordStopAsked === TOKEN }
+    const atReply = said(h).slice()
     ctl(h, "status", { ok: true, kind: "status", running: true, record: ended() })
     const run = recRun(h)
     ctl(h, "status", { ok: true, kind: "status", running: true, record: ended() })
     h.recordExit(0, recReply("ack", null, { acked: true }))
     h.drain()
-    return { atReply, said: said(h), ack: [run.verb, run.token === TOKEN], cards: cards(h).length, held: h.root.recordStopAsked, recording: h.root.recording }
-  }, { atReply: { said: [], held: true }, said: ["Recording saved: 2 min, 5 MiB"], ack: ["ack", true], cards: 0, held: "", recording: null })
+    return { atReply, said: said(h), ack: [run.verb, run.token === TOKEN], cards: cards(h).length, told: h.root.recordTold, recording: h.root.recording }
+  }, { atReply: [], said: [SAVED], ack: ["ack", true], cards: 0, told: [], recording: null })
 
-  checkCall("Recording (J1086): no second line when the stop's own reply said it -- a toggle answered ended `stopped` and printed (not acknowledged) says its line once, and the readings after it, before and after its acknowledgement, say nothing more", () => {
+  checkCall("Recording (S-M, J1111, V-2): a second press refused `busy` while the stop settles takes nothing away -- the stop answered `ending`, the next press refused `busy` (its sentence said), and the reading that shows the record ended `stopped` still says the saved line, once; red on 622685c4, where the refusal cleared the held stop", () => {
     const h = playingBoot()
     h.root.recording = Model.recordView(live())
     h.root.toggleRecording()
-    h.recordExit(0, recReply("toggle", ended(), { acked: false }))
+    h.recordExit(0, recReply("toggle", live({ state: "ending" })))
+    h.drain()
+    h.root.toggleRecording()
+    h.recordExit(1, JSON.stringify({ ok: false, kind: "player", error: { code: "busy", message: "x" }, record: live({ state: "ending" }) }) + "\n")
     h.drain()
     ctl(h, "status", { ok: true, kind: "status", running: true, record: ended() })
-    h.recordExit(0, recReply("ack", null, { acked: true }))
-    h.drain()
-    return { said: said(h), held: h.root.recordStopAsked }
-  }, { said: ["Recording saved: 2 min, 5 MiB"], held: "" })
+    ctl(h, "status", { ok: true, kind: "status", running: true, record: ended() })
+    return { said: said(h), ack: recRun(h).verb }
+  }, { said: ["The last recording is still being finished. Try again.", SAVED], ack: "ack" })
 
-  checkCall("Recording (J1086): the token is held from the key press -- a toggle over the live record whose helper the watchdog had to stop (its exit owed, read as nothing; J1088 says it did not answer, at the bound) is told when a later reading shows the record ended `stopped`; a record nobody here asked to stop that a reading shows ended `stopped` says nothing; a refused stop holds nothing; a reading that shows the record gone lets the token go", () => {
+  checkCall("Recording (S-M, J1111): the guide's Stop and the bar's stop (`stop(true)`) end a recording `player_stopped` -- the look's reading says the saved line once and acknowledges, with no card; a second reading says nothing more; the same for the service's own stop (`stop(false)`); red on 622685c4, which said nothing (CM-1)", () => {
+    const one = asked => {
+      const h = playingBoot()
+      h.root.recording = Model.recordView(live())
+      h.root.stop(asked)
+      h.elapse(Model.RECORD_LOOK_MS); h.drain()
+      ctl(h, W, { ok: true, kind: "status", running: false, record: ended({ reason: "player_stopped" }) })
+      const run = recRun(h)
+      ctl(h, W, { ok: true, kind: "status", running: false, record: ended({ reason: "player_stopped" }) })
+      return { said: said(h), cards: cards(h).length, ack: run.verb }
+    }
+    return { asked: one(true), own: one(false) }
+  }, { asked: { said: [SAVED], cards: 0, ack: "ack" }, own: { said: [SAVED], cards: 0, ack: "ack" } })
+
+  checkCall("Recording (S-M, J1111): the player closed (`player_quit`) -- a reading that shows the record ended so says the saved line once (`Nothing was recorded.` at no byte) and acknowledges, with no card; a word with a card (`stream_ended`) gets its card and never a line", () => {
     const h = playingBoot()
     h.root.recording = Model.recordView(live())
-    h.root.toggleRecording()
-    const armed = h.ids.recordWatchdog.armedInterval
-    h.runLater(); h.elapse(armed)
-    h.recordExit(0, recReply("toggle", ended(), { acked: false }))
-    h.drain()
-    const owed = said(h).slice()
-    ctl(h, "status", { ok: true, kind: "status", running: true, record: ended() })
-    const told = said(h).slice()
+    ctl(h, "status", { ok: true, kind: "status", running: false, record: ended({ reason: "player_quit" }) })
+    ctl(h, "status", { ok: true, kind: "status", running: false, record: ended({ reason: "player_quit" }) })
+    const quit = { said: said(h), cards: cards(h).length, ack: recRun(h).verb }
+    const z = playingBoot()
+    z.root.recording = Model.recordView(live({ bytes: 0 }))
+    ctl(z, "status", { ok: true, kind: "status", running: false, record: ended({ reason: "player_quit", seconds: 4, bytes: 0, file: "" }) })
     const g = playingBoot()
     g.root.recording = Model.recordView(live())
-    ctl(g, "status", { ok: true, kind: "status", running: true, record: ended() })
+    ctl(g, "status", { ok: true, kind: "status", running: false, record: ended({ reason: "stream_ended" }) })
+    ctl(g, "status", { ok: true, kind: "status", running: false, record: ended({ reason: "stream_ended" }) })
+    return { quit, empty: said(z), carded: { said: said(g), cards: cards(g).length, ack: recRun(g).verb } }
+  }, { quit: { said: [SAVED], cards: 0, ack: "ack" }, empty: ["Nothing was recorded."], carded: { said: [], cards: 1, ack: "ack" } })
+
+  checkCall("Recording (S-M, J1111): a new shell finding an old ended record -- a probe at the shell's start that shows a record ended `stopped` says the saved line once, then acknowledges it; a second shell finding the same record says it once too (each shell tells what it finds, BM3-10)", () => {
+    const find = () => {
+      const h = boot()
+      h.root.applyProbe(JSON.stringify({ ok: true, kind: "player.probe", running: false, responsive: false, pid: null, seq: 0, record: ended() }))
+      h.drain()
+      const run = recRun(h)
+      ctl(h, "status", { ok: true, kind: "status", running: false, record: ended() })
+      return { said: said(h), ack: [run.verb, run.token === TOKEN], cards: cards(h).length }
+    }
+    return [find(), find()]
+  }, [{ said: [SAVED], ack: ["ack", true], cards: 0 }, { said: [SAVED], ack: ["ack", true], cards: 0 }])
+
+  // ---- the settle round's S-M (J1112): "Try again" is said only when nothing changed ----
+  const NO_ANS = "Recording did not answer. Try again."
+  const timedOut = (h, reply) => {
+    h.root.toggleRecording()
+    h.runLater(); h.elapse(h.ids.recordWatchdog.armedInterval); h.drain()
+    const atBound = { said: said(h).slice(), owed: h.root.recordExitOwed }
+    if (reply !== undefined) { h.recordExit(0, reply); h.drain() }
+    return atBound
+  }
+  const answerLook = (h, obj) => {
+    const asked = h.root.controlKind === W && h.ids.controlProc.running
+    if (asked) { h.ids.controlProc.running = false; h.root.handleControlResult(JSON.stringify(obj) + "\n"); h.drain() }
+    return asked
+  }
+  checkCall("Recording (S-M, J1112): the hazard -- a toggle that timed out but DID start a recording says nothing at the bound; its owed exit (read as nothing) asks one reading, which shows a live record where there was none: the view follows (recording, the record kept and watched), `Recording to <folder>` is said once, and `Try again` never; red on 622685c4, which said `Try again` at the bound and read nothing after", () => {
+    const h = playingBoot()
+    const atBound = timedOut(h, recReply("toggle", live()))
+    const asked = answerLook(h, { ok: true, kind: "status", running: true, record: live() })
+    return { atBound, asked, said: said(h), phase: phase(h), watching: h.ids.recordWatchTimer.running, pending: h.root.recordNoAnswer }
+  }, { atBound: { said: [], owed: true }, asked: true, said: ["Recording to ~/Videos/omarchy-iptv"], phase: "recording", watching: true, pending: null })
+
+  checkCall("Recording (S-M, J1112): a toggle that timed out over a live record and DID stop it -- its reading shows the record `ending`: no `Try again`, nothing yet; the reading that shows it ended `stopped` says the saved line once (J1111)", () => {
+    const h = playingBoot()
+    h.root.recording = Model.recordView(live())
+    const atBound = timedOut(h, recReply("toggle", live({ state: "ending" })))
+    const asked = answerLook(h, { ok: true, kind: "status", running: true, record: live({ state: "ending" }) })
+    const atReading = said(h).slice()
+    ctl(h, "status", { ok: true, kind: "status", running: true, record: ended() })
+    return { atBound, asked, atReading, said: said(h) }
+  }, { atBound: { said: [], owed: true }, asked: true, atReading: [], said: [SAVED] })
+
+  checkCall("Recording (S-M, J1112): nothing changed -- a toggle that timed out over a live record whose reading shows the same record still live (its amounts moved) says `Recording did not answer. Try again.` once, and the view follows the reading", () => {
+    const h = playingBoot()
+    h.root.recording = Model.recordView(live())
+    const atBound = timedOut(h, recReply("toggle", live()))
+    const asked = answerLook(h, { ok: true, kind: "status", running: true, record: live({ seconds: 99 }) })
+    return { atBound, asked, said: said(h), seconds: h.root.recording.seconds }
+  }, { atBound: { said: [], owed: true }, asked: true, said: [NO_ANS], seconds: 99 })
+
+  checkCall("Recording (S-M, J1112): no owed exit -- 2 s after the bound (the look timer) one reading is asked, not before; a reading that carries no record (`ipc_error` with none) says `Try again` once; the owed exit that comes later asks nothing more and says nothing", () => {
+    const h = playingBoot()
+    const atBound = timedOut(h)
+    h.elapse(Model.RECORD_LOOK_MS - 1); h.drain()
+    const early = h.root.controlKind === W && h.ids.controlProc.running
+    h.elapse(1); h.drain()
+    const asked = answerLook(h, { ok: false, kind: "status", error: { code: "ipc_error", message: "x" } })
+    const startsAfter = h.ids.controlProc.starts
+    h.recordExit(0, recReply("toggle", live()))
+    h.drain()
+    return { atBound, early, asked, said: said(h), more: h.ids.controlProc.starts - startsAfter, pending: h.root.recordNoAnswer, recording: h.root.recording }
+  }, { atBound: { said: [], owed: true }, early: false, asked: true, said: [NO_ANS], more: 0, pending: null, recording: null })
+
+  checkCall("Recording (S-M, J1112): a control slot busy when the reading is due -- the reading goes out once the run in the slot answers, and that run's own reply is not taken for it; the no-start path still says `Try again` at once, at the bound, with no reading; and a new press of the user's before the reading answers settles it: that reading says nothing for the earlier run", () => {
+    const h = playingBoot()
+    h.root.runControl("status", ["status", "--socket", h.root.socketPath])
+    const atBound = timedOut(h, recReply("toggle", live()))
+    const dueWhileBusy = h.root.recordNoAnswer.phase
+    h.ids.controlProc.running = false
+    h.root.handleControlResult(JSON.stringify({ ok: true, kind: "status", running: true, record: live() }) + "\n")
+    h.drain()
+    const afterBusy = { said: said(h).slice(), phase: h.root.recordNoAnswer.phase }
+    const asked = answerLook(h, { ok: true, kind: "status", running: true, record: live() })
+    const g = playingBoot()
+    g.ids.recordProc.noStart = true
+    g.root.toggleRecording()
+    g.runLater(); g.elapse(g.ids.recordWatchdog.armedInterval); g.drain()
+    const noStart = { said: said(g), pending: g.root.recordNoAnswer, asked: g.ids.controlProc.running }
     const k = playingBoot()
-    k.root.recording = Model.recordView(live())
-    k.root.toggleRecording()
-    k.recordExit(1, recRefusal("busy", "x"))
-    k.drain()
-    const refused = k.root.recordStopAsked
-    const m = playingBoot()
-    m.root.recording = Model.recordView(live())
-    m.root.toggleRecording()
-    m.recordExit(0, recReply("toggle", live({ state: "ending" })))
-    m.drain()
-    ctl(m, "status", { ok: true, kind: "status", running: true, record: null })
-    return { owed, told, nobody: said(g), refused, gone: m.root.recordStopAsked }
-  }, { owed: ["Recording did not answer. Try again."], told: ["Recording did not answer. Try again.", "Recording saved: 2 min, 5 MiB"], nobody: [], refused: "", gone: "" })
+    timedOut(k, recReply("toggle", live()))
+    const again = k.root.toggleRecording()
+    const settled = answerLook(k, { ok: true, kind: "status", running: true, record: null })
+    return { atBound, dueWhileBusy, afterBusy, asked, said: said(h), noStart, pressAgain: { again, settled, said: said(k), pending: k.root.recordNoAnswer } }
+  }, { atBound: { said: [], owed: true }, dueWhileBusy: "ask", afterBusy: { said: [], phase: "asked" }, asked: true, said: ["Recording to ~/Videos/omarchy-iptv"],
+       noStart: { said: [NO_ANS], pending: null, asked: false }, pressAgain: { again: "", settled: true, said: [], pending: null } })
 
   const lookRuns = h => h.root.controlKind === W && h.ids.controlProc.running
   checkCall("Recording (J1087): the service's own stop is seen at once -- at the user's stop of the player the live record reads `ending` in the same turn, nothing asked yet; one `status` goes out about 2 s later under the watch's kind; the ended record it shows is the record (no card for `player_stopped`, acknowledged); red on 9ce09cfa, where the view stayed live until the next interval", () => {

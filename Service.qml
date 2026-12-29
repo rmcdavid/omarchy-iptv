@@ -800,11 +800,19 @@ Item {
   property var recordCarded: []
   property var recordAcked: []
   property var recordStaleAsked: []
-  // J1086: the token whose stop the user asked (the live record this shell
-  // kept when a stop or a toggle went out), "" for none: held until a
-  // reading shows that record ended -- `Recording saved: ...` is said then,
-  // once, unless the stop's own reply said it -- or gone. In memory only.
-  property string recordStopAsked: ""
+  // J1111: the tokens whose ending has been told (by the user's stop's own
+  // reply, or by the reading that found the record ended with a word that
+  // has no card), so each is told once; a token is dropped once its record
+  // is acknowledged or gone (Model.recordFollowUp). In memory only.
+  property var recordTold: []
+  // J1112: a run of the user's record verb that reached its watchdog says
+  // nothing yet; this holds what its one reading is compared with
+  // ({ verb, before, phase }: `before` Model.recordChangeKey of the record
+  // kept when the key was pressed; `phase` "wait" until the owed exit or the
+  // look timer, "ask" until the reading goes out, "asked" until it answers),
+  // or null. recordPressKey is that key, taken at every press of the user's.
+  property var recordNoAnswer: null
+  property string recordPressKey: ""
   // J1087: the record this shell shows `ending` after a stop it sent itself
   // ({ token, seq }, the stop's `playSeq`), or null. Only a reading asked at
   // or after that stop puts a live view back (Model.recordHeldEnding).
@@ -815,10 +823,12 @@ Item {
   property int controlAskedSeq: -1
   // One line a record verb's reply says (Model.recordReplyLine): a refusal's
   // sentence or a passing line, emitted once at the slot's exit; or the line
-  // owed to the user's stop at a later reading (J1086), `Recording did not
-  // answer. Try again.` at the watchdog's bound of a user's verb, and the
-  // key's `busy` sentence while the service's own verb holds the slot
-  // (J1088). The guide shows it as a passing line; the service never
+  // owed to an ending with no card at the reading that finds it (J1111),
+  // `Recording did not answer. Try again.` for a user's verb that never
+  // started, or that timed out and whose one reading after shows nothing
+  // changed (J1112) -- `Recording to <folder>` when it shows a start --
+  // and the key's `busy` sentence while the service's own verb holds the
+  // slot (J1088). The guide shows it as a passing line; the service never
   // notifies with it.
   signal recordSaid(string text)
   function readRecord(reply, askedSeq) { return ServiceRecord.readRecord(reply, askedSeq) }
@@ -834,6 +844,8 @@ Item {
   function recordWatchTick() { return ServiceRecord.recordWatchTick() }
   function recordStopSent() { return ServiceRecord.recordStopSent() }
   function recordLookTick() { return ServiceRecord.recordLookTick() }
+  function recordNoAnswerAsk() { return ServiceRecord.recordNoAnswerAsk() }
+  function recordNoAnswerRead(kind, reply) { return ServiceRecord.recordNoAnswerRead(kind, reply) }
   // M3-02: the audio and subtitle tracks the player last reported and the
   // state of the question (idle | asking | ready | failed). `tracksQueued`
   // is a request that arrived while another control ran: the channel is
@@ -4472,7 +4484,9 @@ Item {
   Timer {
     // J1087: one reading about 2 s after a stop the service sent itself,
     // whose reply is never read, so the record it shows `ending` is read
-    // again soon; armed by recordStopSent, acting in a turn of its own
+    // again soon; armed by recordStopSent. J1112: the same reading 2 s after
+    // the watchdog's bound of a user's record verb whose owed exit has not
+    // come by then; armed by recordGaveUp. Acting in a turn of its own
     // (F-HARNESS-176). The watch runs on as built.
     id: recordLookTimer
     interval: Model.RECORD_LOOK_MS

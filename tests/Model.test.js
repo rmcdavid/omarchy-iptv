@@ -931,7 +931,9 @@ const serviceSource = serviceReader.serviceText(require("path").join(__dirname, 
        // recordWatchContext and recordWatchTick.
        // The fix round's step m4a (2026-12-29, J1087): its 13th and 14th,
        // recordStopSent and recordLookTick.
-       moved: [24, 60, 14, 17, 76], own: true, anchored: true, closes: true, viaPath: true })
+       // The settle round's S-M (2026-12-29, J1112): its 15th and 16th,
+       // recordNoAnswerAsk and recordNoAnswerRead.
+       moved: [24, 60, 16, 17, 76], own: true, anchored: true, closes: true, viaPath: true })
 
   checkCall("D-REL-14: the node and python readers agree on this tree, names and text", () => {
     const n = py("names", ROOT), t = py("text", ROOT)
@@ -39428,27 +39430,49 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
     return [r(okText), r(Model.parseHelperStatus(okText, "player-record")), r(refText), r(Model.parseHelperStatus(refText, "player-record")),
             r(JSON.stringify({ ok: true, kind: "player-record", record: null })), r(JSON.stringify({ ok: false, kind: "player", previous: null })), r("zz"), r(null)]
   }, [["ended", "no_data", 9, true], ["ended", "no_data", 9, true], ["ended", "no_data", 9, true], ["ended", "no_data", 9, true], null, null, null, null])
-  checkCall("Recording (m4a, J1086): recordStopMemo -- after the user's stop or toggle, a reply showing the record `ending` holds its token; one showing it ended `stopped` said its own line, so none is held; a refusal holds none; any other answer keeps what was held; a verb that is not the user's stop or toggle keeps it", () => {
-    const T2 = "fedcba9876543210fedcba9876543210"
-    const ok = rec => ({ ok: true, kind: "player-record", record: rec })
-    return [Model.recordStopMemo("toggle", ok(Model.recordView({ state: "ending", token: T2 })), ""),
-            Model.recordStopMemo("stop", ok(ended({ reason: "stopped" })), TOKEN),
-            Model.recordStopMemo("toggle", { ok: false, error: { code: "busy" } }, TOKEN),
-            Model.recordStopMemo("toggle", ok(ended({ reason: "channel_changed" })), TOKEN),
-            Model.recordStopMemo("toggle", ok(live({ token: T2 })), TOKEN),
-            Model.recordStopMemo("start", ok(ended({ reason: "stopped" })), TOKEN),
-            Model.recordStopMemo("ack", { ok: false }, TOKEN),
-            Model.recordStopMemo("toggle", ok(null), "x")]
-  }, ["fedcba9876543210fedcba9876543210", "", "", TOKEN, TOKEN, TOKEN, TOKEN, ""])
-  checkCall("Recording (m4a, J1086): recordFollowUp with the user's stop held -- a reading that shows that token ended `stopped` (in the record or as `previous`) owes `Recording saved: ...` once and lets the token go; another word owes no line and lets it go; a reading of the same record still `ending` keeps it; one of another record or of none lets it go; nothing held owes nothing", () => {
+  // ---- the settle round's S-M (J1111, J1112): one rule tells every ending once; "Try again" only when nothing changed
+  checkCall("Recording (S-M, J1111): recordFollowUp tells every ending with no card once -- `stopped`, `player_stopped` and `player_quit` each owe the saved line (`Nothing was recorded.` at no byte) at the reading that finds them, in the record or as a start's `previous`, and are acknowledged as before; a token already told, or already acknowledged, owes nothing; a word with a card never owes a line; `told` keeps only the tokens of the ended records the reading still shows", () => {
     const B = Model.recordBounds({})
     const T2 = "fedcba9876543210fedcba9876543210"
-    const f = (v, prev, held) => { const r = Model.recordFollowUp(v, prev || null, { stopAsked: held }, B); return [r.said, r.stopAsked === TOKEN ? "T" : r.stopAsked, r.ack === TOKEN ? "ack" : r.ack] }
-    return [f(ended({ reason: "stopped", seconds: 125, bytes: 5 * 1048576 }), null, TOKEN), f(live({ token: T2 }), ended({ reason: "stopped", seconds: 125, bytes: 5 * 1048576 }), TOKEN),
-            f(ended({ reason: "player_ended" }), null, TOKEN), f(Model.recordView({ state: "ending", token: TOKEN }), null, TOKEN),
-            f(live({ token: T2 }), null, TOKEN), f(null, null, TOKEN), f(ended({ reason: "stopped" }), null, ""), f(ended({ reason: "stopped" }), null, "x")]
-  }, [["Recording saved: 2 min, 5 MiB", "", "ack"], ["Recording saved: 2 min, 5 MiB", "", ""], ["", "", "ack"], ["", "T", ""], ["", "", ""], ["", "", ""],
-      ["", "", "ack"], ["", "", "ack"]])
+    const f = (v, prev, memo) => { const r = Model.recordFollowUp(v, prev || null, memo || {}, B); return [r.said, r.told.map(t => t === TOKEN ? "T" : t), r.ack === TOKEN ? "ack" : r.ack, r.cards.length] }
+    return [f(ended({ reason: "stopped" })), f(ended({ reason: "player_stopped" })), f(ended({ reason: "player_quit", seconds: 3, bytes: 0, file: "" })),
+            f(ended({ reason: "stopped" }), null, { told: [TOKEN] }), f(ended({ reason: "stopped" }), null, { acked: [TOKEN] }),
+            f(ended({ reason: "stream_ended" })), f(ended({ reason: "zz_unknown" })),
+            f(live({ token: T2 }), ended({ reason: "stopped" })), f(live({ token: T2 }), ended({ reason: "stopped" }), { told: [TOKEN] }),
+            f(null, null, { told: [TOKEN] }), f(live({ token: T2 }), null, { told: [TOKEN] }), f(Model.recordView({ state: "ending", token: TOKEN }), null, { told: [TOKEN] }),
+            f(ended({ reason: "stopped", token: "x" }))]
+  }, [[["Recording saved: 12 min, 840 MiB"], ["T"], "ack", 0], [["Recording saved: 12 min, 840 MiB"], ["T"], "ack", 0], [["Nothing was recorded."], ["T"], "ack", 0],
+      [[], ["T"], "ack", 0], [[], [], "", 0],
+      [[], [], "ack", 1], [[], [], "ack", 1],
+      [["Recording saved: 12 min, 840 MiB"], ["T"], "", 0], [[], ["T"], "", 0],
+      [[], [], "", 0], [[], [], "", 0], [[], [], "", 0],
+      [[], [], "", 0]])
+  checkCall("Recording (S-M, J1111): recordToldAfterReply -- a reply of the user's stop or toggle whose own line is the saved line of the ended record it shows puts that token in the told list; a start's reply (which says no saved line), a reply showing the record `ending` or ended with a word that has a card or a word the user's stop did not give, and a refusal leave the list as it was", () => {
+    const T2 = "fedcba9876543210fedcba9876543210"
+    const ok = rec => ({ ok: true, kind: "player-record", record: rec })
+    const t = (verb, reply, told) => Model.recordToldAfterReply(verb, reply, told || []).map(x => x === TOKEN ? "T" : x === T2 ? "T2" : x)
+    return [t("toggle", ok(ended({ reason: "stopped" }))), t("stop", ok(ended({ reason: "stopped", bytes: 0, file: "" }))), t("toggle", ok(ended({ reason: "stopped" })), [T2]),
+            t("start", ok(ended({ reason: "stopped" }))), t("toggle", ok(Model.recordView({ state: "ending", token: TOKEN }))),
+            t("toggle", ok(ended({ reason: "channel_changed" }))), t("toggle", ok(ended({ reason: "player_quit" }))),
+            t("toggle", { ok: false, error: { code: "busy" }, record: ended({ reason: "stopped" }) }, [T2]), t("ack", ok(ended({ reason: "stopped" }))), t("toggle", null, [T2])]
+  }, [["T"], ["T"], ["T2", "T"], [], [], [], [], ["T2"], [], ["T2"]])
+  checkCall("Recording (S-M, J1112): recordChangeKey compares a record by its token and whether it is live, `ending` or ended (moving amounts are no change); recordNoAnswerVerdict, at the one reading after a user's verb that timed out: no record carried, or the same record as before the press, says `Recording did not answer. Try again.`; a start or a toggle that left another, live record says `Recording to <folder>`; any other change says nothing here (its ending is told by the reading, its card by the card); the service's own verbs say nothing", () => {
+    const T2 = "fedcba9876543210fedcba9876543210"
+    const k = Model.recordChangeKey
+    const rd = rec => JSON.stringify({ ok: true, kind: "status", running: true, record: rec })
+    const v = (verb, before, reply) => Model.recordNoAnswerVerdict({ verb, before }, reply)
+    const LIVE = k(live())
+    return [k(null), k(live()) === k(live({ seconds: 900, bytes: 1 })), k(live()) === k(Model.recordView({ state: "starting", token: TOKEN })),
+            k(live()) === k(Model.recordView({ state: "ending", token: TOKEN })), k(live()) === k(ended()), k(ended()) === k(ended({ reason: "player_quit" })), k(live()) === k(live({ token: T2 })),
+            v("toggle", "", rd(live())), v("start", k(ended()), rd(live({ token: T2 }))), v("toggle", "", rd(null)), v("toggle", LIVE, rd(live({ seconds: 900 }))),
+            v("toggle", LIVE, rd(Model.recordView({ state: "ending", token: TOKEN }))), v("toggle", LIVE, rd(ended({ reason: "stopped" }))),
+            v("toggle", LIVE, JSON.stringify({ ok: false, kind: "status", error: { code: "ipc_error", message: "x" } })),
+            v("stop", "", rd(live())), v("ack", "", rd(null)), v("toggle", "", Model.parseHelperStatus(rd(live()), "status")), v("toggle", "", "zz")]
+  }, ["", true, true, false, false, true, false,
+      "Recording to ~/Videos/omarchy-iptv", "Recording to ~/Videos/omarchy-iptv", "Recording did not answer. Try again.", "Recording did not answer. Try again.",
+      "", "",
+      "Recording did not answer. Try again.",
+      "", "", "Recording to ~/Videos/omarchy-iptv", "Recording did not answer. Try again."])
   checkCall("Recording (m4a, J1087): recordEndingView shows a live record with a token in form as `ending`, amounts kept, and nothing else; recordHeldEnding puts a held record back to live only on a reading asked at or after the stop, keeps it `ending` (with the reading's amounts) on one asked before it or of unknown age, and lets the hold go on any other value", () => {
     const hold = { token: TOKEN, seq: 7 }
     const T2 = "fedcba9876543210fedcba9876543210"
@@ -39481,7 +39505,7 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
   checkCall("Recording (m4b, J1089): the user's stop owed at a later reading says `Nothing was recorded.` for a record that ended with no byte, as the stop's own reply does", () => {
     const B = Model.recordBounds({})
     const emptied = ended({ reason: "stopped", seconds: 4, bytes: 0, file: "" })
-    return [Model.recordFollowUp(emptied, null, { stopAsked: TOKEN }, B).said,
+    return [Model.recordFollowUp(emptied, null, {}, B).said[0],
             Model.recordReplyLine("toggle", { ok: true, record: emptied }), Model.recordReplyLine("stop", { ok: true, record: emptied }),
             Model.recordSavedLine(ended({ reason: "stopped", seconds: 4, bytes: 1 }))]
   }, ["Nothing was recorded.", "Nothing was recorded.", "Nothing was recorded.", "Recording saved: 0 min, 0 MiB"])

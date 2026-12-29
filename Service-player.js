@@ -486,6 +486,9 @@
     // when the verb answered, ok or not; the one reader keeps it, told when
     // the run was asked (J1087).
     root.readRecord(status, askedSeq)
+    // J1112: the one reading owed after a user's record verb that timed out
+    // is this reply when it asked it, read or not.
+    root.recordNoAnswerRead(kind, status)
     // M3-02: a queued tracks request goes out once this handler is done,
     // whatever this reply was. Deferred rather than inline because the
     // branches below return early and some issue a control of their own.

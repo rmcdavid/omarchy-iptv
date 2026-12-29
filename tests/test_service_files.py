@@ -136,7 +136,9 @@ class ThisTree(unittest.TestCase):
         # recordWatchContext and recordWatchTick.
         # The fix round's step m4a (2026-12-29, J1087): its 13th and 14th,
         # recordStopSent and recordLookTick.
-        self.assertEqual(counts, [24, 60, 14, 17, 76])
+        # The settle round's S-M (2026-12-29, J1112): its 15th and 16th,
+        # recordNoAnswerAsk and recordNoAnswerRead.
+        self.assertEqual(counts, [24, 60, 16, 17, 76])
 
     def test_a_service_qml_path_reads_the_same_as_its_root(self):
         self.assertEqual(service_files.service_text(os.path.join(ROOT, "Service.qml")), service_files.service_text(ROOT))

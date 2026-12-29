@@ -481,25 +481,20 @@ function recordPreviousOf(reply) {
   return recordView(doc.previous)
 }
 
-// The token whose stop the user asked (J1086), after one of the user's own
-// record verbs answered: `memo` the token the service held (the live record
-// it kept when the key was pressed, or ""). A reply that shows the record
-// `ending` holds that record's token -- the stop is under way, and the line
-// is owed when a later reading shows it ended `stopped`; a reply that shows
-// it ended `stopped` said its own line (recordReplyLine), so nothing is held;
-// a refusal stopped nothing, so nothing is held; any other answer leaves the
-// memo as it was (the ending, if any, is read later). A verb other than the
-// user's stop or toggle leaves it as it was.
-function recordStopMemo(verb, reply, memo) {
-  var v = str(verb)
-  var held = recordTokenOk(memo) ? memo : ""
-  if (v !== "stop" && v !== "toggle") return held
+// The tokens whose ending has been told (J1111), after a reply of one of the
+// service's record verbs said its line: `told` the list the service keeps.
+// When the line that reply says (recordReplyLine) is the saved line of the
+// ended record it shows -- the user's stop answered at once -- that record's
+// token joins the list, so the reading that finds it ended says nothing
+// more; any other reply leaves the list as it was.
+function recordToldAfterReply(verb, reply, told) {
+  var list = Array.isArray(told) ? told.slice() : []
   var r = reply && typeof reply === "object" ? reply : {}
-  if (r.ok !== true) return ""
+  if (r.ok !== true) return list
   var view = recordView(r.record)
-  if (view && view.state === "ending" && recordTokenOk(view.token)) return view.token
-  if (view && view.state === "ended" && view.reason === "stopped") return ""
-  return held
+  if (!recordEndedUnacked(view) || recordReasonCarded(view.reason)) return list
+  if (recordReplyLine(verb, r) === "") return list
+  return recordMemoAdd(list, view.token)
 }
 
 // What a run of one of the user's record verbs says when the helper gave no
@@ -518,6 +513,35 @@ function recordNoAnswerLine(verb) {
 function recordKeyBusyLine(slotVerb) {
   var v = str(slotVerb)
   return v === "ack" || v === "settle" ? RECORD_BUSY.toggle : ""
+}
+
+// What a reading is compared by after a run of the user's record verb that
+// gave no answer (J1112): "" for no record, else its token and whether it is
+// live, `ending` or ended -- the amounts moving is no change.
+function recordChangeKey(view) {
+  if (!view || typeof view !== "object") return ""
+  var phase = recordLive(view) ? "live" : view.state === "ending" ? "ending" : view.state === "ended" ? "ended" : "other"
+  return str(view.token) + "|" + phase
+}
+
+// The line owed after a run of the user's record verb reached its watchdog
+// (J1112), once one reading came: `pending` is { verb, before }, `before`
+// recordChangeKey of the record the service kept when the key was pressed;
+// `reply` the reading, as text or as parseHelperStatus made it. A reading
+// that carries no record, or one that shows the same record as before the
+// press, says RECORD_NO_ANSWER; one that shows another record lets the view
+// follow it and says that change's own line: `Recording to <folder>` for a
+// start or a toggle that left a live record; a stop's ending is told by the
+// reading itself (recordFollowUp, J1111) and an ending with a card by its
+// card, so "" for every other change.
+function recordNoAnswerVerdict(pending, reply) {
+  var p = pending && typeof pending === "object" ? pending : {}
+  var verb = str(p.verb)
+  var kept = recordKept(reply)
+  if (!kept.keep) return recordNoAnswerLine(verb)
+  if (recordChangeKey(kept.record) === str(p.before)) return recordNoAnswerLine(verb)
+  if (recordLive(kept.record) && (verb === "start" || verb === "toggle")) return recordToLine(kept.record)
+  return ""
 }
 
 // What the service says once at the end of one of its record verbs (section
@@ -664,14 +688,16 @@ function recordWatched(view) {
 //   settle      true when the settling stop (`--reason keeper_lost`) is owed
 //   watch       whether the service's own timer keeps running
 //   carded, acked, staleAsked   the memo after this reading
-//   said        the passing line owed to the user's own stop (J1086), or ""
-//   stopAsked   the token whose stop the user asked, after this reading
-// `memo.stopAsked` is that token (recordStopMemo): when this reading shows
-// it ended -- in the record or as a start's `previous` -- its word `stopped`
-// owes `Recording saved: ...` once (the stop's own reply did not say it), any
-// other word owes nothing more (its card is the card's), and the token is
-// let go; a reading that shows another record or none lets it go too (the
-// record is acknowledged or gone).
+//   said        the passing lines owed, in order (J1111), each a string
+//   told        the tokens whose ending has been told, after this reading
+// Every ending is told once, by its card or by its line (J1111): an ended
+// record -- in the record or as a start's `previous` -- whose word has no
+// card (`stopped`, `player_stopped`, `player_quit`) and whose token is
+// neither in `memo.told` (its stop's own reply said it, or an earlier reading
+// did) nor acknowledged owes the saved line (recordSavedLine: `Nothing was
+// recorded.` at no byte) once, and its token joins `told`; `told` keeps only
+// the tokens of the ended records this reading still shows, so a token is
+// dropped once its record is acknowledged or gone.
 // An ended record is carded once for its token, when its word has a card,
 // and acknowledged by its token until an acknowledgement answers (a token
 // in `acked` is not asked again; an `ack` answered `busy` is not put there,
@@ -685,20 +711,18 @@ function recordFollowUp(view, previous, memo, bounds) {
   var acked = Array.isArray(m.acked) ? m.acked.slice() : []
   var staleAsked = Array.isArray(m.staleAsked) ? m.staleAsked.slice() : []
   var held = m.held && typeof m.held === "object" ? m.held : {}
-  var stopAsked = recordTokenOk(m.stopAsked) ? m.stopAsked : ""
-  var said = ""
-  if (stopAsked !== "") {
-    var hit = null
-    var pair = [previous, view]
-    for (var k = 0; k < pair.length; k++) {
-      var s = pair[k]
-      if (s && typeof s === "object" && s.state === "ended" && s.token === stopAsked) hit = s
-    }
-    if (hit !== null) {
-      if (hit.reason === "stopped") said = recordSavedLine(hit)
-      stopAsked = ""
-    } else if (!view || typeof view !== "object" || view.token !== stopAsked) {
-      stopAsked = ""
+  var toldBefore = Array.isArray(m.told) ? m.told : []
+  var told = []
+  var said = []
+  var pair = [previous, view]
+  for (var k = 0; k < pair.length; k++) {
+    var s = pair[k]
+    if (!recordEndedUnacked(s) || recordReasonCarded(s.reason)) continue
+    if (recordMemoHas(toldBefore, s.token)) {
+      told = recordMemoAdd(told, s.token)
+    } else if (!recordMemoHas(acked, s.token)) {
+      said.push(recordSavedLine(s))
+      told = recordMemoAdd(told, s.token)
     }
   }
   var cards = []
@@ -722,7 +746,7 @@ function recordFollowUp(view, previous, memo, bounds) {
     }
   }
   return { cards: cards, ack: ack, settle: settle, watch: recordWatched(view),
-           carded: carded, acked: acked, staleAsked: staleAsked, said: said, stopAsked: stopAsked }
+           carded: carded, acked: acked, staleAsked: staleAsked, said: said, told: told }
 }
 
 // What an `ack`'s reply does to the record the service keeps and to the
@@ -887,11 +911,12 @@ export {
   recordFromReply, recordLive, recordEndedUnacked, recordPhase,
   recordAmountText, recordStateText, recordToLine, recordSavedLine,
   recordTooltipLine, barWheelZaps, ipcRecording, recordKept, recordPreviousOf,
-  recordStopMemo, recordNoAnswerLine, recordKeyBusyLine, recordReplyLine,
-  recordIpcAsk, recordIpcMode, recordEndedNotice, recordCardText,
-  RECORD_WATCH_KIND, RECORD_MEMO_MAX, recordMemoHas, recordMemoAdd,
-  recordWatched, recordFollowUp, recordAckRead, recordWatchStep,
-  recordEndingView, recordHeldEnding, RECORD_LOOK_MS, recordSlotBound,
-  recordLimitArgs, recordChannelArgs, recordStartArgv, recordToggleArgv,
-  recordStopArgv, recordAckArgv, recordingsListArgv, recordingsDirArgv
+  recordToldAfterReply, recordNoAnswerLine, recordKeyBusyLine,
+  recordChangeKey, recordNoAnswerVerdict, recordReplyLine, recordIpcAsk,
+  recordIpcMode, recordEndedNotice, recordCardText, RECORD_WATCH_KIND,
+  RECORD_MEMO_MAX, recordMemoHas, recordMemoAdd, recordWatched,
+  recordFollowUp, recordAckRead, recordWatchStep, recordEndingView,
+  recordHeldEnding, RECORD_LOOK_MS, recordSlotBound, recordLimitArgs,
+  recordChannelArgs, recordStartArgv, recordToggleArgv, recordStopArgv,
+  recordAckArgv, recordingsListArgv, recordingsDirArgv
 }
