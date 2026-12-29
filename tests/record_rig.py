@@ -62,8 +62,10 @@ Step h2c (J1080, J1083), after the helper's fixes: K3 and K25 check that no
 start is refused at the live edge (K3's retry is gone) and note whether a
 run met the edge; K27's resets and 404s expect `stream_ended`, its HLS
 with segments 404 the no-data mark and `no_data` (J1078); K29 and K33's
-no-data cases expect the mark; K33's no-bytes case at the real player,
-`stream_failed` and `player_gone` after SIGTERM say NOT REACHED; K51 and
+no-data cases expect the mark (K33's no-bytes case is judged at the real
+player too, reached there since J1073, and says NOT REACHED only when the
+start is refused); `stream_failed` and `player_gone` after SIGTERM say
+NOT REACHED; K51 and
 K38 read a kept file by its renamed name (J1076) and K51 checks every
 refused dump reads `channel_changed` (J1077); K1 also records into a
 folder at RECORD_DIR_BYTES (J1075); K28 reads the player's quit (J1081);
@@ -2897,6 +2899,10 @@ def row_K49(rig, S):
     o = S.conn("k49-other")
     t = time.monotonic()
     if S.mode == "stub":
+        # The real arm launches under `--idle=yes`; the stub stands in with
+        # its `idle-yes` mode, or its idle ending quits as `--idle=once`
+        # does (J1081) and this read meets a closed socket (h2c, run D).
+        S.control("idle-yes")
         S.control("idle")
     else:
         o.ask(["stop"])
@@ -4858,15 +4864,13 @@ def row_K33(rig, S):
                       "card": h.record_card_sentence(rec2.get("reason"), rec2.get("detail"))})
         S.say("  K33 %s: %s/%s after %.1f s; rate %s; left %s" % (case, rec2.get("reason"), rec2.get("detail"), took,
                                                                  mid, left))
-        if case == "nobytes" and S.mode == "real":
-            # J1080, J1083: no lever of the rig's reaches no_bytes at mpv
-            # 0.42.0 (r3, BR3-2): packets far back before the start are
-            # refused at the start (cannot_record: the picture is in no
-            # range), and after a start the dump writes its first block at
-            # once from the back cache. The case still runs, so its reading
-            # is kept; it is judged at the stub only.
-            S.note("nobytes_at_the_player", "NOT REACHED: no_bytes is reached by no lever at mpv 0.42.0 (BR3-2); "
-                   "this run read code %s, %s/%s" % (rcode(reply), rec2.get("reason"), rec2.get("detail")))
+        if case == "nobytes" and S.mode == "real" and rcode(reply) == "cannot_record":
+            # J1080: r3 (BR3-2) never reached no_bytes at mpv 0.42.0: packets
+            # far back before the start had the start refused (cannot_record,
+            # the picture in no range). Since J1073 the start takes the last
+            # range below the picture and h2c reached it (BH2c-2); a run
+            # whose start is still refused says so rather than fail.
+            S.note("nobytes_at_the_player", "NOT REACHED: the start was refused cannot_record (BR3-2's reason)")
         elif case == "nobytes":
             S.check("nobytes: start_failed, no_bytes", rec2.get("reason") == "start_failed"
                     and rec2.get("detail") == "no_bytes", "%s %s" % (rec2.get("reason"), rec2.get("detail")))
