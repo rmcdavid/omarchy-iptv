@@ -57790,8 +57790,8 @@ hand-back.
 ### The rig
 
 `scripts/dev-harness/record-scenario.sh` starting `tests/record_rig.py`, its unit rows in
-`tests/test_record_rig.py`. 55 rows: K1 to K51 (K24 and K32 are moved rows) in two modes, the
-real player and the stub player. `check.sh` runs `record-scenario.sh check-tree` (the step
+`tests/test_record_rig.py`. 55 rows: K1 to K51 but K24 and K32 (moved rows), the hold row
+HOLD, and N1, N2, N4, N5 and N6, each in two modes, the real player and the stub player. `check.sh` runs `record-scenario.sh check-tree` (the step
 "record-scenario.sh check-tree (M2-06)"), which holds the rows to a literal list and is red
 on 77 unless `RECORD_PREFLIGHT_SKIP_OK=1`. The live run is `record-scenario.sh live ...
 --modes real,stub all`.
