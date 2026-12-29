@@ -96,7 +96,13 @@ K33 judges the mark from before the start verb, and its no-bytes case is
 reached only once the lever's segment goes back (the route's clock past
 segment 150); K3's stub reads ffprobe's tags NOT REACHED (its bytes are no
 media); K19 gains a control that records across media B's loop with the
-audio left on (SH2-1, noted).
+audio left on (SH2-1, noted). fix4 (J1119, J1120): K19's wrap control,
+at the player and now at the stub (its `ts-jump` lever, 32 s in), expects
+`write_failed` at the stall's bound counted from the jump, and its audio-off
+case expects the recording to go on (the file standing about 10 s, then
+growing), ending only after a jump, `tracks_changed` at that bound; K33's
+no-bytes case expects `no_bytes` inside the first-bytes bound its rate
+gives.
 
 SUBCOMMANDS
   check-tree         the gate's preflight: no player, no namespace entered
@@ -3532,7 +3538,10 @@ def row_K19(rig, S):
     began on a chosen track; a track deselected; switched off and on (N3);
     a newly selected track. Through the helper: a newly selected track
     ends `tracks_changed`; a zap while a dump that began on a chosen track
-    runs. DVB subtitles, teletext and HLS audio renditions: no fixture."""
+    runs; the audio switched off while it records goes on (J1120); across
+    media B's loop the recording ends at the stall's bound (J1119,
+    k19_follow_case). DVB subtitles, teletext and HLS audio renditions: no
+    fixture."""
     base = rig.base("k19")
     folder = os.path.join(base, "f")
     os.makedirs(folder, mode=0o700, exist_ok=True)
@@ -3590,9 +3599,6 @@ def row_K19(rig, S):
     hb = rig.base("k19rec")
     h = rig.helper_mod
     for case in ("newly-selected", "zap-on-chosen", "audio-off", "wrap-control"):
-        if case == "wrap-control" and S.mode == "stub":
-            S.not_reached("helper wrap-control", "the stub's stream has no timestamps to wrap")
-            continue
         S.player_stop()
         S.gone(5)
         if not S.play("ts-b", settle=10):
@@ -3607,68 +3613,8 @@ def row_K19(rig, S):
             o.close()
             continue
         time.sleep(4)
-        if case == "wrap-control":
-            # fix3 (SH2): audio-off's file stood from the moment media B's
-            # loop sent the cache's end back (about 32 s in, both runs), and
-            # no clock ran after it. The same recording with the audio left
-            # on, followed as long: does the file stand at the wrap too, and
-            # does the record end?
-            path = os.path.join(hb, "omarchy-iptv", (S.record_file() or {}).get("file") or "x")
-            t = time.monotonic()
-            cs = S.conn("k19-cache", quiet=True)
-
-            def cache2():
-                st = cs.get("demuxer-cache-state", 2.0)
-                st = st if isinstance(st, dict) else {}
-                return (st.get("raw-input-rate"), st.get("cache-end"), st.get("underrun"), cs.get("aid", 2.0))
-            seen = follow(S, path, h.RECORD_STALL_MIN_S + 120, 1.0, True, cache2)
-            cs.close()
-            took = round(time.monotonic() - t, 1)
-            rec = S.record_file() or {}
-            ends = [r[6][1] for r in seen if isinstance(r[6], tuple) and isinstance(r[6][1], (int, float))]
-            back = next((r[0] for i, r in enumerate(seen) if i and isinstance(r[6], tuple)
-                         and isinstance(r[6][1], (int, float)) and ends and r[6][1] < max(ends[:1] or [0]) - 60), None)
-            grew_after = [r[5] for r in seen if back is not None and r[0] > back + 10]
-            S.note("helper-" + case, {"record": short(rec), "seconds": took, "end_went_back_at_s": back,
-                                      "size_at_end": size_of(path), "seen": seen[::4]})
-            S.say("  K19 helper wrap-control: %s after %.1f s; the end went back at %s s; size %s -> %s after it" % (
-                rec.get("reason") or rec.get("state"), took, back, grew_after[:1], grew_after[-1:]))
-            if back is None:
-                S.not_reached("helper wrap-control: the cache's end going back", "no wrap was seen in %.0f s" % took)
-            else:
-                S.note("wrap-control-verdict", {"file_grew_after_the_wrap": bool(grew_after)
-                                                and grew_after[-1] > grew_after[0]})
-            o.close()
-            ack(S)
-            clean_base(S, hb)
-            continue
-        if case == "audio-off":
-            # J1105 (BH2b-2): the audio switched off while it records holds
-            # the dump (no byte more) while the cache's end moves; at the
-            # stall's bound the keeper reads `aid` once, and `no` ends
-            # `tracks_changed` ("The tracks changed."), the file kept.
-            path = os.path.join(hb, "omarchy-iptv", (S.record_file() or {}).get("file") or "x")
-            t = time.monotonic()
-            o.ask(["set_property", "aid", "no"])
-            cs = S.conn("k19-cache", quiet=True)
-
-            def cache():
-                st = cs.get("demuxer-cache-state", 2.0)
-                st = st if isinstance(st, dict) else {}
-                return (st.get("raw-input-rate"), st.get("cache-end"), st.get("underrun"), cs.get("aid", 2.0))
-            seen = follow(S, path, h.RECORD_STALL_MIN_S + 120, 1.0, True, cache)
-            cs.close()
-            took = round(time.monotonic() - t, 1)
-            rec = S.record_file() or {}
-            size = size_of(path)
-            S.note("helper-" + case, {"record": {k: rec.get(k) for k in ("state", "reason", "detail", "bytes")},
-                                      "seconds": took, "size": size, "seen": seen[::5],
-                                      "card": h.record_card_sentence(rec.get("reason"), rec.get("detail"))})
-            S.say("  K19 helper audio-off: %s after %.1f s, file %d bytes" % (rec.get("reason"), took, size))
-            S.check("helper audio-off: tracks_changed past the stall bound (%d s)" % h.RECORD_STALL_MIN_S,
-                    rec.get("reason") == "tracks_changed" and took >= h.RECORD_STALL_MIN_S,
-                    "%s at %.1f s" % (rec.get("reason"), took))
-            S.check("helper audio-off: the file is kept with its bytes", size > 0, "%d bytes" % size)
+        if case in ("audio-off", "wrap-control"):
+            k19_follow_case(rig, S, h, hb, o, case)
             o.close()
             ack(S)
             clean_base(S, hb)
@@ -3685,6 +3631,90 @@ def row_K19(rig, S):
         ack(S)
         clean_base(S, hb)
     clean_base(S, base)
+
+
+K19_STUB_WRAP_S = 32.0   # fix3: media B's loop sent the cache's end back about 32 to 36 s in
+K19_WRAP_BACK_S = 95440  # the stub's jump: about what media B's loop gave (95,383 to -56)
+
+
+def k19_wrap_at(seen):
+    """The follow's second at which the cache's end went back past a
+    minute below the first end read, or None."""
+    def end(r):
+        e = r[6][1] if len(r) > 6 and isinstance(r[6], tuple) and len(r[6]) > 1 else None
+        return e if isinstance(e, (int, float)) and not isinstance(e, bool) else None
+    ends = [end(r) for r in seen if end(r) is not None]
+    return next((r[0] for r in seen if end(r) is not None and end(r) < ends[0] - 60), None)
+
+
+def k19_follow_case(rig, S, h, hb, o, case):
+    """K19's two followed cases (J1119, J1120). `wrap-control`, the audio
+    left on: media B's loop sends the cache's end back (the stub: its
+    `ts-jump` lever, 32 s in) and the dump stands for good; the recording
+    ends `write_failed` at the stall's bound counted from the jump (J1119),
+    the file kept. `audio-off`: `aid` set to `no` while it records; the dump
+    stands about 10 s and then grows on (J1120, measured), so the recording
+    goes on: no ending before the stall's bound counted from a jump, if one
+    comes; after a jump it ends at that bound, and the keeper's one `aid`
+    read (`no`) makes it `tracks_changed` (J1105)."""
+    path = os.path.join(hb, "omarchy-iptv", (S.record_file() or {}).get("file") or "x")
+    t = time.monotonic()
+    if case == "audio-off":
+        o.ask(["set_property", "aid", "no"])
+    cs = S.conn("k19-cache", quiet=True)
+    pulled = []
+
+    def cache():
+        if S.mode == "stub" and case == "wrap-control" and not pulled and time.monotonic() - t >= K19_STUB_WRAP_S:
+            S.control("ts-jump %d" % K19_WRAP_BACK_S)
+            pulled.append(round(time.monotonic() - t, 1))
+        st = cs.get("demuxer-cache-state", 2.0)
+        st = st if isinstance(st, dict) else {}
+        return (st.get("raw-input-rate"), st.get("cache-end"), st.get("underrun"), cs.get("aid", 2.0))
+    seen = follow(S, path, h.RECORD_STALL_MIN_S + 120, 1.0, True, cache)
+    cs.close()
+    took = round(time.monotonic() - t, 1)
+    rec = S.record_file() or {}
+    size = size_of(path)
+    back = k19_wrap_at(seen)
+    ended_at = next((r[0] for r in seen if r[1] == "ended"), None)
+    after = [r[5] for r in seen if back is not None and r[0] > back + 10 and r[1] != "ended"]
+    S.note("helper-" + case, {"record": short(rec), "seconds": took, "end_went_back_at_s": back,
+                              "ended_at_s": ended_at, "stub_jump_at_s": pulled[:1], "size": size,
+                              "seen": seen[::4], "card": h.record_card_sentence(rec.get("reason"), rec.get("detail"))})
+    S.say("  K19 helper %s: %s after %.1f s (ended at %s); the end went back at %s s; file %d bytes" % (
+        case, rec.get("reason") or rec.get("state"), took, ended_at, back, size))
+    # The bound counted from the jump: the keeper's first tick after it
+    # takes the end again (J1119), and the clock runs RECORD_STALL_MIN_S
+    # (the channel's rate owes less); one tick early at most for where the
+    # jump fell in a tick, three late for the ticks and the follow's step.
+    lo, hi = h.RECORD_STALL_MIN_S - h.RECORD_TICK_S, h.RECORD_STALL_MIN_S + 3 * h.RECORD_TICK_S
+    if back is not None:
+        S.note(case + "-after-the-jump", {"file_grew_after_the_jump": bool(after) and after[-1] > after[0]})
+    if case == "wrap-control":
+        if back is None:
+            S.not_reached("helper wrap-control: the cache's end going back", "no jump was seen in %.0f s" % took)
+            return
+        S.check("helper wrap-control: write_failed at the stall's bound after the jump (J1119, %d to %d s)" % (lo, hi),
+                rec.get("reason") == "write_failed" and ended_at is not None and lo <= ended_at - back <= hi,
+                "%s at %s s, the jump at %s s" % (rec.get("reason"), ended_at, back))
+        S.check("helper wrap-control: the file is kept with its bytes", size > 0, "%d bytes" % size)
+        return
+    sizes = [(r[0], r[5]) for r in seen if isinstance(r[5], int)]
+    stood = [z for at, z in sizes if 1.0 <= at <= 8.0]
+    grown = [z for at, z in sizes if at >= 12.0 and (back is None or at < back)]
+    S.check("helper audio-off: the file stands after the set (J1120)", len(set(stood)) == 1, str(stood[:3]))
+    S.check("helper audio-off: the recording goes on, the file growing after the stand (J1120)",
+            bool(stood) and bool(grown) and max(grown) > stood[0], "%s -> %s" % (stood[:1], grown[-1:]))
+    if back is None:
+        S.check("helper audio-off: no ending in %.0f s" % took, ended_at is None, "%s at %s" % (rec.get("reason"), ended_at))
+    else:
+        S.check("helper audio-off: no ending before the jump", ended_at is None or ended_at > back,
+                "%s at %s, the jump at %s" % (rec.get("reason"), ended_at, back))
+        S.check("helper audio-off: after the jump, tracks_changed at the stall's bound (J1119, J1105, %d to %d s)" % (lo, hi),
+                rec.get("reason") == "tracks_changed" and ended_at is not None and lo <= ended_at - back <= hi,
+                "%s at %s s, the jump at %s s" % (rec.get("reason"), ended_at, back))
+    S.check("helper audio-off: the file is kept with its bytes", size > 0, "%d bytes" % size)
 
 
 # -- K27: the stream fails
@@ -5236,6 +5266,14 @@ def row_K33(rig, S):
         elif case == "nobytes":
             S.check("nobytes: start_failed, no_bytes", rec2.get("reason") == "start_failed"
                     and rec2.get("detail") == "no_bytes", "%s %s" % (rec2.get("reason"), rec2.get("detail")))
+            # J1119: inside the first-bytes bound the reported rate gives,
+            # counted from before the start verb (the jump is before the
+            # start): a tick early, the verb's lag and three ticks late.
+            owed = h.record_owed_seconds(mid, h.RECORD_FIRST_BYTES_MIN_S, h.RECORD_FIRST_BYTES_MAX_S)
+            ended_at = next((round(r[0] + lag, 1) for r in seen if r[1] == "ended"), None)
+            S.check("nobytes: inside the first-bytes bound (J1119, %.0f s owed at the median rate)" % owed,
+                    ended_at is not None and owed - h.RECORD_TICK_S <= ended_at <= owed + lag + 3 * h.RECORD_TICK_S,
+                    "ended at %s s, lag %.1f s" % (ended_at, lag))
             S.check("nobytes: removed when empty, kept with its bytes otherwise",
                     (not left and not rec2.get("bytes")) or (left and left[0][1] > 0 and left[0][0] == name),
                     str(left))

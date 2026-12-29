@@ -5,7 +5,8 @@ in, whether a kept file's name lost its channel part (J1076), and the long
 folder K1 records into (J1075); and step sh2's (J1110): the row tables held
 to a literal list (CR-4), the live edge a run must prove (CR-3), a held
 verb's cache answers (J1106), the keeper's ticks (J1107), the evidence
-made private (CR-11) and the base bound itself, never the real home (CR-10). The rig itself
+made private (CR-11) and the base bound itself, never the real home (CR-10); and fix4's
+(J1119): where K19 reads the cache's end going back. The rig itself
 starts players and is run by scripts/dev-harness/record-scenario.sh, never
 by unittest discovery."""
 import importlib.util
@@ -302,6 +303,26 @@ class TickRowsTest(unittest.TestCase):
                     "state": "recording", "size": 2}]
         self.assertEqual(rig.tick_rows(samples), [(1.0, False, 5.0, 9, None, "recording", 1),
                                                   (6.0, True, 5.0, 9, False, "recording", 2)])
+
+
+class WrapAtTest(unittest.TestCase):
+    """K19's jump (J1119): the follow's second at which the cache's end went
+    back past a minute below the first end read; a forward jump, a small
+    step back, a read with no number and a row with no cache read are not
+    it."""
+
+    def row(self, at, end):
+        return (at, "recording", None, False, False, 1, (500000, end, False, 1))
+
+    def test_the_first_end_more_than_a_minute_below_the_first_read(self):
+        seen = [self.row(0.0, 27.6), self.row(1.0, 95382.4), self.row(2.0, None), (3.0, "recording"),
+                self.row(4.0, -32.0), self.row(5.0, -56.3), self.row(6.0, -55.3)]
+        self.assertEqual(rig.k19_wrap_at(seen), 5.0)
+
+    def test_no_jump_back_is_none(self):
+        for seen in ([], [self.row(0.0, 27.6)], [self.row(0.0, 27.6), self.row(1.0, 95382.4), self.row(2.0, 27.0)],
+                     [self.row(0.0, 27.6), self.row(1.0, None), self.row(2.0, -32.3)]):
+            self.assertIsNone(rig.k19_wrap_at(seen), seen)
 
 
 class PrivateEvidenceTest(unittest.TestCase):
