@@ -693,8 +693,22 @@ class SurfaceTableTest(unittest.TestCase):
             helper.record_start(args, Env())
         self.assertEqual(caught.exception.code, "changed")
         self.assertEqual((helper.record_read(self.sock), os.path.isdir(folder)), (None, False))
-        # A load with a stash (`play --scope`) names its own entry.
-        self.verb("play", "--socket", self.sock, "--cache-dir", self.cache, "--id", "t:rec.two", "--scope", "all")
+        # A load with a stash (`play --scope`) names its own entry. The
+        # verb answers before the new file has started, and inside a load's
+        # window the player refuses a dump and cannot read its cache state
+        # (J1082 (a), K51 and K50): the start waits, as a client of the real
+        # player must, for the new file's own `playback-restart`, heard on a
+        # connection that sends nothing (so it adds no name to the record).
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
+            listener.settimeout(10)
+            listener.connect(self.sock)
+            self.verb("play", "--socket", self.sock, "--cache-dir", self.cache, "--id", "t:rec.two", "--scope", "all")
+            reader = listener.makefile("rb")
+            while True:
+                line = reader.readline()                      # each read bound by the 10 s timeout
+                self.assertTrue(line, "the player closed before the new file started")
+                if json.loads(line).get("event") == "playback-restart":
+                    break
         args.id = self.raw(("get_property", helper.USER_DATA_STASH))[0]["data"]["id"]
         self.assertEqual(args.id, "t:rec.two")
         reply = helper.record_start(args, Env())

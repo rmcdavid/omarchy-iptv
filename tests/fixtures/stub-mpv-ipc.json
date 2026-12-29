@@ -7728,6 +7728,203 @@
     ]
    },
    {
+    "name": "a-dump-in-a-loads-window",
+    "what": "A dump sent at once after another client's `loadfile` over a playing file, before the new file has started: `error running command`, nothing made, and the cache state `property unavailable`; once the new file has started (`start-file`), a dump runs (J1082 (a)).",
+    "steps": [
+     {
+      "setup": "playing"
+     },
+     {
+      "send": "keeper",
+      "id": 2,
+      "command": [
+       "dump-cache",
+       "18.0",
+       "no",
+       "@DIR@/a.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "advance": 6.0
+     },
+     {
+      "send": "other",
+      "id": 7,
+      "command": [
+       "loadfile",
+       "http://127.0.0.1:9/a.m3u8",
+       "replace"
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "request_id": 7,
+        "error": "success",
+        "data": {
+         "playlist_entry_id": 2
+        }
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       }
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "send": "keeper",
+      "id": 3,
+      "command": [
+       "dump-cache",
+       "20.0",
+       "no",
+       "@DIR@/b.ts"
+      ],
+      "async": true
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 3,
+        "error": "error running command",
+        "data": null
+       }
+      ]
+     },
+     {
+      "file": "b.ts",
+      "is": [
+       "absent"
+      ]
+     },
+     {
+      "send": "keeper",
+      "id": 4,
+      "command": [
+       "get_property",
+       "demuxer-cache-state"
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "request_id": 4,
+        "error": "property unavailable",
+        "data": null
+       }
+      ]
+     },
+     {
+      "advance": 0.05
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "event": "end-file",
+        "reason": "stop",
+        "playlist_entry_id": 1
+       },
+       {
+        "event": "start-file",
+        "playlist_entry_id": 2
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "file-loaded"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "playback-restart"
+       }
+      ]
+     },
+     {
+      "expect": "other",
+      "lines": [
+       {
+        "event": "end-file",
+        "reason": "stop",
+        "playlist_entry_id": 1
+       },
+       {
+        "event": "start-file",
+        "playlist_entry_id": 2
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "audio-reconfig"
+       },
+       {
+        "event": "file-loaded"
+       },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "event": "playback-restart"
+       }
+      ]
+     },
+     {
+      "send": "keeper",
+      "id": 5,
+      "command": [
+       "dump-cache",
+       "0.0",
+       "no",
+       "@DIR@/b.ts"
+      ],
+      "async": true
+     },
+     {
+      "quiet": "keeper"
+     },
+     {
+      "file": "b.ts",
+      "is": [
+       "exists",
+       "open"
+      ]
+     }
+    ],
+    "evidence": "Real player, K51 (step r2, BR2-5): every dump sent 0 and 5 ms after another client's `loadfile` was refused `error running command` with nothing written, and every dump that reached mpv after the new file had started ran (workflow-scripts/recording/build/r/evidence/K51-real-1228-121852-639-2-transcript.log and the three later K51 runs); K50: the cache state `property unavailable` for about 25 ms in a load (K50-real-1228-121205-506-2-transcript.log); the lines' timing as in a-load-ends-the-dump."
+   },
+   {
     "name": "a-load-ends-the-dump",
     "what": "A load from another connection: every client hears the two reconfig events, [the holder: the dump's `success`], `end-file` with reason `stop` and the id of the entry that ENDED, `start-file` with the new id, and the new file's own events, two `audio-reconfig`, `file-loaded`, `video-reconfig` and `playback-restart` (S6 A0; the holder's and a listener's lines in order). The loader's own lines are `the-loaders-own-lines-at-a-load`, under `unmeasured` (J1039).",
     "steps": [
@@ -7788,7 +7985,31 @@
        },
        {
         "event": "video-reconfig"
+       }
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "event": "audio-reconfig"
        },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "advance": 0.05
+     },
+     {
+      "expect": "listener",
+      "lines": [
        {
         "event": "end-file",
         "reason": "stop",
@@ -7818,17 +8039,6 @@
      {
       "expect": "keeper",
       "lines": [
-       {
-        "event": "audio-reconfig"
-       },
-       {
-        "event": "video-reconfig"
-       },
-       {
-        "request_id": 2,
-        "error": "success",
-        "data": null
-       },
        {
         "event": "end-file",
         "reason": "stop",
@@ -7881,7 +8091,7 @@
       ]
      }
     ],
-    "evidence": "The spike's raw log workflow-scripts/recording/spike/evidence/s2c-1227-001523-transcript.log lines 66-86: `keeper-load` holds the dump and `other` is a listener; the load was the helper's `play`, whose own connection is not in the log. The same order after `start-file` on three connections: s6-1227-013322-transcript.log lines 510-524."
+    "evidence": "The spike's raw log workflow-scripts/recording/spike/evidence/s2c-1227-001523-transcript.log lines 66-86: `keeper-load` holds the dump and `other` is a listener; the load was the helper's `play`, whose own connection is not in the log. The same order after `start-file` on three connections: s6-1227-013322-transcript.log lines 510-524. The lines after the dump's reply (`end-file`, `start-file` and the new file's own) come when the load's window is over (J1082 (a)): `end-file` and `start-file` 49 ms after the `loadfile` in workflow-scripts/recording/build/r/evidence/K51-real-1228-121402-380-2-transcript.log and 69 ms after it in K7-real-1228-123122-862-2-transcript.log; the stub sends them all at 50 ms."
    },
    {
     "name": "the-streams-end-ends-the-dump",
@@ -8593,7 +8803,15 @@
        },
        {
         "event": "video-reconfig"
-       },
+       }
+      ]
+     },
+     {
+      "advance": 0.05
+     },
+     {
+      "expect": "other",
+      "lines": [
        {
         "event": "end-file",
         "reason": "stop",
@@ -8662,7 +8880,15 @@
        },
        {
         "event": "video-reconfig"
-       },
+       }
+      ]
+     },
+     {
+      "advance": 0.05
+     },
+     {
+      "expect": "other",
+      "lines": [
        {
         "event": "end-file",
         "reason": "stop",
@@ -8707,7 +8933,8 @@
        }
       ]
      }
-    ]
+    ],
+    "evidence": "The lines after the dump's reply (`end-file`, `start-file` and the new file's own) come when the load's window is over (J1082 (a)): `end-file` and `start-file` 49 ms after the `loadfile` in workflow-scripts/recording/build/r/evidence/K51-real-1228-121402-380-2-transcript.log and 69 ms after it in K7-real-1228-123122-862-2-transcript.log; the stub sends them all at 50 ms."
    },
    {
     "name": "a-stop-with-no-dump-running",
@@ -9252,7 +9479,31 @@
        },
        {
         "event": "video-reconfig"
+       }
+      ]
+     },
+     {
+      "expect": "keeper",
+      "lines": [
+       {
+        "event": "audio-reconfig"
        },
+       {
+        "event": "video-reconfig"
+       },
+       {
+        "request_id": 2,
+        "error": "success",
+        "data": null
+       }
+      ]
+     },
+     {
+      "advance": 0.05
+     },
+     {
+      "expect": "other",
+      "lines": [
        {
         "event": "end-file",
         "reason": "stop",
@@ -9282,17 +9533,6 @@
      {
       "expect": "keeper",
       "lines": [
-       {
-        "event": "audio-reconfig"
-       },
-       {
-        "event": "video-reconfig"
-       },
-       {
-        "request_id": 2,
-        "error": "success",
-        "data": null
-       },
        {
         "event": "end-file",
         "reason": "stop",
@@ -9345,7 +9585,7 @@
       ]
      }
     ],
-    "evidence": "Real player, K7: workflow-scripts/recording/build/r/evidence/K7-real-1228-123122-862-2-transcript.log (the loader's own lines, `LOADR`, and the holder's)."
+    "evidence": "Real player, K7: workflow-scripts/recording/build/r/evidence/K7-real-1228-123122-862-2-transcript.log (the loader's own lines, `LOADR`, and the holder's). The lines after the dump's reply (`end-file`, `start-file` and the new file's own) come when the load's window is over (J1082 (a)): `end-file` and `start-file` 49 ms after the `loadfile` in workflow-scripts/recording/build/r/evidence/K51-real-1228-121402-380-2-transcript.log and 69 ms after it in K7-real-1228-123122-862-2-transcript.log; the stub sends them all at 50 ms."
    },
    {
     "name": "a-kill-of-the-player",

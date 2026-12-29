@@ -159,6 +159,21 @@ transcripts of tests/fixtures/stub-mpv-ipc.json:
     range that ends at the cache's end and so always holds time-pos). A
     picture that is paused or sought back sits inside the range, as on
     mpv. The forward cache's end (`cache-end`) is unchanged.
+  * a load over a playing file has a WINDOW (J1082 (a); step r2's K51 and
+    K50, mpv 0.42.0): mpv refused every dump sent 0 and 5 ms after another
+    client's `loadfile` (`error running command`, nothing written) and 12
+    of 20 sent at 50 ms, and ran every dump that reached it after the new
+    file had started; `end-file` and `start-file` came 49 to 69 ms after
+    the load (`file-loaded` and `playback-restart` about 100 ms); the cache
+    state answered `property unavailable` for about 25 ms in a load. The
+    stub refuses a dump for `load_window_s` (0.05 s, STUB_LOAD_WINDOW_S)
+    after such a load, answers the cache state `property unavailable` for
+    `load_cache_s` (0.025 s, STUB_LOAD_CACHE_S), and sends the lines after
+    the dump's reply (`end-file`, `start-file`, the new file's own) when
+    the window is over, to the clients connected then. Where in the window
+    the cache state's 25 ms fall was not measured (the stub puts them first),
+    nor whether the first load of an idle player has a window (the stub
+    gives it none; its lines came within 30 ms, K49).
 
 What was NOT measured, and is this stub's own answer (each is listed under
 `unmeasured` in the fixture, so nobody reads it as mpv's): the `error`
@@ -196,6 +211,8 @@ whole blocks are written, J1039); `input-stop` and `input-resume` stop and start
 reading (the pause past the quota); `provider-stop` and `provider-resume`
 stop and start it as a provider that sends nothing does (the rate held,
 `underrun` true while unpaused); `no-range` and `range` empty the seekable ranges;
+`load-window <seconds> [<seconds>]` sets the load's window and the cache
+state's part of it, and `load-window 0` makes a load instant again;
 `edge-lag <seconds>` sets how far the last range ends behind the live
 picture and `edge-cache` makes it end at the cache's end again; `refuse-dump`
 and `accept-dump` refuse a start; `hold-close` and `release-close` hold
@@ -871,6 +888,24 @@ class Stub(object):
         # header, "at the live edge"); None is the older answer, a range that
         # ends at the cache's end.
         self.edge_lag_s = _env_float("STUB_EDGE_LAG_S", 1.08)
+        # A load's window (J1082 (a)): for `load_window_s` after a load that
+        # ends a playing file, a dump is refused (`error running command`,
+        # nothing made) and the lines of the file's turn after the dump's
+        # reply (`end-file`, `start-file` and the new file's own events) are
+        # owed, sent when the window is over; for `load_cache_s` after it
+        # the cache state is `property unavailable`. Measured (step r2, K51
+        # and K50): mpv refused every dump sent 0 and 5 ms after another
+        # client's `loadfile` and 12 of 20 sent at 50 ms, and answered every
+        # dump that reached it after the new file had started; `end-file`
+        # and `start-file` came 49 to 69 ms after the load; the cache state
+        # answered `property unavailable` for about 25 ms in a load (7 of
+        # 1,324 reads). The levers `load-window <s> [<s>]`; 0 is the older,
+        # instant load.
+        self.load_window_s = _env_float("STUB_LOAD_WINDOW_S", 0.05)
+        self.load_cache_s = _env_float("STUB_LOAD_CACHE_S", 0.025)
+        self.load_at = None
+        self.owed = None
+        self.joined = {}
         self.loaded_at = None
         # The recording. `dump` is the one running dump (mpv has one writer:
         # a second dump ends the first, measured), held by the connection
@@ -1151,7 +1186,7 @@ class Stub(object):
             if name == "demuxer-cache-state":
                 # The error: mpv's answer in a load's window (K50). The
                 # value that is no object: never seen (K50), J1029's lever.
-                if self.cache_fault == "error":
+                if self.cache_fault == "error" or self.in_load_window(self.load_cache_s):
                     return (None, "property unavailable")
                 if self.cache_fault == "junk":
                     return ([], None)
@@ -1320,13 +1355,14 @@ class Stub(object):
         state = self.quiet.get(conn)
         return True if state is None else state["base"] != (name in state["flip"])
 
-    def emit(self, event, issuing=None):
+    def emit(self, event, issuing=None, only=None):
         """An unsolicited line to whoever mpv sends it to (followup_targets)
-        and has not disabled it. False when `issuing` was owed it and is
-        gone."""
+        and has not disabled it; `only` narrows it to the connections a
+        load's owed lines fell due to. False when `issuing` was owed it and
+        is gone."""
         with self.lock:
             targets = [c for c in self.followup_targets(event, issuing, self.conns, self.log_conns)
-                       if self.hears(c, str(event.get("event")))]
+                       if self.hears(c, str(event.get("event"))) and (only is None or c in only)]
         alive = True
         for target in targets:
             if not self.send(target, event) and target is issuing:
@@ -1423,15 +1459,51 @@ class Stub(object):
             for name in EVENTS_BEFORE_END:
                 self.emit({"event": name})
         self.finish_dump(d, "success")
+        later = []
         if ended:
-            self.emit({"event": "end-file", "reason": reason, "playlist_entry_id": ended})
+            later.append({"event": "end-file", "reason": reason, "playlist_entry_id": ended})
         if started:
-            self.emit({"event": "start-file", "playlist_entry_id": started})
-            for name in EVENTS_AFTER_START:
-                self.emit({"event": name})
+            later.append({"event": "start-file", "playlist_entry_id": started})
+            later.extend({"event": name} for name in EVENTS_AFTER_START)
+        with self.lock:
+            if ended and started and self.in_load_window(self.load_window_s):
+                # A load over a playing file: the rest is owed until the
+                # load's window is over (flush_owed).
+                self.owed = {"due": self.load_at + self.load_window_s, "lines": later}
+                return
+        for line in later:
+            self.emit(line)
+
+    def in_load_window(self, length):
+        """Whether the clock is inside `length` seconds of the last load
+        that ended a playing file (J1082 (a))."""
+        return self.load_at is not None and length > 0 and self.clock() < self.load_at + length
+
+    def flush_owed(self, force=False):
+        """Send the lines a load's window owes once it is over (or at once,
+        `force`, when something ends the file first), to every connection
+        that was there when they fell due: one that connected later was not
+        there to hear them."""
+        with self.lock:
+            owed = self.owed
+            if owed is None or not (force or self.clock() >= owed["due"]):
+                return
+            self.owed = None
+            due = owed["due"]
+            hearers = [c for c in self.conns if self.joined.get(c, float("inf")) <= due]
+        for line in owed["lines"]:
+            self.emit(line, only=hearers)
+
+    def join(self, conn):
+        """A connection is there from now (who hears a line owed since)."""
+        with self.lock:
+            self.joined.setdefault(conn, self.clock())
 
     def unload(self):
-        """The player goes idle: no file, no entry."""
+        """The player goes idle: no file, no entry. Lines a load still owes
+        go first (INFERRED: an ending inside a load's window was not
+        measured)."""
+        self.flush_owed(force=True)
         with self.lock:
             ended = self.entry_id if self.loaded_at is not None else 0
             self.loaded_at = None
@@ -1475,6 +1547,8 @@ class Stub(object):
         except (TypeError, ValueError):
             return ERR_PARAMETER
         if isinstance(start, bool) or self.loaded_at is None or self.refuse_dump:
+            return ERR_COMMAND
+        if self.in_load_window(self.load_window_s):
             return ERR_COMMAND
         if end != "no":
             try:
@@ -1570,6 +1644,8 @@ class Stub(object):
         if not words:
             return False
         word, rest = words[0], words[1:]
+        if word != "kill":
+            self.flush_owed()
         with self.lock:
             if word in ("eof", "error"):
                 # The stream ends, or fails: the file's end, and the
@@ -1605,6 +1681,7 @@ class Stub(object):
             elif word == "kill":
                 # SIGKILL: no word to anyone, and the last partial block is
                 # lost (measured: no reply; sizes stay whole blocks).
+                self.owed = None
                 self.release(self.take_dump(), tail=False)
                 self.leave(137, at_once=True)
             elif word == "track":
@@ -1634,6 +1711,15 @@ class Stub(object):
                 self.refuse_dump = word == "refuse-dump"
             elif word in ("no-range", "range"):
                 self.no_range = word == "no-range"
+            elif word == "load-window" and rest:
+                try:
+                    lengths = [float(x) for x in rest[:2]]
+                except ValueError:
+                    return False
+                if not all(0.0 <= x < float("inf") for x in lengths):
+                    return False
+                self.load_window_s = lengths[0]
+                self.load_cache_s = lengths[1] if len(lengths) > 1 else min(self.load_cache_s, lengths[0])
             elif word == "edge-cache":
                 self.edge_lag_s = None
             elif word == "edge-lag" and rest:
@@ -1739,6 +1825,7 @@ class Stub(object):
             self.clients += 1
             first = self.clients == 1
             self.conns.append(conn)
+            self.joined.setdefault(conn, self.clock())
         try:
             self.serve_loop(conn, first)
         finally:
@@ -1756,6 +1843,7 @@ class Stub(object):
             if conn in self.log_conns:
                 self.log_conns.remove(conn)
             self.quiet.pop(conn, None)
+            self.joined.pop(conn, None)
             self.stalled = [(c, r) for c, r in self.stalled if c is not conn]
             if self.dump is not None and self.dump["conn"] is conn:
                 self.release(self.take_dump())
@@ -1797,6 +1885,8 @@ class Stub(object):
         connection got no reply in 10 s, and every pending reply arrived
         when the write returned): the request waits for the write-resume
         lever. And a command the withhold lever names is never answered."""
+        self.flush_owed()
+        self.join(conn)
         self.pump()
         cmd = req.get("command") if isinstance(req, dict) else None
         verb = str(cmd[0]) if isinstance(cmd, list) and cmd else ""
@@ -1888,11 +1978,16 @@ class Stub(object):
             # A load ends a running dump, whoever holds it and whoever
             # loads (measured): the dump is over at the load, the loader is
             # answered, and then come the lines around the file's end.
+            self.flush_owed(force=True)
             with self.lock:
                 d = self.take_dump()
                 ended = self.entry_id if self.loaded_at is not None else 0
                 out["data"] = self.loadfile(cmd[1], cmd[4] if len(cmd) > 4 and isinstance(cmd[4], dict) else None)
                 started = self.entry_id
+                # The window opens only over a playing file (the first load
+                # of an idle player was measured to send its lines in 30 ms,
+                # K49; whether it refuses a dump meanwhile was not).
+                self.load_at = self.clock() if ended else None
             out["_after"] = [lambda: self.file_turn(d, ended, "stop", started)]
         elif verb == "dump-cache":
             return self.dump_cache(req, conn, out)
@@ -2321,8 +2416,12 @@ def self_test():
             self.seek("-20")
             self.stub.dispatch({"command": ["loadfile", "http://127.0.0.1:9/y.m3u8", "replace"], "request_id": 4})
             self.assertEqual(self.get("time-pos"), (0.0, None))
+            # Inside the load's window the cache state cannot be read (K50,
+            # J1082 (a)); once it is over the new file's timeline begins.
+            self.assertEqual(self.get("demuxer-cache-state"), (None, "property unavailable"))
+            self.clock.tick(self.stub.load_cache_s)
             state, _ = self.get("demuxer-cache-state")
-            self.assertEqual((state["seekable-ranges"], state["cache-end"]), ([{"start": 0.0, "end": 0.0}], 3.6))
+            self.assertEqual((state["seekable-ranges"], state["cache-end"]), ([{"start": 0.0, "end": 0.0}], 3.625))
             self.clock.tick(5.0)
             self.seek("-20")                           # no history to rewind into: lands at 0 (start cached)
             self.assertEqual(self.get("time-pos"), (0.0, None))
@@ -2848,6 +2947,7 @@ def self_test():
             if name not in self.conns:
                 self.conns[name] = FakeConn(on_send)
                 self.stub.conns.append(self.conns[name])
+                self.stub.join(self.conns[name])
             return self.conns[name]
 
         def playing(self, seconds=20.0):
@@ -2866,7 +2966,10 @@ def self_test():
             return self.ask(name, rid, "dump-cache", "0", "no", "", **{"async": True})
 
         def advance(self, seconds):
+            # What the stub's own tick does in a process of its own (main):
+            # owed lines go out once due, and the file grows.
             self.clock.tick(seconds)
+            self.stub.flush_owed()
             self.stub.pump()
 
         def size(self, target):
@@ -2932,7 +3035,7 @@ def self_test():
         """The recording. The measured transcripts are replayed line for
         line; the cases after them hold what a transcript cannot say."""
 
-        MEASURED = ["a-kill-of-the-player", "a-load-ends-the-dump", "a-name-that-is-not-absolute",
+        MEASURED = ["a-dump-in-a-loads-window", "a-kill-of-the-player", "a-load-ends-the-dump", "a-name-that-is-not-absolute",
             "a-newly-selected-track-ends-the-dump", "a-quit-ends-the-dump", "a-second-dump-from-another-connection",
             "a-start-on-an-idle-player", "a-start-that-cannot-open-its-target", "a-start-that-is-not-asynchronous",
             "a-start-whose-position-is-no-number", "a-stop-from-another-connection", "a-stop-from-the-holder",
@@ -2969,7 +3072,7 @@ def self_test():
             # Every transcript, by name: one that left the fixture would
             # otherwise leave the replay green and shorter.
             self.assertEqual(sorted(row["name"] for row in section["transcripts"]), self.MEASURED)
-            self.assertEqual(self.replay_all(section["transcripts"]), 291)
+            self.assertEqual(self.replay_all(section["transcripts"]), 319)
 
         def test_the_stubs_own_answers_say_they_are_unmeasured_and_replay(self):
             section = self.section()
@@ -2977,6 +3080,35 @@ def self_test():
             for row in section["unmeasured"]:
                 self.assertTrue(row["what"].strip() and row["stub"].strip(), row["name"])
             self.assertEqual(self.replay_all(section["unmeasured"]), 15)
+
+        def test_a_loads_owed_lines_reach_only_a_connection_that_was_there_when_they_fell_due(self):
+            # J1082 (a): the lines after a load's window go to the clients
+            # connected then; one that connects later was not there to hear
+            # them, however long nothing asked the stub anything.
+            self.playing()
+            early = self.conn("early")
+            self.ask("loader", 3, "loadfile", "http://127.0.0.1:9/b.m3u8", "replace")
+            self.clock.tick(20.0)
+            self.conn("late")
+            self.ask("late", 4, "get_property", "playlist/0/id")
+            self.assertEqual(self.conn("late").take(), [{"request_id": 4, "error": "success", "data": 2}])
+            self.assertEqual([line.get("event") for line in early.take()], [
+                "audio-reconfig", "video-reconfig", "end-file", "start-file",
+                "audio-reconfig", "audio-reconfig", "file-loaded", "video-reconfig", "playback-restart"])
+
+        def test_the_load_window_lever_sets_its_lengths_or_makes_a_load_instant(self):
+            self.assertEqual((self.stub.load_window_s, self.stub.load_cache_s), (0.05, 0.025))
+            self.assertTrue(self.stub.lever("load-window 0.2 0.1"))
+            self.assertEqual((self.stub.load_window_s, self.stub.load_cache_s), (0.2, 0.1))
+            for bad in ("load-window x", "load-window -1", "load-window inf"):
+                self.assertFalse(self.stub.lever(bad), bad)
+            self.assertTrue(self.stub.lever("load-window 0"))
+            self.assertEqual((self.stub.load_window_s, self.stub.load_cache_s), (0.0, 0.0))
+            self.playing()
+            self.ask("other", 3, "loadfile", "http://127.0.0.1:9/b.m3u8", "replace")
+            self.assertEqual(len(self.conn("other").take()), 10)       # the reply and every line at once
+            self.dump("other", 4, "a.ts", at="0")
+            self.assertEqual(self.conn("other").take(), [])            # runs
 
         def test_the_last_idle_token_decides_whether_the_idle_ending_quits(self):
             # J1081: the helper launches `--idle=once`, and mpv QUITS after
@@ -3173,6 +3305,7 @@ def self_test():
             self.assertEqual([line["error"] for line in self.conn("keeper").take()], ["success"] * 3)
             self.conn("other")
             self.ask("loader", 9, "loadfile", "http://127.0.0.1:9/b.m3u8", "replace")
+            self.advance(self.stub.load_window_s)                # the load's window (J1082 (a))
             self.assertEqual(self.conn("keeper").take(), [
                 {"event": "end-file", "reason": "stop", "playlist_entry_id": 1},
                 {"event": "start-file", "playlist_entry_id": 2}])
@@ -3335,6 +3468,7 @@ def main(argv):
         while True:
             time.sleep(0.02)
             stub.read_control()
+            stub.flush_owed()
             stub.pump()
 
     def terminate(signum, frame):

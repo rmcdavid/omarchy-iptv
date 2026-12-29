@@ -3298,6 +3298,13 @@ class KeeperRenameTest(unittest.TestCase):
 
         def load_then_tick_at_the_ending(rig):
             rig.load()
+            # The dump reaches the player after the new file has started
+            # (K51's kept files: every dump that came after `start-file` ran;
+            # one sent inside the load's window is refused, J1082 (a)): the
+            # stub's clock is stepped over the window and its `start-file`
+            # sent before the keeper goes on.
+            rig.clock.tick(rig.stub.load_window_s)
+            rig.stub.flush_owed()
             # After step 6's exchange the stub has the dump: its input from
             # here is what the new entry's dump writes before the stop.
             rig.env.once("keeper:ending", lambda: tick(rig))
@@ -3395,6 +3402,24 @@ class KeeperRefusedIdTest(unittest.TestCase):
                 record = rig.finish() if not rig.env.party.done else rig.record()
                 self.assertEqual((record["state"], record["reason"], record.get("detail")), ("ended", word, detail))
                 self.assertEqual(rig.files(), [])
+
+    def test_a_dump_sent_inside_a_loads_window_is_refused_and_read_as_a_changed_channel(self):
+        # K51 at 0 and 5 ms (BR2-3, J1082 (a)): another client's load lands
+        # after the keeper's id read and the dump reaches the player before
+        # the new file has started; the player refuses it, nothing is
+        # written, and the id read once after the refusal names the change.
+        rig = Rig(self)
+        seen = {}
+        rig.env.once("keeper:before-dump", rig.load)
+        rig.env.once("keeper:dump-sent", lambda: seen.update(running=rig.stub.dump is not None))
+        # Time for a dump that ran to write whole blocks before the ending.
+        rig.env.once("keeper:ending", lambda: rig.clock.tick(5.0))
+        rig.start()
+        record = rig.finish() if not rig.env.party.done else rig.record()
+        self.assertEqual(seen, {"running": False})
+        self.assertEqual((record["state"], record["reason"], record.get("detail")), ("ended", "channel_changed", None))
+        self.assertEqual(record["bytes"], 0)
+        self.assertEqual(rig.files(), [])
 
     def test_a_refused_start_whose_id_reads_the_same_is_a_refused_dump_even_when_the_load_came_first(self):
         # The refusal line read with no load at all: the id read once is the
