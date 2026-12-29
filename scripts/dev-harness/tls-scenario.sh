@@ -109,7 +109,9 @@
 #             1  the adoption happened at all (qa_adopted: the service names the
 #                staged player's pid, or that player is gone -- and NOT that it
 #                named a player of its own, which would mean this segment
-#                re-tested S1 and said nothing about adoption);
+#                re-tested S1 and said nothing about adoption; since
+#                F-HARNESS-94 a player of its own beside a staged player that
+#                is gone and the shell's own replacement line is `replaced`);
 #             2  the ALREADY-OPEN stream stopped being fed (qa_stream_stopped
 #                over the paced body: see "the attacker's own view" below);
 #             3  the attacker logged no new request across the adoption, which
@@ -1417,24 +1419,47 @@ wait_log_count 'service loaded' 2 20 || bad "S6 the upgraded shell never loaded"
 # rather than sleeping, because on a tree that migrates and then re-establishes
 # the channel the player's own life is short: `pid` is the window before the
 # refused reload takes it, `gone` is after.
+# F-HARNESS-94 (2026-12-29): the staged player is another build's launch, so
+# the upgraded shell REPLACES it, and a witness whose first poll came after
+# the replacement's own player was named read `other` and stopped, a red run
+# over a shell that did the right thing. So the witness also reads what the
+# shell SAID (s6_log_replaced: exactly one replacement line, no rejection
+# line) and hands it to qa_adopted, which answers `replaced` for a different
+# pid only with the staged player gone and that reading. A different pid
+# beside a LIVE staged player is still `other` at once. One beside a dead
+# staged player and no replacement line yet is waited on, since the line
+# and the pid are written by different processes, and is `other` at the
+# bound. The reported pid is read BEFORE the staged player is looked at, so
+# a player that dies between the two reads is never read as alive beside
+# its own replacement.
+S6_RESTART_LINE='restarting a player another build of this plugin started'
+S6_REJECT_LINES='found a player this shell cannot identify, stopping it|the player is not answering, stopping it'
+s6_log_replaced() {
+  [[ $(qa_count "$S6_RESTART_LINE" "$HARNESS_LOG") -eq 1 && $(qa_count "$S6_REJECT_LINES" "$HARNESS_LOG") -eq 0 ]]
+}
 adopt_witness() {
-  local secs=$1 i verdict alive
+  local secs=$1 i verdict alive replaced reported last=none
   for ((i = 0; i < secs * 10; i++)); do
+    reported=$(svc "d['pip']['playerPid']")
     alive=0; staged_alive "$stage_pid" && alive=1
-    verdict=$(qa_adopted "$(svc "d['pip']['playerPid']")" "$stage_pid" "$alive")
+    replaced=0; s6_log_replaced && replaced=1
+    verdict=$(qa_adopted "$reported" "$stage_pid" "$alive" "$replaced")
     case $verdict in
-      pid | gone | other) printf '%s\n' "$verdict"; return 0 ;;
+      pid | gone | replaced) printf '%s\n' "$verdict"; return 0 ;;
+      other)
+        if (( alive == 1 )); then printf 'other\n'; return 0; fi
+        last=other ;;
     esac
     sleep 0.1
   done
-  printf 'none\n'
+  printf '%s\n' "$last"
   printf 'gave up after %ss waiting for the upgraded shell to meet the staged player\n' "$secs" >&2
   return 1
 }
 s6_adopt=$(adopt_witness 25)
 chunks_at_witness=$(chunks s6)
-ck "S6 the upgraded shell MET the staged player ('$s6_adopt': pid = it named that process, gone = it ended it; 'other' would mean it spawned its own and this segment proves nothing)" \
-   '[[ "$s6_adopt" == pid || "$s6_adopt" == gone ]]'
+ck "S6 the upgraded shell MET the staged player ('$s6_adopt': pid = it named that process, gone = it ended it, replaced = it ended it and named its own launch, saying so; 'other' would mean it spawned its own and this segment proves nothing)" \
+   '[[ "$s6_adopt" == pid || "$s6_adopt" == gone || "$s6_adopt" == replaced ]]'
 # AND it ADOPTED it, rather than rejecting it. The witness above cannot tell
 # those apart on its own: `applyProbe` has three branches that end in
 # stopUnadoptedPlayer and only one of them is an adoption, so a run in which
@@ -1454,9 +1479,9 @@ ck "S6 the upgraded shell MET the staged player ('$s6_adopt': pid = it named tha
 # restart line (Model.OLDER_RESTART_LINE, fixed text). This check used to count
 # the reload line, which no longer fires for a player another build launched;
 # it now asks for exactly that replacement and for neither of the other two.
-s6_restart_log=$(qa_count 'restarting a player another build of this plugin started' "$HARNESS_LOG")
+s6_restart_log=$(qa_count "$S6_RESTART_LINE" "$HARNESS_LOG")
 s6_reload_log=$(qa_count 're-establishing the channel on an adopted player that was not verifying certificates|the player will not verify the stream.s certificate, stopping it' "$HARNESS_LOG")
-s6_rejected_log=$(qa_count 'found a player this shell cannot identify, stopping it|the player is not answering, stopping it' "$HARNESS_LOG")
+s6_rejected_log=$(qa_count "$S6_REJECT_LINES" "$HARNESS_LOG")
 ck "S6 and it REPLACED it: one restart of another build's player, no migrate-and-reload, no rejection (restart lines $s6_restart_log, reload lines $s6_reload_log, rejection lines $s6_rejected_log)" \
    '[[ ${s6_restart_log:-0} -eq 1 && ${s6_reload_log:-0} -eq 0 && ${s6_rejected_log:-0} -eq 0 ]]'
 # The already-open stream. `wait_closed` giving up IS the finding on a tree that

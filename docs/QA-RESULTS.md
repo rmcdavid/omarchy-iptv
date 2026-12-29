@@ -57725,3 +57725,52 @@ drawn (the probe swaps `bar.shell` on a widget that is loaded, offscreen).
 The reading depends on a property the host names with an underscore: a
 host that renames it gives undefined, the old words come back, and the
 first widget test goes red.
+
+## F-HARNESS-94: the adoption witness reads a replacement (the daily run, 2026-12-29)
+
+tls-scenario S6 stages a player from a pre-update tree and asks whether
+the upgraded shell MET it. Since restart on adoption the shell replaces
+such a player, and names its own launch. A witness whose first poll came
+after that read a different pid, answered `other` and stopped: a red run
+over a shell that did what it should (F-HARNESS-94; latent, since all four
+of lane-rao-b's runs read the old pid first).
+
+What changed, harness code only (the lead's call J1101):
+
+- `qa_adopted` (scripts/qa-lib.sh) takes an optional fourth argument, 0 or
+  1: the caller read exactly one replacement line and no rejection line in
+  the shell's log. A different pid, the staged player gone and that
+  reading answer `replaced` (0). Nothing else moves: a different pid
+  beside a live staged player, or with no replacement read, is `other`;
+  a fourth argument that is neither 0 nor 1 is vacuous (2).
+- tls-scenario's `adopt_witness` hands it that reading
+  (`s6_log_replaced`, the same two patterns the next check counts), reads
+  the reported pid before it looks at the staged player, answers `other`
+  at once beside a live staged player, and waits to its bound where the
+  staged player is gone and no line has landed.
+
+OBSERVED, scripts/qa-lib-test.sh with no display, on the item's branch:
+935 passed, 0 failed (928 before). Seven new checks: six call
+`qa_adopted`, one cuts `adopt_witness` and `s6_log_replaced` from the
+scenario's text and drives six scripted runs (the replacement made before
+the first poll; the line landing two polls after the pid; the staged pid
+named; a different pid beside a live staged player; no line ever; a
+replacement line beside a rejection line).
+
+Red first (rule 11): with 603fa31d's qa-lib.sh and tls-scenario.sh under
+the new suite, 930 passed, 5 failed (the replacement read as `other`, its
+status, the two vacuous-argument checks, and the driven witness). A mutant
+that answers `replaced` without asking whether the staged player is gone:
+933 passed, 2 failed.
+
+NOT observed: S6 was not re-run. It needs a nested cage that holds a
+display and a real player, and this run held neither. The scenario's
+wiring is held by the driven witness alone.
+
+Siblings (rule 15), searched: other callers of `qa_adopted` (none; S6's
+witness is the only one), and other scenarios that read the pid the
+service names after a restart (grep of `playerPid` under
+scripts/dev-harness): pip-scenario's P11 waits for a nonzero pid after a
+restart over this tree's own player, which is adopted and never replaced;
+player-scenario judges its adoptions by the shell's log lines and the
+player count, not by `qa_adopted` (READ, not run).
