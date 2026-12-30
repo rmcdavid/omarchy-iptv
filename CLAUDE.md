@@ -524,9 +524,13 @@ requests and raise the batch.
    channel id. A new reply field that can carry such text goes in the
    table, or it prints raw.]**
    **[2026-12-30, the recording (docs/ARCHITECTURE-RECORDING.md): a third
-   status file, the record file `mpv.sock.rec.json`, and the intent files
+   status file, the record file `mpv.sock.rec.json`, the last record file
+   `mpv.sock.rec.last.json` (the one ended record the helper last replaced
+   or acknowledged itself, kept until the shell's acknowledgement names its
+   token, printed as `lastRecord`, D-REC-20), and the intent files
    `mpv.sock.rec.intent.<token>` join them. The record's `file`, `folder`
-   and channel name print through their `REPLY_READINGS` readings; it holds
+   and channel name print through their `REPLY_READINGS` readings, the last
+   record's as `lastRecord.*`; it holds
    no id of the channel, raw or read, only a SHA-256 over the recording's
    token and the id (J1015); an intent holds the token and one fixed word.]**
    The accessibility bus was missing from
@@ -2185,8 +2189,7 @@ requests and raise the batch.
      channel part the redactor's reading passes whole, letters, digits,
      spaces, `-` and `+`; the keeper's argv and environment nothing private
      and no `OMARCHY_IPTV_` name. The two pins, O8's and J1137's, are the
-     TLS peer entry's brackets. Open or accepted: D-REC-28 (J1136), D-REC-20
-     and D-REC-27 (fixes chosen, J1126 and J1131), a same-account swap of
+     TLS peer entry's brackets. Open or accepted: D-REC-28 (J1136), a same-account swap of
      the path between the last check and the player's open (J1052), and the
      journal's open-file list naming a crashed player's recording. The
      lessons. J1108 made "the cache's end moved" mean "passed the highest
@@ -2195,9 +2198,9 @@ requests and raise the batch.
      until a real player showed it (J1119). A rule that ignores movement the
      wrong way must say what ends the case where the stream only goes that
      way. And J1111 to J1125: each ending is told once, by the tokens
-     already told, never by a memory a refusal can clear; a verb past its
-     watchdog is judged when its helper has gone, its late reply read as
-     its own; and the one ending told by nothing is named by id (D-REC-20).
+     already told, never by a memory a refusal can clear; and a verb past
+     its watchdog is judged when its helper has gone, its late reply read
+     as its own.
    When you add a sink, add it here.
 6. Files the plugin writes: cache under `~/.cache/omarchy-iptv/sources/<key>/`,
    state at `~/.local/state/omarchy-iptv/state.json`, socket (and, since
@@ -2207,8 +2210,9 @@ requests and raise the batch.
    `<base>/omarchy-iptv/` (the base `recordDir`, default `~/Videos`, the
    only base ever created), each recording made empty 0600 with `O_EXCL`
    and `O_NOFOLLOW` through the folder's descriptor before mpv hears its
-   path; and three runtime files beside the socket, the record lock
-   `mpv.sock.rec`, the record file and the intent files. A file that holds
+   path; and four kinds of runtime file beside the socket, the record lock
+   `mpv.sock.rec`, the record file, the last record file
+   `mpv.sock.rec.last.json` and the intent files. A file that holds
    a byte is never removed or moved (J1003).]**
    **[2026-11-14, D-SINK-103: a file is made private BEFORE a write that can
    carry a credential, never repaired after it. The service's FileView
