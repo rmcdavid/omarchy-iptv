@@ -404,7 +404,16 @@ Window {
     // M2-06 (rule 10): Service.qml's recording surface as the guide reads
     // it -- the live view (null: none), the passing-line signal, the record
     // key's verb (its "" when it ran) and the stop that says the user asked.
-    property var recording: null
+    // `rectracks` (lane G, round og): the Tracks panel open while a recording
+    // is live, the player's list answered -- the panel's line is then the
+    // refusal sentence (ARCHITECTURE-RECORDING.md 3.3, on the dev branch).
+    // `tracksState` is Service.qml's; every other scenario leaves it
+    // unset, as it was.
+    property var recording: host.scenario === "rectracks"
+      ? Model.recordView({ state: "recording", token: "0123456789abcdef0123456789abcdef", seconds: 725, bytes: 880803840,
+                           folder: "~/Videos/omarchy-iptv", keeperAlive: true })
+      : null
+    property var tracksState: host.scenario === "rectracks" ? "ready" : undefined
     signal recordSaid(string text)
     function toggleRecording() { return "" }
     function play() {}
@@ -781,6 +790,9 @@ Window {
     if (host.scenario === "reshow") out.views = host.viewReadback(item)
     if (host.repairScenario) out.repair = host.repairReadback(item)
     if (host.scenario === "srcshow") out.sources = host.sourceReadback(item)
+    // M2-06: the Tracks panel's line and whether the guide reads the
+    // recording as live -- fixed words and a flag.
+    if (host.scenario === "rectracks" || host.scenario === "rvtracks") out.tracks = { message: item.trackMessage, live: item.recordingLive }
     // D-LOGO-28: what the guide and the fake held when the tree was walked
     // -- states, flags and counts, never the dialog's text.
     if (host.logosScenario) out.logos = { kind: item.confirmKind, open: item.confirmOpen,
@@ -961,9 +973,10 @@ Window {
       // Round 4e (I8): the Keys panel open over the list, and over the wall.
       if (which === "wallhelp") item.toggleWall()
       item.openHelp()
-    } else if (which === "rvtracks" || which === "rvdetail") {
-      // Round 4e (I8): the Tracks and Programme panels open over the list.
-      item.setGuide(Model.withMode(item.guide, which === "rvtracks" ? "tracks" : "detail"))
+    } else if (which === "rvtracks" || which === "rvdetail" || which === "rectracks") {
+      // Round 4e (I8): the Tracks and Programme panels open over the list;
+      // M2-06: and the Tracks panel again with a recording live.
+      item.setGuide(Model.withMode(item.guide, which === "rvdetail" ? "detail" : "tracks"))
     } else if (which === "wall") {
       // Round 4d (F7): the wall view shown, as its key shows it.
       item.toggleWall()

@@ -35,11 +35,18 @@ Window {
   // in which the host hands no service at all. `playing` also carries the channel number, because
   // M2-03 8.1 says the number is spoken as "channel 101" and never as a
   // bare digit string.
+  // M2-06 (lane G, round og): three more, each playing with a live
+  // recording -- "recording", "recwaiting" (its stream stalled) and
+  // "recnodata" (nothing arrived yet) -- for the name the bar gains while a
+  // recording runs (ARCHITECTURE-RECORDING.md section 6, on the dev branch).
+  readonly property bool recScenario: host.scenario === "recording" || host.scenario === "recwaiting" || host.scenario === "recnodata"
+  // The folder the record names: the tooltip shows it, the bus must not.
+  readonly property string recFolder: "~/Videos/omarchy-iptv"
   QtObject {
     id: fakeService
     property bool configured: host.scenario !== "unconfigured"
-    property bool playing: host.scenario === "playing"
-    property var nowPlaying: host.scenario === "playing" ? ({ id: "c1", name: "BBC One HD" }) : null
+    property bool playing: host.scenario === "playing" || host.recScenario
+    property var nowPlaying: host.scenario === "playing" || host.recScenario ? ({ id: "c1", name: "BBC One HD" }) : null
     property int nowPlayingChno: 101
     property bool pipOn: false
     property bool refreshing: false
@@ -54,8 +61,16 @@ Window {
     function reportBuildStamp(file, stamp) { fakeService.reportedStamps = Model.withReportedStamp(fakeService.reportedStamps, file, stamp) }
     readonly property string buildNotice: Model.buildVerdict({ reported: fakeService.reportedStamps,
                                                                loadedDisk: Model.PLUGIN_VERSION, onDisk: Model.PLUGIN_VERSION }).notice
+    // M2-06 (rule 10): Service.qml's `recording`, a Model.recordView or
+    // null, built here by the shipping reader from the shape a `status`
+    // reply carries.
+    property var recording: host.recScenario
+      ? Model.recordView({ state: "recording", token: "0123456789abcdef0123456789abcdef", seconds: 725, bytes: 880803840,
+                           folder: host.recFolder, keeperAlive: true,
+                           waiting: host.scenario === "recwaiting", noData: host.scenario === "recnodata" })
+      : null
     function refresh() {}
-    function stop() {}
+    function stop(asked) {}
     function zap(direction) {}
   }
 
@@ -109,6 +124,8 @@ Window {
           accessibleName: item.Accessible.name,
           nowPlayingName: item.nowPlayingName,
           nowPlayingChno: item.nowPlayingChno,
+          // M2-06: the record the widget reads, by its phase.
+          recordPhase: Model.recordPhase(item.recording),
           // D-REL-16: what the bar reported and what it reads back.
           reported: fakeService.reportedStamps,
           buildNotice: item.buildNotice,
