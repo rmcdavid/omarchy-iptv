@@ -39810,11 +39810,22 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
   checkCall("Recording (LG, item 4, J987): while a recording is live the tracks panel's line is the refusal sentence -- listed or refused -- and asking and idle keep their words; with no live recording the panel reads as before", () => {
     const msg = extra => makeGuide("tracks", recSvc(extra)).root.trackMessage
     const ending = Model.recordView({ state: "ending", token: T })
-    return [msg({ recording: liveView, tracksState: "ready" }), msg({ recording: liveView, tracksState: "failed" }),
+    return [msg({ recording: liveView, tracksState: "ready" }), msg({ recording: liveView, tracksState: "failed", tracksError: "recording" }),
             msg({ recording: liveView, tracksState: "asking" }), msg({ recording: liveView, tracksState: "idle" }),
             msg({ recording: null, tracksState: "ready" }), msg({ recording: null, tracksState: "failed" }), msg({ recording: ending, tracksState: "ready" }),
             makeGuide("list", recSvc({ recording: liveView })).root.trackMessage]
   }, [Model.RECORD_TRACKS_REFUSAL, Model.RECORD_TRACKS_REFUSAL, Model.trackPanelMessage("asking", []), "Nothing is playing", "", "The player did not answer", "", ""])
+  checkCall("Recording (fin, J1138; D-REC-32): the tracks panel shows the refusal sentence for a failed reply only when the service kept the helper's code `recording` -- another code, no code, or a service from before the code (no `tracksError`) reads `The player did not answer`, as before recording existed; a listed panel while live still reads the refusal; red on c384d077, which showed the refusal for every failure while live", () => {
+    const msg = extra => makeGuide("tracks", recSvc(extra)).root.trackMessage
+    return [msg({ recording: liveView, tracksState: "failed", tracksError: "recording" }),
+            msg({ recording: liveView, tracksState: "failed", tracksError: "error" }),
+            msg({ recording: liveView, tracksState: "failed", tracksError: "player_gone" }),
+            msg({ recording: liveView, tracksState: "failed", tracksError: "" }),
+            msg({ recording: liveView, tracksState: "failed" }),
+            msg({ recording: liveView, tracksState: "ready", tracksError: "" }),
+            msg({ recording: null, tracksState: "failed", tracksError: "recording" })]
+  }, [Model.RECORD_TRACKS_REFUSAL, "The player did not answer", "The player did not answer", "The player did not answer", "The player did not answer",
+      Model.RECORD_TRACKS_REFUSAL, "The player did not answer"])
   checkCall("Recording (LG, item 6, J1095): the guide's Stop tells the service the user asked -- stop(true) -- and every service.stop( call in Guide.qml passes true", () => {
     const svc = recSvc()
     makeGuide("list", svc).root.stopPlayback()

@@ -129,9 +129,13 @@ Item {
   // M2-06 (section 3.2, J987): while a recording is live the player lists
   // its tracks and refuses to change one, so the panel says so in place of
   // its own line -- also when a selection came back refused, which the
-  // service reads as `failed`. Asking and idle keep their own words.
+  // service reads as `failed`. Asking and idle keep their own words. A
+  // failed reply reads as the refusal only when the service kept the
+  // helper's code `recording` (D-REC-32, J1138); any other failure, or a
+  // service from before the code, reads as it did before recording.
   readonly property string trackMessage: !root.inTracks ? ""
-    : root.recordingLive && (!root.serviceReady || (root.service.tracksState !== "asking" && root.service.tracksState !== "idle")) ? Model.RECORD_TRACKS_REFUSAL
+    : root.recordingLive && (!root.serviceReady || (root.service.tracksState !== "asking" && root.service.tracksState !== "idle"
+        && (root.service.tracksState !== "failed" || root.service.tracksError === "recording"))) ? Model.RECORD_TRACKS_REFUSAL
     : Model.trackPanelMessage(root.serviceReady ? root.service.tracksState : "idle", root.trackRows)
   // Leaving the picker by any door (Esc, `t`, the scrim, a dismiss) drops a
   // request still queued behind another control, so no reply lands on a
@@ -5740,11 +5744,19 @@ Item {
               elide: Text.ElideRight
             }
 
+            // The panel's one line is published (D-REC-29, J1135): a static
+            // text whose name is the line drawn, gone from the bus while it
+            // is hidden. Every value trackMessage takes is a fixed sentence
+            // of the plugin's own (Model.trackPanelMessage and
+            // Model.RECORD_TRACKS_REFUSAL); no provider text reaches it.
             Text {
               textFormat: Text.PlainText
               width: parent.width
               visible: root.trackMessage !== ""
               text: root.trackMessage
+              Accessible.role: Accessible.StaticText
+              Accessible.name: root.trackMessage
+              Accessible.ignored: !visible
               color: root.foreground
               opacity: root.captionAlphaOnCard
               font.family: root.fontFamily
