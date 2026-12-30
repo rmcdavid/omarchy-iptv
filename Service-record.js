@@ -83,6 +83,9 @@
     // J1112: what this press's run is compared with if it reaches its
     // watchdog.
     root.recordPressKey = Model.recordChangeKey(root.recording)
+    // J1143 (D-REC-46): and the tokens told, carded and acknowledged at the
+    // press, so the verdict can tell a record told since.
+    root.recordPressKnown = [].concat(root.recordTold, root.recordCarded, root.recordAcked)
     root.runHelper(recordProc, Model.helperArgv(root.helperPath, root.recordArgs(v)), {})
     recordWatchdog.restart()
     return ""
@@ -139,7 +142,7 @@
       if (pending !== null && pending.phase === "owed") root.recordNoAnswer = null
       if (!Model.recordReplyComplete(reply)) {
         if (pending !== null && pending.phase === "owed") {
-          root.recordNoAnswer = { verb: pending.verb, before: pending.before, phase: "ask" }
+          root.recordNoAnswer = { verb: pending.verb, before: pending.before, known: pending.known, phase: "ask" }
           Qt.callLater(root.recordNoAnswerAsk)
         }
         return false
@@ -191,7 +194,7 @@
     var line = Model.recordNoAnswerLine(root.recordVerb)
     if (signalled === true) {
       root.recordExitOwed = true
-      if (line !== "") root.recordNoAnswer = { verb: root.recordVerb, before: root.recordPressKey, phase: "owed" }
+      if (line !== "") root.recordNoAnswer = { verb: root.recordVerb, before: root.recordPressKey, known: root.recordPressKnown, phase: "owed" }
       return false
     }
     if (line !== "") root.recordSaid(line)
@@ -308,7 +311,7 @@
     var p = root.recordNoAnswer
     if (p === null || p.phase !== "ask") return false
     if (!root.runControl(Model.RECORD_WATCH_KIND, ["status", "--socket", root.socketPath])) return false
-    root.recordNoAnswer = { verb: p.verb, before: p.before, phase: "asked" }
+    root.recordNoAnswer = { verb: p.verb, before: p.before, known: p.known, phase: "asked" }
     return true
   }
 

@@ -39587,6 +39587,20 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
             v(k(live()), rd(live({ seconds: 9 }), ended({ token: T2 })), { carded: [T2] }), v(k(live()), rd(null, ended({ token: T2 })))]
   }, ["", "", "Recording stopped", "Recording stopped", "Recording to ~/Videos/omarchy-iptv", "",
       "", "Recording did not answer. Try again.", "", "Recording did not answer. Try again.", ""])
+  checkCall("Recording (fin2, J1143; D-REC-46): recordNoAnswerVerdict says nothing in place of `Try again` where a record not held at the press has been told, carded or acknowledged since -- a token in the service's told, carded or acknowledged list that is not in the pending's `known` (the tokens those lists held at the press) and is not the record held at the press, live or ended; a token already known, the pressed record itself, and a pending with no `known` list leave `Try again`; the gone line and `Recording to` are not changed by it; a reply that is no reading reads the same; the service's own verbs say nothing; red on d6390f4d, which took no `known`", () => {
+    const T2 = "fedcba9876543210fedcba9876543210", T3 = "00112233445566778899aabbccddeeff"
+    const k = Model.recordChangeKey
+    const rd = (rec, last) => JSON.stringify({ ok: true, kind: "status", running: true, record: rec, lastRecord: last })
+    const v = (before, known, reply, memos, verb) => Model.recordNoAnswerVerdict(known === undefined ? { verb: verb || "toggle", before } : { verb: verb || "toggle", before, known }, reply, memos || {})
+    return [v("", [], rd(null, null), { told: [T2] }), v("", [], rd(null, null), { carded: [T2] }), v("", [], rd(null, null), { acked: [T2] }),
+            v("", [T2], rd(null, null), { told: [T2], acked: [T2] }), v("", undefined, rd(null, null), { told: [T2] }),
+            v(k(ended()), [], rd(null, null), { acked: [TOKEN] }), v(k(live()), [], rd(live()), { told: [T2] }),
+            v(k(live()), [], rd(null, null), { told: [T2] }), v("", [], rd(live({ token: T3 })), { told: [T2] }),
+            v("", [], "x", { told: [T2] }), v("", [], "x", {}), v("", [], rd(null, null), { told: [T2] }, "ack"),
+            v("", [], rd(null, null), {})]
+  }, ["", "", "", "Recording did not answer. Try again.", "Recording did not answer. Try again.",
+      "Recording did not answer. Try again.", "", "Recording stopped", "Recording to ~/Videos/omarchy-iptv",
+      "", "Recording did not answer. Try again.", "", "Recording did not answer. Try again."])
   checkCall("Recording (m4b, J1089): the user's stop owed at a later reading says `Nothing was recorded.` for a record that ended with no byte, as the stop's own reply does", () => {
     const B = Model.recordBounds({})
     const emptied = ended({ reason: "stopped", seconds: 4, bytes: 0, file: "" })

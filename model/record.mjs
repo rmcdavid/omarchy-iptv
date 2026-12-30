@@ -587,6 +587,13 @@ var RECORD_GONE_LINE = RECORD_CARD_TITLE
 //     service acknowledged it (J1125: `memos` is { told, carded, acked },
 //     the service's lists, read for the token held at the press); then "";
 //   the same, or no reading at all: `Recording did not answer. Try again.`
+//     -- unless a record that was not live at the press has been told or
+//     acknowledged since (J1143, D-REC-46): a token in `memos` that is not
+//     in `pending.known`, the tokens the three lists held at the press, and
+//     is not the record held at the press (live then, or ended, whose ending
+//     owes nothing to the press); the press's run changed that much, and
+//     its ending is told, so nothing more is said. A pending with no `known`
+//     list reads as before.
 // Anything else (a record now `ending`, told when it ends; no record where
 // an ended or no record was, which is the same to the user) follows these:
 // `ending` says nothing, and none where none was live is the same. The
@@ -596,13 +603,20 @@ function recordNoAnswerVerdict(pending, reply, memos) {
   var verb = str(p.verb)
   var noAnswer = recordNoAnswerLine(verb)
   if (noAnswer === "") return ""
-  var kept = recordKept(reply)
-  if (!kept.keep) return noAnswer
   var before = str(p.before)
-  var after = kept.record
-  var key = recordChangeKey(after)
   var bar = before.indexOf("|")
   var m = memos && typeof memos === "object" ? memos : {}
+  // J1143 (D-REC-46): a record told or acknowledged since the press, other
+  // than the record held at the press.
+  var pressed = bar !== -1 ? before.slice(0, bar) : ""
+  var since = Array.isArray(p.known) && [m.told, m.carded, m.acked].some(function (list) {
+    return Array.isArray(list) && list.some(function (t) { return t !== pressed && p.known.indexOf(t) === -1 })
+  })
+  if (since) noAnswer = ""
+  var kept = recordKept(reply)
+  if (!kept.keep) return noAnswer
+  var after = kept.record
+  var key = recordChangeKey(after)
   var known = function (t) { return recordMemoHas(m.told, t) || recordMemoHas(m.carded, t) || recordMemoHas(m.acked, t) }
   // D-REC-20: a last record the reading names (kept.last) that is the
   // pressed record, or one not yet told, is an ending the reading tells

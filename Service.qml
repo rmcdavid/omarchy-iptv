@@ -818,9 +818,12 @@ Item {
   // of the record kept when the key was pressed; `phase` "owed" until the
   // owed exit, "ask" until the reading goes out, "asked" until it answers),
   // or null; an owed exit with a complete reply asks no reading.
-  // recordPressKey is that key, taken at every press of the user's.
+  // recordPressKey is that key, taken at every press of the user's, and
+  // recordPressKnown the tokens the told, carded and acknowledged lists held
+  // then (J1143, D-REC-46; the pending's `known`).
   property var recordNoAnswer: null
   property string recordPressKey: ""
+  property var recordPressKnown: []
   // J1087: the record this shell shows `ending` after a stop it sent itself
   // ({ token, seq }, the stop's `playSeq`), or null. Only a reading asked at
   // or after that stop puts a live view back (Model.recordHeldEnding).

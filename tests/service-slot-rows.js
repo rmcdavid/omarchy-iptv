@@ -1147,6 +1147,37 @@ module.exports = function slotRows(t) {
   }, { stop: { said: [SAVED], cards: 0, ack: ["ack", true] },
        start: { said: ["Recording to ~/Videos/omarchy-iptv"], cards: ["No data arrived. Saved 2 min (5 MiB)."], ack: ["ack", true] } })
 
+  checkCall("Recording (fin2, J1143; D-REC-46, the fuzz's seeds 17073 and 17208): the one reading owed after a timed-out press says nothing where a record that was not live at the press has been told or acknowledged since -- a toggle over no record times out while the control slot is busy, its owed exit prints nothing though its helper started a recording, and that recording ends and is told and acknowledged before the owed reading answers (its card for `restarted` by the key; its saved line for `player_quit` by the IPC verb); the reading then shows no record and no last record: no `Try again` after either, the ending told once; and a record told and acknowledged BEFORE the press is no such record: the same press and reading say `Try again` (the press's lists are taken at the press); red on d6390f4d, which said `Recording did not answer. Try again.` after the first two", () => {
+    const one = (reason, verb) => {
+      const h = playingBoot()
+      const atBound = timedOut(h, verb)
+      h.root.runControl("status", ["status", "--socket", h.root.socketPath])
+      owedExit(h, "")
+      h.ids.controlProc.running = false
+      h.root.handleControlResult(JSON.stringify({ ok: true, kind: "status", running: true, record: ended({ reason }) }) + "\n")
+      h.drain()
+      const ack = recRun(h)
+      h.recordExit(0, recReply("ack", null, { acked: true }))
+      h.drain()
+      const asked = answerLook(h, { ok: true, kind: "status", running: true, record: null, lastRecord: null })
+      return { atBound, ack: [ack.verb, ack.token === TOKEN], asked, said: said(h), cards: cards(h).length, pending: h.root.recordNoAnswer, inFlight: h.root.recordInFlight }
+    }
+    const earlier = () => {
+      const h = playingBoot()
+      ctl(h, "status", { ok: true, kind: "status", running: true, record: ended({ reason: "player_quit" }) })
+      const ack = recRun(h)
+      h.recordExit(0, recReply("ack", null, { acked: true }))
+      h.drain()
+      const atBound = timedOut(h)
+      owedExit(h, "")
+      const asked = answerLook(h, { ok: true, kind: "status", running: true, record: null, lastRecord: null })
+      return { ack: [ack.verb, ack.token === TOKEN], atBound, asked, said: said(h), pending: h.root.recordNoAnswer }
+    }
+    return { carded: one("restarted"), told: one("player_quit", "toggle"), earlier: earlier() }
+  }, { carded: { atBound: AT_BOUND, ack: ["ack", true], asked: true, said: [], cards: 1, pending: null, inFlight: false },
+       told: { atBound: AT_BOUND, ack: ["ack", true], asked: true, said: [SAVED], cards: 0, pending: null, inFlight: false },
+       earlier: { ack: ["ack", true], atBound: { said: [SAVED], owed: true, look: false, asked: false }, asked: true, said: [SAVED, NO_ANS], pending: null } })
+
   checkCall("Recording (fin, J1138; D-REC-32): the service keeps the helper's code of a failed tracks reply -- a selection refused while recording reads `failed` with `tracksError` `recording`; another failure keeps its own code; an answer sets it back to \"\"; red on c384d077, which kept no code", () => {
     const h = playingBoot()
     const out = []
