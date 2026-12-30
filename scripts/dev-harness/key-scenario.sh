@@ -773,7 +773,10 @@
 # a repair, D-SRC-78, and repaired from the repair head, D-SRC-87 and
 # D-SRC-92, counted in every full run; it seeds its own state and stands
 # alone: `--only REPAIR` on 2026-12-13, lane C of keep18100, and on
-# 2026-12-18, the dsrc87 lane);
+# 2026-12-18, the dsrc87 lane), and `RECORD` (B52 to B60: the record key
+# through the guide's own key-host dispatch, M2-06, counted in every full
+# run; it seeds its own state and should stand alone, its first `--only
+# RECORD` run owed to round og's caged lane);
 # nothing else is accepted: a segment that leans on an earlier one's state
 # cannot be cut loose by a flag without being checked, so a new name is
 # added only with a run that shows it stands alone. A full run is untouched
@@ -848,7 +851,7 @@ BASELINE=""; TREE=""; ONLY=""
 while (( $# )); do
   case $1 in
     --only)
-      [[ ${2:-} == "" || ${2:-} == -* ]] && { echo "--only needs a segment list (A, B19, PRUNE, PRIVATE, BUILD, REPAIR, comma separated), and got '${2:-}'" >&2; exit 2; }
+      [[ ${2:-} == "" || ${2:-} == -* ]] && { echo "--only needs a segment list (A, B19, PRUNE, PRIVATE, BUILD, REPAIR, RECORD, comma separated), and got '${2:-}'" >&2; exit 2; }
       ONLY=$2; shift ;;
     --baseline)
       [[ ${2:-} == "" || ${2:-} == -* ]] && { echo "--baseline needs a git ref, and got '${2:-}'" >&2; exit 2; }
@@ -898,12 +901,12 @@ TREE_LINE="== tree $ROOT ($(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null ||
 # F-HARNESS-49: --only, refused above the transcript like the other levers.
 # How many lettered checks each selectable block holds (its ck lines, which
 # tests/test_key_scenario_only.py counts between the block's markers).
-declare -A ONLY_CHECKS=([A]=2 [B19]=1 [PRUNE]=1 [PRIVATE]=2 [BUILD]=1 [REPAIR]=7)
+declare -A ONLY_CHECKS=([A]=2 [B19]=1 [PRUNE]=1 [PRIVATE]=2 [BUILD]=1 [REPAIR]=7 [RECORD]=9)
 if [[ -n $ONLY ]]; then
   [[ $MODE == check-tree ]] && { echo "--only selects shell-arm segments; check-tree runs the instrument arm alone" >&2; exit 2; }
   IFS=, read -r -a only_names <<<"$ONLY"
   for seg in "${only_names[@]}"; do
-    [[ -n $seg && -n ${ONLY_CHECKS[$seg]:-} ]] || { echo "--only: '$seg' is not a selectable segment (A, B19, PRUNE, PRIVATE, BUILD, REPAIR)" >&2; exit 2; }
+    [[ -n $seg && -n ${ONLY_CHECKS[$seg]:-} ]] || { echo "--only: '$seg' is not a selectable segment (A, B19, PRUNE, PRIVATE, BUILD, REPAIR, RECORD)" >&2; exit 2; }
   done
   unset seg only_names
 fi
@@ -2707,6 +2710,69 @@ open(sys.argv[2], "w").write(json.dumps(out, indent=2) + "\n")' "$R_FX" "$STATE"
   rm -f "$STATE"
   fi   # --only REPAIR ends
 
+  if seg_on RECORD; then   # --only RECORD begins
+  echo "== RECORD (B52-B60): the record key, Ctrl+R, through the guide's own key-host dispatch: the service's record verb runs from the list, search and the wall, and from nowhere else (M2-06, round og) ($(elapsed) s)"
+  # Each press goes through the harness verb guideCtrlKey, which hands the
+  # guide's handleKeyHostKey the event a Ctrl+R is (key R, Control, text
+  # U+0012) -- the path a keystroke takes once the catcher has passed it on,
+  # as it passes every control character -- and reads the service's record
+  # slot in the same turn. No player runs here, so a toggle that ran is
+  # answered by the real helper and said as one passing line (recordSaid,
+  # counted by the harness, never kept). The tracks picker and the detail
+  # panel need a player and a programme this scenario has not got, so the
+  # guide is put in those modes by its own setter (guideMode).
+  rec_said() { qa_json_field "d['said']" "$(ipc recordSlot)"; }
+  # Bounded: 100 reads 0.1 s apart, then it gives up and the row reads on.
+  rec_idle() { local i; for ((i = 0; i < 100; i++)); do [[ $(qa_json_field "d['inFlight']" "$(ipc recordSlot)") == false ]] && return 0; sleep 0.1; done; echo "   rec_idle: gave up after 10 s with the record slot still taken"; return 1; }
+  # One Ctrl+R: `taken:<bool> verb:<the slot's verb in that turn> said:+<lines said by the time the slot was free> mode:<the guide's mode>`.
+  rec_press() {
+    local before after r said
+    rec_idle >/dev/null || true
+    before=$(rec_said)
+    r=$(ipc guideCtrlKey r)
+    rec_idle || true
+    after=$(rec_said)
+    said="?"
+    [[ $before =~ ^[0-9]+$ && $after =~ ^[0-9]+$ ]] && said="+$((after - before))"
+    echo "taken:$(qa_json_field "d['taken']" "$r") verb:$(qa_json_field "d['recordVerb']" "$r") said:$said mode:$(qa_json_field "d['mode']" "$r")"
+  }
+  seed "$KA" migrated
+  start_shell --playlist none --source-key "$KA" || true
+  wait_settled || true
+  ipc open '{}' >/dev/null; sleep 0.8
+  ck "B52 M2-06: Ctrl+R in search mode (the mode the guide opens on) runs the service's record toggle, which the helper answers (one passing line); before: the key did nothing" \
+     "$(rec_press)" "taken:true verb:toggle said:+1 mode:search"
+  ipc mode >/dev/null; sleep 0.3
+  ck "B53 M2-06: Ctrl+R in list mode runs the record toggle" \
+     "$(rec_press)" "taken:true verb:toggle said:+1 mode:list"
+  ipc wall on >/dev/null; sleep 0.3
+  ck "B54 M2-06: Ctrl+R on the channel wall runs the record toggle" \
+     "$(rec_press)" "taken:true verb:toggle said:+1 mode:list"
+  ipc wall off >/dev/null; sleep 0.3
+  ipc guideMode tracks >/dev/null; sleep 0.3
+  ck "B55 M2-06: Ctrl+R in the tracks picker runs nothing (section 6)" \
+     "$(rec_press)" "taken:false verb: said:+0 mode:tracks"
+  ipc guideMode detail >/dev/null; sleep 0.3
+  ck "B56 M2-06: Ctrl+R over the detail panel runs nothing (the panel takes only its scroll keys and Delete)" \
+     "$(rec_press)" "taken:false verb: said:+0 mode:detail"
+  ipc guideMode help >/dev/null; sleep 0.3
+  ck "B57 M2-06: Ctrl+R over the help panel runs nothing" \
+     "$(rec_press)" "taken:false verb: said:+0 mode:help"
+  ipc guideMode confirmRemove >/dev/null; sleep 0.3
+  ck "B58 M2-06: Ctrl+R under the confirm dialog runs nothing (the dialog does not take it)" \
+     "$(rec_press)" "taken:false verb: said:+0 mode:confirmRemove"
+  ipc guideMode sources >/dev/null; sleep 0.3
+  ck "B59 M2-06: Ctrl+R in Sources runs nothing" \
+     "$(rec_press)" "taken:false verb: said:+0 mode:sources"
+  ipc sourcesKey a >/dev/null; sleep 0.5
+  r60=$(rec_press)
+  ck "B60 M2-06: Ctrl+R in the Sources form is the form's own key (reveal) and runs no record verb; the form stays open" \
+     "${r60#taken:* }" "verb: said:+0 mode:sourceEdit"
+  ipc close >/dev/null
+  stop_shell
+  rm -f "$STATE"
+  fi   # --only RECORD ends
+
   if seg_on A; then   # --only A begins
   echo "== A: the in-app add after a CLI epgUrl was refused, through the harness addSource verb (R21b; R17b's and R18d's rig) ($(elapsed) s)"
   # The probe commit of an in-app add (Service's sourceProbeProc exit),
@@ -4112,7 +4178,8 @@ instrument
 # 140 on 2026-11-14, D-SINK-103: B42 and B43, the PRIVATE segment;
 # 141 on 2026-11-25, D-REL-16: B44, the BUILD segment;
 # 146 on 2026-12-13, D-SRC-78: B45 to B49, the REPAIR segment;
-# 148 on 2026-12-18, D-SRC-87 and D-SRC-92: B50 and B51, in REPAIR.)
+# 148 on 2026-12-18, D-SRC-87 and D-SRC-92: B50 and B51, in REPAIR;
+# 157 on 2026-12-29, M2-06: B52 to B60, the RECORD segment.)
 # Every assertion is one `ck "<letter><n> ...` line, none in a loop; the
 # probe's fallback `fail` lines replace the seven I lines one for one when
 # the probe does not run, so the count holds either way; the definition of
@@ -4122,7 +4189,7 @@ instrument
 if [[ $MODE == check-tree ]]; then
   EXPECTED_CHECKS=11
 else
-  EXPECTED_CHECKS=148
+  EXPECTED_CHECKS=157
 fi
 # F-HARNESS-49: a PARTIAL run's floor is the instrument arm, the selected
 # blocks and P1, P2, T1 -- its own, never the full one, and never lowered

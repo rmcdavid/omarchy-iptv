@@ -593,6 +593,8 @@ ShellRoot {
   // ipc listKey` per letter would be a process start per press, hundreds of
   // milliseconds apart, which is not a held key.
   property var heldKeys: null
+  // M2-06 (LG): how many recordSaid lines the service has said (recordSlot).
+  property int recordSaidCount: 0
   function heldKeyTurn() {
     var r = harness.heldKeys, g = guideLoader.item
     if (!r || !g || r.sent >= r.keys.length) return
@@ -1128,6 +1130,9 @@ ShellRoot {
       harness.lastPipOutcome = result
       harness.record("pipOutcome", result)
     }
+    // M2-06 (LG): every passing line the service said about the recording,
+    // counted (never kept: a line can name the recordings folder).
+    function onRecordSaid(text) { harness.recordSaidCount += 1 }
   }
 
   // ---- fake PluginBarApi (Ui/PluginBarApi.qml surface)
@@ -1569,6 +1574,40 @@ ShellRoot {
       if (!g) return "no"
       g.handleListLetter(text)
       return "ok"
+    }
+    // M2-06 (round og, LG): Ctrl+<letter> through the guide's own key-host
+    // dispatch (handleKeyHostKey: the path a keystroke takes once the
+    // catcher has passed it on, which a control character always is), and
+    // what the service's record slot holds in the same turn:
+    // {"taken", "recordVerb", "mode"}. "no" with no guide, a guide without
+    // that dispatch (a tree before it), or a letter outside a-z.
+    function guideCtrlKey(letter: string): string {
+      var g = guideLoader.item
+      var s = serviceLoader.item
+      var l = String(letter || "")
+      if (!g || typeof g.handleKeyHostKey !== "function" || l.length !== 1 || l < "a" || l > "z") return "no"
+      var code = l.toUpperCase().charCodeAt(0)
+      var taken = g.handleKeyHostKey({ key: code, modifiers: Qt.ControlModifier, text: String.fromCharCode(code - 64),
+                                       matches: function () { return false } })
+      return JSON.stringify({ taken: taken === true, recordVerb: s && typeof s.recordVerb === "string" ? s.recordVerb : "",
+                              mode: String(g.mode) })
+    }
+    // M2-06 (LG): the guide put in a mode by its own setter, for the rows
+    // whose mode needs a player or a programme the key scenario has not got
+    // (the tracks picker, the detail panel). Answers the mode it reads.
+    function guideMode(name: string): string {
+      var g = guideLoader.item
+      if (!g || typeof Model.withMode !== "function") return "no"
+      g.setGuide(Model.withMode(g.guide, String(name)))
+      return String(g.mode)
+    }
+    // M2-06 (LG): the record slot -- whether a run is in flight, its verb,
+    // and the passing lines the service said (recordSaid, counted by the
+    // harness): {"inFlight", "verb", "said"}.
+    function recordSlot(): string {
+      var s = serviceLoader.item
+      return JSON.stringify({ inFlight: !!(s && s.recordInFlight === true), verb: s && typeof s.recordVerb === "string" ? s.recordVerb : "",
+                              said: harness.recordSaidCount })
     }
     // D-REL-14: `keys` one letter at a time through the same handler,
     // `gapMs` apart, the first at once (heldKeyTurn, above). "started", or
