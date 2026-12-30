@@ -14,7 +14,8 @@ import "Model.mjs" as Model
 // the now-playing name elided at Style.space(barLabelMaxWidth) on
 // horizontal bars, glyph only on vertical bars, the full name in the
 // tooltip. Left click toggles the guide, right click stops, middle click
-// refreshes, wheel zaps one step per tick (Util.wheelSteps).
+// refreshes, wheel zaps one step per tick (Util.wheelSteps), except while a
+// recording is live (M2-06), when the wheel does nothing.
 BarWidget {
   id: root
   moduleName: "io.github.rmcdavid.iptv"
@@ -131,10 +132,20 @@ BarWidget {
   // the holder collapses the way the number holder does. The same threshold
   // the footer and the tooltip use, through the one composer.
   readonly property string behindLabel: Model.barBehindText({ playing: root.playing, behindS: root.behindLiveS })
+  // ---- M2-06 RECORDING (ARCHITECTURE-RECORDING.md section 6, on the dev
+  // branch): the record the service carries (Model.recordView), or null.
+  // Guarded for `undefined` like nowPlayingChno: a service from before
+  // recording reports nothing, and an undefined read must never invent a
+  // value (rule 10). Not tied to `playing`, as the guide's reading is not:
+  // the composers decide what a record in each state shows. The glyph, the
+  // tooltip, the accessible name and the wheel all read this one property.
+  readonly property var recording: serviceReady && service.recording !== undefined ? service.recording : null
   // The history glyph while playing behind live; the pause glyph while
-  // paused. R7: never colour alone. Model.barGlyph decides all three, so
-  // the glyph is a function a test calls.
-  readonly property string glyph: Model.barGlyph({ playing: root.playing, error: root.hasError, paused: root.paused, behindLive: root.behindLive })
+  // paused; the record glyph, above them all, while a recording is live
+  // (M2-06, J976). R7: never colour alone. Model.barGlyph decides all four,
+  // so the glyph is a function a test calls.
+  readonly property string glyph: Model.barGlyph({ playing: root.playing, error: root.hasError, paused: root.paused, behindLive: root.behindLive,
+                                                   recording: root.recording })
   readonly property bool showLabel: !root.vertical && root.showChannelName && root.nowPlayingName !== ""
   // Vertical bars stay glyph-only (UX 8 #12); the number is in the tooltip.
   readonly property bool showNumber: !root.vertical && root.showChannelNumber && root.nowPlayingChno !== ""
@@ -166,6 +177,9 @@ BarWidget {
     // shared composer and the window from the last read, both composed by
     // Model.barTooltip from these two numbers. Nothing from the stream.
     behindS: root.behindLiveS, historyS: root.historyS,
+    // M2-06 (section 6): one more line while a recording is live, the
+    // folder as shown (Model.recordTooltipLine).
+    recording: root.recording,
     // D-REL-16: one more line, last, for the build (UX 6.3).
     buildNotice: root.buildNotice, cacheFolder: root.cacheFolder
   })
@@ -193,7 +207,9 @@ BarWidget {
     if (root.bar) root.bar.hideTooltip(root)
     root.resolveService()
     if (button === Qt.RightButton) {
-      if (root.service) root.service.stop()
+      // J1095: the user asked for this stop, so a recording it ends reads
+      // `player_stopped` and gets no card (ARCHITECTURE-RECORDING.md 3.1).
+      if (root.service) root.service.stop(true)
     } else if (button === Qt.MiddleButton) {
       if (root.service) root.service.refresh()
     } else {
@@ -203,6 +219,11 @@ BarWidget {
 
   function handleWheel(delta) {
     root.resolveService()
+    // M2-06 (section 6): the wheel is inert while a recording is live -- a
+    // zap would end it. Nothing is carried over either, so the first notch
+    // after the recording ends is one step, not the rest of a turn made
+    // during it.
+    if (!Model.barWheelZaps({ recording: root.recording })) { root.wheelAccumulator = 0; return }
     var step = Util.wheelSteps(root.wheelAccumulator, delta)
     root.wheelAccumulator = step.remainder
     if (step.steps === 0 || !root.service) return
@@ -225,13 +246,14 @@ BarWidget {
   // Spoken as units ("1 minute 32 seconds behind live"), which the composer
   // decides: "one thirty-two" is a time of day to a listener.
   // D-A11Y-14: with no service it says so, as the tooltip does. D-REL-16: and
-  // the build's notice, spoken last.
+  // the build's notice, spoken last. M2-06 (section 6): `, recording` after
+  // the state while a recording is live, before the build's words; no folder.
   Accessible.name: Model.barAccessibleName({ playing: root.playing, name: root.nowPlayingName,
                                              chno: root.nowPlayingChno, error: root.hasError, paused: root.paused,
                                              needsRepair: root.needsRepair,
                                              behindS: root.behindLiveS, serviceMissing: root.service === null,
                                              serviceSeen: root.serviceSeen, resolveMisses: root.resolveMisses,
-                                             serviceWithheld: root.serviceWithheld,
+                                             serviceWithheld: root.serviceWithheld, recording: root.recording,
                                              buildNotice: root.buildNotice, cacheFolder: root.cacheFolder })
 
   // Mirrors WidgetButton: registered click targets keep receiving clicks

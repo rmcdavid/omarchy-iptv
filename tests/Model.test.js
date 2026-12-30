@@ -39787,6 +39787,128 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
   }, [["stop(true)"], true, []])
 })()
 
+// ---- Recording on the bar (M2-06, lane G: round og, LG; G2) ----
+//
+// BarWidget.qml's own bindings (the record it reads, the glyph, the tooltip,
+// the accessible name) and its press and wheel handlers are compiled from its
+// text, as the guide's block above compiles Guide.qml's, and run in a root
+// that resolves unqualified names as QML does. The host's Util.wheelSteps is
+// the host's own function, compiled from the installed Commons/Util.qml, so
+// the wheel rows step the widget through the code that steps it in the shell.
+// IPTV_BAR_QML points the block at another BarWidget.qml (the red-first runs
+// on a mutant).
+;(function () {
+  const fs = require("fs"), path = require("path")
+  const H = require("./service-harness.js")
+  const bText = fs.readFileSync(process.env.IPTV_BAR_QML || path.join(__dirname, "../BarWidget.qml"), "utf8")
+  const bFns = H.rootFunctions(bText), bProps = H.rootProperties(bText)
+  const utilText = fs.readFileSync("/usr/share/omarchy/shell/Commons/Util.qml", "utf8")
+  const utilFns = H.rootFunctions(utilText)
+  const Util = { wheelSteps: new Function("return function (" + utilFns.wheelSteps.args + ") {" + utilFns.wheelSteps.body + "}")() }
+  const Qt = { LeftButton: 1, RightButton: 2, MiddleButton: 4 }
+  // `Accessible.name: Model.barAccessibleName({...})`, to its closing paren.
+  const accAt = bText.indexOf("\n  Accessible.name: ")
+  const accStart = accAt + "\n  Accessible.name: ".length
+  let depth = 0, accEnd = accStart
+  for (let i = accStart; i < bText.length; i++) {
+    if (bText[i] === "(") depth++
+    else if (bText[i] === ")") { depth--; if (depth === 0) { accEnd = i + 1; break } }
+  }
+  const accExpr = bText.slice(accStart, accEnd)
+  const BOUND = ["serviceReady", "serviceWithheld", "playing", "nowPlayingName", "paused", "nowPlayingChno", "configured", "refreshing", "hasError",
+                 "needsRepair", "pipOn", "behindLiveS", "behindLive", "historyS", "recording", "glyph", "tooltip"]
+  const makeBar = service => {
+    const seen = { toggles: 0, hides: 0 }
+    const shell = { serviceFor() { return service }, toggle() { seen.toggles++ } }
+    const root = { moduleName: "io.github.rmcdavid.iptv", service: service === undefined ? null : service, wheelAccumulator: 0,
+                   serviceSeen: true, resolveMisses: 0, buildNotice: "", cacheFolder: null,
+                   bar: { shell, hideTooltip() { seen.hides++ } } }
+    const resolveTimer = { running: false, start() {}, stop() {} }
+    const compile = (args, body) => new Function("root", "Model", "Qt", "Util", "resolveTimer",
+      "return function (" + args + ") { with (root) {\n" + body + "\n} }")(root, Model, Qt, Util, resolveTimer)
+    for (const name of BOUND) {
+      const p = bProps.filter(q => q.name === name)
+      if (p.length !== 1 || p[0].expr === null) {
+        // A BarWidget.qml from before this round reads no record.
+        if (name === "recording") continue
+        throw new Error("BarWidget.qml declares " + p.length + " bound `" + name + "`")
+      }
+      Object.defineProperty(root, name, { get: compile("", "return (" + p[0].expr + ")"), enumerable: true })
+    }
+    Object.defineProperty(root, "accessibleName", { get: compile("", "return (" + accExpr + ")"), enumerable: true })
+    for (const name of ["resolveService", "openGuide", "handlePress", "handleWheel"]) root[name] = compile(bFns[name].args, bFns[name].body)
+    return { root, seen }
+  }
+  const svcWith = extra => {
+    const svc = Object.assign({ configured: true, playing: true, nowPlaying: { id: "t:bbc1.uk", name: "BBC One" }, nowPlayingChno: 101,
+      paused: false, status: "ready", refreshing: false, pipOn: false, activeNeedsRepair: false, behindLive: null, rewind: null,
+      recording: null, calls: [] }, extra || {})
+    svc.stop = function () { svc.calls.push("stop(" + Array.prototype.map.call(arguments, a => JSON.stringify(a)).join(",") + ")") }
+    svc.zap = function (d) { svc.calls.push("zap(" + d + ")") }
+    svc.refresh = function () { svc.calls.push("refresh") }
+    return svc
+  }
+  const T = "0123456789abcdef0123456789abcdef"
+  const FOLDER = "~/Videos/omarchy-iptv"
+  const view = extra => Model.recordView(Object.assign({ state: "recording", token: T, seconds: 725, bytes: 840 * 1048576, folder: FOLDER,
+    keeperAlive: true }, extra || {}))
+  const G = Model.GLYPHS
+
+  checkCall("Recording (LG, G2 item 1, J976): the bar's glyph is the record glyph while the service's recording is live (recording, waiting, no data, starting) -- above paused and behind live -- and the chain as before for none, an ending record and a service from before recording", () => {
+    const glyph = extra => makeBar(svcWith(extra)).root.glyph
+    const old = svcWith({ paused: true }); delete old.recording
+    return [glyph({ recording: view() }) === G.record, glyph({ recording: view({ waiting: true }), paused: true }) === G.record,
+            glyph({ recording: view({ noData: true }), behindLive: 92 }) === G.record, glyph({ recording: Model.recordView({ state: "starting", token: T }) }) === G.record,
+            glyph({ recording: null, paused: true }) === G.tvPause, glyph({ recording: Model.recordView({ state: "ending", token: T }) }) === G.tvPlay,
+            makeBar(old).root.glyph === G.tvPause, makeBar(old).root.recording,
+            // A live record is told whatever the player reads, as the guide's
+            // state is: the composers decide, not a `playing` gate.
+            glyph({ recording: view(), playing: false }) === G.record]
+  }, [true, true, true, true, true, true, true, null, true])
+  checkCall("Recording (LG, G2 item 2): the bar's tooltip carries the recording's line (Model.recordTooltipLine, the folder as shown) after the playing line, in each phase, and nothing of it with no live recording", () => {
+    const tip = extra => makeBar(svcWith(extra)).root.tooltip
+    const plain = tip({})
+    return [tip({ recording: view() }) === plain + "\n" + Model.recordTooltipLine(view()),
+            tip({ recording: view({ waiting: true }) }).split("\n").pop(), tip({ recording: view({ noData: true }) }).split("\n").pop(),
+            tip({ recording: Model.recordView({ state: "starting", token: T }) }).split("\n").pop(),
+            tip({ recording: Model.recordView({ state: "ending", token: T }) }) === plain, tip({ recording: null }) === plain]
+  }, [true, "Recording (waiting): 12 min, 840 MiB, in " + FOLDER, "Recording (no data): 12 min, 840 MiB, in " + FOLDER, "Starting recording", true, true])
+  checkCall("Recording (LG, G2 item 2, J1094): the bar's accessible name ends `, recording` while a recording is live, in every phase, carries no folder, and is as before for none or an ending record", () => {
+    const name = extra => makeBar(svcWith(extra)).root.accessibleName
+    const live = [view(), view({ waiting: true }), view({ noData: true }), Model.recordView({ state: "starting", token: T })].map(r => name({ recording: r }))
+    return [live, live.filter(n => n.indexOf("Videos") !== -1 || n.indexOf("~") !== -1).length,
+            name({ recording: null }), name({ recording: Model.recordView({ state: "ending", token: T }) })]
+  }, [["IPTV, playing channel 101, BBC One, recording", "IPTV, playing channel 101, BBC One, recording",
+       "IPTV, playing channel 101, BBC One, recording", "IPTV, playing channel 101, BBC One, recording"], 0,
+      "IPTV, playing channel 101, BBC One", "IPTV, playing channel 101, BBC One"])
+  checkCall("Recording (LG, G2 item 3): the bar's wheel zaps nothing while a recording is live (and carries nothing over past it); with none, an ending record or a service from before recording it zaps one step a notch, as before", () => {
+    const turn = (svc, deltas) => {
+      const b = makeBar(svc)
+      for (const d of deltas) b.root.handleWheel(d)
+      return [svc.calls, b.root.wheelAccumulator]
+    }
+    const live = svcWith({ recording: null })
+    const b = makeBar(live)
+    b.root.handleWheel(60)
+    live.recording = view()
+    b.root.handleWheel(120)
+    b.root.handleWheel(60)
+    const during = [live.calls.slice(), b.root.wheelAccumulator]
+    live.recording = null
+    b.root.handleWheel(60)
+    const old = svcWith(); delete old.recording
+    return [during, [live.calls, b.root.wheelAccumulator], turn(svcWith(), [120, -120]),
+            turn(svcWith({ recording: Model.recordView({ state: "ending", token: T }) }), [120]), turn(old, [-120])]
+  }, [[[], 0], [[], 60], [["zap(-1)", "zap(1)"], 0], [["zap(-1)"], 0], [["zap(1)"], 0]])
+  checkCall("Recording (LG, G2 item 4, J1095): the bar's stop click tells the service the user asked -- stop(true) -- recording or not, and every service.stop( call in BarWidget.qml passes true", () => {
+    const a = svcWith(), r = svcWith({ recording: view() })
+    makeBar(a).root.handlePress(Qt.RightButton)
+    makeBar(r).root.handlePress(Qt.RightButton)
+    const sites = (bText.match(/service\.stop\(([^)]*)\)/g) || [])
+    return [a.calls, r.calls, sites.length > 0, sites.filter(s => s !== "service.stop(true)")]
+  }, [["stop(true)"], ["stop(true)"], true, []])
+})()
+
 // ---- The helper-slot round (D-STATE-18, D-SRC-103, F-HARNESS-183; 2026-12-25) ----
 //
 // Rows over the harness's measured Process (tests/service-slot-rows.js).
