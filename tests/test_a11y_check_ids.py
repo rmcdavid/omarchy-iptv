@@ -138,5 +138,127 @@ class BarChecks(unittest.TestCase):
         self.assertEqual(failed, ["L2-BAR-01-idle", "L2-BAR-04-idle-ONE"])
 
 
+class RecordChecks(unittest.TestCase):
+    """D-REC-36: the shipping check_record (the probe's `record` group: the
+    bar's three recording scenes and the Tracks panel's line) over stand-ins
+    for its readers -- `bar` and `guide`, the scenario runners, and
+    `model_try`, the model's answer -- first answering rightly, then with
+    one wrong answer each, which must fail under its own ids."""
+
+    FOLDER = "~/Videos/omarchy-iptv"
+    PHASE = {"recording": "recording", "recwaiting": "waiting", "recnodata": "noData"}
+
+    def setUp(self):
+        self.kept = (check_bus.bar, check_bus.guide, check_bus.model_try, check_bus.RESULTS)
+        check_bus.RESULTS = []
+        check_bus.bar = self.right_bar
+        check_bus.guide = self.right_guide
+
+        def model_try(expr):
+            if expr == "M.RECORD_TRACKS_REFUSAL":
+                return check_bus.RECORD_TRACKS_LITERAL
+            if "barAccessibleName" in expr:
+                key = "bar.recording" if "recording:" in expr else "bar.playing"
+                return check_bus.RULED[key]
+            raise AssertionError("unexpected model question %r" % expr)
+
+        check_bus.model_try = model_try
+
+    def tearDown(self):
+        check_bus.bar, check_bus.guide, check_bus.model_try, check_bus.RESULTS = self.kept
+
+    def right_bar(self, state):
+        nodes = [{"role": "push button", "name": check_bus.RULED["bar.recording"],
+                  "description": None, "text": None},
+                 {"role": "label", "name": "", "description": None, "text": None}]
+        tip = "Playing 101 . BBC One HD\nRecording: 12 min, 840 MiB, in " + self.FOLDER
+        return nodes, {"BAR": {"glyphCodePoint": check_bus.RECORD_GLYPH,
+                               "recordPhase": self.PHASE[state], "tooltip": tip}}
+
+    def right_guide(self, name):
+        live = name == "rectracks"
+        nodes = [{"role": "dialog", "name": "Audio and subtitles", "description": None, "text": None}]
+        if live:
+            nodes.append({"role": "label", "name": check_bus.RECORD_TRACKS_LITERAL,
+                          "description": None, "text": None})
+        message = check_bus.RECORD_TRACKS_LITERAL if live else ""
+        return nodes, {"LATE": {"tracks": {"message": message, "live": live}}}
+
+    def failed(self):
+        check_bus.RESULTS = []
+        check_bus.check_record()
+        return sorted(set(r["id"] for r in check_bus.RESULTS if not r["ok"]))
+
+    def bar_with(self, change):
+        def bar(state):
+            nodes, rb = self.right_bar(state)
+            change(state, nodes, rb)
+            return nodes, rb
+        check_bus.bar = bar
+
+    def guide_with(self, change):
+        def guide(name):
+            nodes, rb = self.right_guide(name)
+            change(name, nodes, rb)
+            return nodes, rb
+        check_bus.guide = guide
+
+    def test_every_record_check_passes_over_the_stand_in(self):
+        self.assertEqual(self.failed(), [])
+        ids = set(r["id"] for r in check_bus.RESULTS)
+        for want in ("L2-BAR-09-recording", "L2-BAR-10-recwaiting", "L2-BAR-11-recnodata",
+                     "L2-BAR-12", "L2-PANEL-05", "L2-PANEL-06"):
+            self.assertIn(want, ids)
+        self.assertEqual(len(check_bus.RESULTS), 15)
+
+    def test_no_record_id_names_two_checks(self):
+        check_bus.check_record()
+        self.assertEqual(check_bus.id_collisions(check_bus.RESULTS), [])
+
+    def test_the_name_without_the_recording_fails_its_own_rows(self):
+        def change(state, nodes, rb):
+            if state == "recwaiting":
+                nodes[0]["name"] = check_bus.RULED["bar.playing"]
+        self.bar_with(change)
+        self.assertEqual(self.failed(), ["L2-BAR-09-recwaiting", "L2-BAR-09-recwaiting-LIT", "L2-BAR-12"])
+
+    def test_the_folder_on_a_node_fails_the_folder_row(self):
+        def change(state, nodes, rb):
+            if state == "recording":
+                nodes[1]["description"] = self.FOLDER
+        self.bar_with(change)
+        self.assertEqual(self.failed(), ["L2-BAR-11-recording"])
+
+    def test_the_old_glyph_or_no_phase_fails_the_glyph_row(self):
+        def change(state, nodes, rb):
+            if state == "recnodata":
+                rb["BAR"]["recordPhase"] = "none"
+            if state == "recording":
+                rb["BAR"]["glyphCodePoint"] = check_bus.R7_GLYPHS["playing"]
+        self.bar_with(change)
+        self.assertEqual(self.failed(), ["L2-BAR-10-recnodata", "L2-BAR-10-recording"])
+
+    def test_the_tracks_line_off_the_bus_or_twice_fails_panel_05(self):
+        def gone(name, nodes, rb):
+            if name == "rectracks":
+                del nodes[1]
+        self.guide_with(gone)
+        self.assertEqual(self.failed(), ["L2-PANEL-05"])
+
+        def twice(name, nodes, rb):
+            if name == "rectracks":
+                nodes.append(dict(nodes[1]))
+        self.guide_with(twice)
+        self.assertEqual(self.failed(), ["L2-PANEL-05"])
+
+    def test_the_sentence_with_no_recording_fails_panel_06(self):
+        def change(name, nodes, rb):
+            if name == "rvtracks":
+                nodes.append({"role": "label", "name": check_bus.RECORD_TRACKS_LITERAL,
+                              "description": None, "text": None})
+        self.guide_with(change)
+        self.assertEqual(self.failed(), ["L2-PANEL-06"])
+
+
 if __name__ == "__main__":
     unittest.main()

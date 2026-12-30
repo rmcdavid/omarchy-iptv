@@ -2277,6 +2277,160 @@ class AckTest(unittest.TestCase):
         self.assertEqual((record["state"], record["reason"], record["token"]), ("ended", "start_failed", "a" * 32))
 
 
+class LastRecordTest(unittest.TestCase):
+    """D-REC-20 (J1126): the one ended record the helper last replaced or
+    acknowledged itself is kept beside the record file, printed by `status`
+    and the record verbs as `lastRecord`, until an `ack` names its token, so
+    an ending only a lost reply carried is still told (X-M's XM-1)."""
+
+    def last(self, rig):
+        return helper.record_last_for_reply(rig.sock)
+
+    def test_a_start_that_replaces_an_ended_record_nobody_read_keeps_it(self):
+        rig = Rig(self)
+        write_record(rig, "ended", reason="no_data", seconds=125, bytes=5 * 1048576)
+        reply = rig.start()
+        self.assertEqual((reply["state"], reply["previous"]["token"]), ("recording", "a" * 32))
+        self.assertNotEqual(token_of(rig), "a" * 32)
+        # The start's reply lost: the next reading still names it, whole.
+        last = self.last(rig)
+        self.assertEqual({key: last.get(key) for key in ("state", "reason", "token", "seconds", "bytes", "file")},
+                         {"state": "ended", "reason": "no_data", "token": "a" * 32, "seconds": 125,
+                          "bytes": 5 * 1048576, "file": "IPTV 2026-12-27 15.05.53 News One.ts"})
+        self.assertEqual(reply["lastRecord"], last)
+        mode = os.stat(helper.record_last_path(rig.sock)).st_mode
+        self.assertEqual(stat.S_IMODE(mode), 0o600)
+
+    def test_a_start_refused_before_it_writes_keeps_no_last(self):
+        rig = Rig(self, playing=False)
+        write_record(rig, "ended", reason="no_data")
+        refusal(self, rig.start)
+        self.assertEqual((rig.record()["state"], self.last(rig)), ("ended", None))
+
+    def test_a_stop_that_acknowledges_its_own_word_keeps_it_and_no_other_word(self):
+        for reason, kept in (("stopped", True), ("stream_ended", False)):
+            with self.subTest(reason):
+                rig = Rig(self)
+                write_record(rig, "ended", reason=reason, seconds=65, bytes=3 * 1048576)
+                reply = rig.stop()
+                self.assertEqual(reply["acked"], kept)
+                last = self.last(rig)
+                if kept:
+                    self.assertIsNone(rig.record())
+                    self.assertEqual((last["token"], last["reason"], last["seconds"]), ("a" * 32, "stopped", 65))
+                    self.assertEqual(reply["lastRecord"], last)
+                else:
+                    self.assertEqual((rig.record()["state"], last, reply["lastRecord"]), ("ended", None, None))
+
+    def test_a_live_recording_the_user_stops_is_kept_when_the_stop_acknowledges_it(self):
+        rig = Rig(self)
+        out = {}
+        rig.env.script["start:handed"] = lambda: out.update(reply=rig.stop())
+        rig.start()
+        stop = out["reply"]
+        self.assertEqual((stop["acked"], stop["record"]["reason"]), (True, "stopped"))
+        self.assertIsNone(rig.record())
+        last = self.last(rig)
+        self.assertEqual((last["token"], last["reason"]), (stop["record"]["token"], "stopped"))
+
+    def test_an_ack_names_the_last_by_its_token_and_leaves_the_record(self):
+        rig = Rig(self, playing=False)
+        write_record(rig, "ended", reason="stopped")
+        rig.stop()
+        write_record(rig, "recording", token="b" * 32)
+        wrong = helper.record_ack(rig.args(token="c" * 32), rig.env)
+        self.assertEqual((wrong["acked"], self.last(rig)["token"]), (False, "a" * 32))
+        first = helper.record_ack(rig.args(token="a" * 32), rig.env)
+        self.assertEqual((first["acked"], first["record"]["token"], first["record"]["reason"]),
+                         (True, "a" * 32, "stopped"))
+        self.assertEqual((self.last(rig), rig.record()["token"], rig.record()["state"]),
+                         (None, "b" * 32, "recording"))
+        self.assertFalse(os.path.exists(helper.record_last_path(rig.sock)))
+        second = helper.record_ack(rig.args(token="a" * 32), rig.env)
+        self.assertEqual((second["acked"], second["record"]), (False, None))
+
+    def test_a_human_s_ack_of_the_record_keeps_no_last(self):
+        rig = Rig(self, playing=False)
+        write_record(rig, "ended", reason="stream_ended")
+        self.assertTrue(helper.record_ack(rig.args(token="a" * 32), rig.env)["acked"])
+        self.assertIsNone(self.last(rig))
+
+    def test_never_more_than_the_one_last(self):
+        rig = Rig(self, playing=False)
+        write_record(rig, "ended", reason="stopped")
+        rig.stop()
+        write_record(rig, "ended", token="b" * 32, reason="stopped")
+        rig.stop()
+        self.assertEqual(self.last(rig)["token"], "b" * 32)
+        names = [name for name in os.listdir(rig.root) if name.startswith("s.rec.last")]
+        self.assertEqual(names, ["s.rec.last.json"])
+
+    def test_a_last_that_is_not_an_ended_record_of_this_build_is_none(self):
+        rig = Rig(self, playing=False)
+        for text in ("", "{", '{"state": "ended"}', json.dumps({"schema": helper.RECORD_SCHEMA,
+                     "build": helper.player_build(), "token": "a" * 32, "state": "recording"}),
+                     json.dumps({"schema": helper.RECORD_SCHEMA, "build": helper.player_build(),
+                                 "token": LOGIN, "state": "ended"})):
+            with self.subTest(text=text[:20]):
+                with open(helper.record_last_path(rig.sock), "w") as handle:
+                    handle.write(text)
+                self.assertIsNone(self.last(rig))
+
+    def test_status_names_the_last_whether_or_not_a_player_answers(self):
+        # The card's trigger reads `status` (the health tick and the reading
+        # after a timed-out run): both of its replies name the last record.
+        rig = Rig(self)
+        write_record(rig, "ended", reason="no_data", seconds=125, bytes=5 * 1048576)
+        rig.start()
+        want = self.last(rig)
+        self.assertEqual(want["token"], "a" * 32)
+
+        class Answering:
+            refused = False
+
+            def __init__(self, path, timeout):
+                pass
+
+            def connect(self):
+                return None
+
+            def try_command(self, *command):
+                return True, None
+
+            def close(self):
+                return None
+
+        class Silent(Answering):
+            def connect(self):
+                raise helper.HelperError("ipc", "x")
+
+        replies = []
+        saved = (helper.MpvIpc, helper.emit, helper.status_relay, helper.read_rewind, helper.find_player)
+        try:
+            helper.emit = replies.append
+            helper.status_relay = lambda client, path: None
+            helper.read_rewind = lambda *a, **k: None
+            helper.find_player = lambda path: []
+            for client in (Answering, Silent):
+                helper.MpvIpc = client
+                helper.cmd_status(helper.build_parser().parse_args(["status", "--socket", rig.sock]))
+        finally:
+            helper.MpvIpc, helper.emit, helper.status_relay, helper.read_rewind, helper.find_player = saved
+        self.assertEqual([(reply["ok"], reply["lastRecord"]) for reply in replies], [(True, want), (False, want)])
+
+    def test_the_last_is_printed_through_the_readings(self):
+        reply = {"ok": True, "kind": "status", "record": None,
+                 "lastRecord": {"state": "ended", "token": "a" * 32, "reason": "stopped",
+                                "file": "IPTV " + LOGIN + ".ts", "folder": "~/" + LOGIN + "/omarchy-iptv",
+                                "name": LOGIN + " qqqqqq:zzzzzz@h.test"}}
+        printed = emitted(reply)
+        self.assertNotIn("qqqqqq", printed)
+        self.assertNotIn("zzzzzz", printed)
+        shown = json.loads(printed)["lastRecord"]
+        for key in ("file", "folder", "name"):
+            self.assertEqual(shown[key], helper.shown_text(shown[key]), key)
+
+
 class KeeperPidTest(unittest.TestCase):
     """U25: the keeper's pid, and a keeper that never reports."""
 

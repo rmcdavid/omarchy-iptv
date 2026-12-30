@@ -453,17 +453,19 @@ function ipcRecording(view) {
 // or a refusal that printed none), which leaves the kept record as it was;
 // else the record read by recordView, or null when there is none or the
 // reply says it acknowledged (removed) it (`acked`, the record verbs' own
-// field). Takes the reply as text or as the object parseHelperStatus or
-// parsePlayerProbe made; never throws.
+// field); and `last`, the helper's last record the reply names
+// (recordLastOf; D-REC-20, J1126), or null. Takes the reply as text or as
+// the object parseHelperStatus or parsePlayerProbe made; never throws.
 function recordKept(reply) {
   var doc = reply
   if (typeof reply === "string") {
     try { doc = JSON.parse(reply) } catch (e) { doc = null }
   }
   var read = recordFromReply(doc)
-  if (!read.present) return { keep: false, record: null }
-  if (doc.acked === true) return { keep: true, record: null }
-  return { keep: true, record: read.record }
+  if (!read.present) return { keep: false, record: null, last: null }
+  var last = recordLastOf(doc)
+  if (doc.acked === true) return { keep: true, record: null, last: last }
+  return { keep: true, record: read.record, last: last }
 }
 
 // The ended record a record verb's reply carries as the one it replaced
@@ -482,6 +484,24 @@ function recordPreviousOf(reply) {
   if (!doc || typeof doc !== "object" || Array.isArray(doc)) return null
   if (!Object.prototype.hasOwnProperty.call(doc, "previous")) return null
   return recordView(doc.previous)
+}
+
+// The last record a reply names (D-REC-20, J1126): `status` and the record
+// verbs' replies carry `lastRecord`, the one ended record the helper last
+// replaced (a start) or acknowledged itself (the stop verb, for `stopped`),
+// kept until the service's `player record ack` names its token. -> its view
+// (recordView) when it is an ended record with a token in form, else null.
+// Takes the reply as text or as the object parseHelperStatus made; never
+// throws.
+function recordLastOf(reply) {
+  var doc = reply
+  if (typeof reply === "string") {
+    try { doc = JSON.parse(reply) } catch (e) { doc = null }
+  }
+  if (!doc || typeof doc !== "object" || Array.isArray(doc)) return null
+  if (!Object.prototype.hasOwnProperty.call(doc, "lastRecord")) return null
+  var view = recordView(doc.lastRecord)
+  return recordEndedUnacked(view) ? view : null
 }
 
 // The tokens whose ending has been told (J1111), after a reply of one of the
@@ -513,10 +533,12 @@ function recordNoAnswerLine(verb) {
 // holds the slot (`slotVerb` the verb in it), and while any run's helper,
 // signalled at its watchdog's bound, has not exited (`owed` true, J1122);
 // "" while a run of the user's own is inside its bound (a second press of a
-// key whose first is still running says nothing).
-function recordKeyBusyLine(slotVerb, owed) {
+// key whose first is still running says nothing). `pending` true while the
+// one reading owed after a timed-out run of the user's is not yet judged
+// (J1131, D-REC-27): the press is refused busy and says the same sentence.
+function recordKeyBusyLine(slotVerb, owed, pending) {
   var v = str(slotVerb)
-  return v === "ack" || v === "settle" || owed === true ? RECORD_BUSY.toggle : ""
+  return v === "ack" || v === "settle" || owed === true || pending === true ? RECORD_BUSY.toggle : ""
 }
 
 // What a reading is compared by after a run of the user's record verb that
@@ -557,6 +579,9 @@ var RECORD_GONE_LINE = RECORD_CARD_TITLE
 //     `Recording to <folder>`;
 //   ended, where it was not this ended record: "" -- told by the reading
 //     itself, its card or its line (J1111);
+//   where the reading shows no record, or the same as at the press: ""
+//     when its `lastRecord` (D-REC-20) is the pressed record or a record
+//     not yet told, carded or acknowledged -- told by the reading itself;
 //   gone where one was live: RECORD_GONE_LINE, no amounts -- unless that
 //     record's ending was already told, by its card or its line, or the
 //     service acknowledged it (J1125: `memos` is { told, carded, acked },
@@ -576,15 +601,22 @@ function recordNoAnswerVerdict(pending, reply, memos) {
   var before = str(p.before)
   var after = kept.record
   var key = recordChangeKey(after)
-  if (key === before) return noAnswer
   var bar = before.indexOf("|")
+  var m = memos && typeof memos === "object" ? memos : {}
+  var known = function (t) { return recordMemoHas(m.told, t) || recordMemoHas(m.carded, t) || recordMemoHas(m.acked, t) }
+  // D-REC-20: a last record the reading names (kept.last) that is the
+  // pressed record, or one not yet told, is an ending the reading tells
+  // itself (recordFollowUp), its card or its line: the run changed that
+  // much, so neither `Try again` nor the gone line is said for it.
+  var last = kept.last
+  var lastTold = last !== null && ((bar !== -1 && last.token === before.slice(0, bar)) || !known(last.token))
+  if (key === before) return lastTold ? "" : noAnswer
   var wasLive = bar !== -1 && before.slice(bar + 1) === "live"
   if (recordLive(after)) return recordToLine(after)
   if (after === null) {
+    if (lastTold) return ""
     if (!wasLive) return noAnswer
-    var m = memos && typeof memos === "object" ? memos : {}
-    var token = before.slice(0, bar)
-    if (recordMemoHas(m.told, token) || recordMemoHas(m.carded, token) || recordMemoHas(m.acked, token)) return ""
+    if (known(before.slice(0, bar))) return ""
     return RECORD_GONE_LINE
   }
   return ""
@@ -765,7 +797,10 @@ function recordWatched(view) {
 // keeper `status` says is not alive gets the settling stop at that reading,
 // at every reading that shows it so (J1012); one whose keeper is alive and
 // whose stamp is stale gets it once for its token (the stale path, J1025).
-function recordFollowUp(view, previous, memo, bounds) {
+// `last` is the helper's last record a reply named (recordLastOf; D-REC-20,
+// J1126), or null: told as `previous` is, once for its token, and then
+// acknowledged by its token when the reading owes no other verb.
+function recordFollowUp(view, previous, memo, bounds, last) {
   var m = memo && typeof memo === "object" ? memo : {}
   var carded = Array.isArray(m.carded) ? m.carded.slice() : []
   var acked = Array.isArray(m.acked) ? m.acked.slice() : []
@@ -773,7 +808,7 @@ function recordFollowUp(view, previous, memo, bounds) {
   var held = m.held && typeof m.held === "object" ? m.held : {}
   var told = Array.isArray(m.told) ? m.told.slice() : []
   var said = []
-  var pair = [previous, view]
+  var pair = [previous, last, view]
   for (var k = 0; k < pair.length; k++) {
     var s = pair[k]
     if (!recordEndedUnacked(s) || recordReasonCarded(s.reason)) continue
@@ -782,7 +817,7 @@ function recordFollowUp(view, previous, memo, bounds) {
     told = recordMemoAdd(told, s.token)
   }
   var cards = []
-  var seen = [previous, view]
+  var seen = [previous, last, view]
   for (var i = 0; i < seen.length; i++) {
     var n = recordEndedNotice(seen[i], bounds)
     if (n === null || recordMemoHas(carded, n.token)) continue
@@ -801,6 +836,11 @@ function recordFollowUp(view, previous, memo, bounds) {
       staleAsked = recordMemoAdd(staleAsked, view.token)
     }
   }
+  // D-REC-20: the helper's last record, once told, is acknowledged by its
+  // token when no other verb is owed at this reading (the next reading names
+  // it again until an acknowledgement answers).
+  if (ack === "" && !settle && recordEndedUnacked(last) && !recordMemoHas(acked, last.token) &&
+      !(held.verb === "ack" && held.token === last.token)) ack = last.token
   return { cards: cards, ack: ack, settle: settle, watch: recordWatched(view),
            carded: carded, acked: acked, staleAsked: staleAsked, said: said, told: told }
 }
@@ -967,7 +1007,7 @@ export {
   recordFromReply, recordLive, recordEndedUnacked, recordPhase,
   recordAmountText, recordStateText, recordToLine, recordSavedLine,
   recordTooltipLine, barWheelZaps, ipcRecording, recordKept, recordPreviousOf,
-  recordToldAfterReply, recordNoAnswerLine, recordKeyBusyLine,
+  recordLastOf, recordToldAfterReply, recordNoAnswerLine, recordKeyBusyLine,
   recordChangeKey, recordReplyComplete, RECORD_GONE_LINE,
   recordNoAnswerVerdict, recordReplyLine, recordReplyLineOnce, recordIpcAsk,
   recordIpcMode, recordEndedNotice, recordCardText, RECORD_WATCH_KIND,

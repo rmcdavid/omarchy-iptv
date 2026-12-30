@@ -233,6 +233,40 @@ FACADE_TAIL = r"""
 """
 
 
+# D-REC-37. The same fakes, with the service carrying a record (the
+# property a service of this build has; the head's fake has none, which the
+# widget reads as a service from before recording). The shipping
+# Model.recordView builds each record as the service does; each phase is set
+# in turn and read back at once, then an ending record and none.
+RECORD_TAIL = r"""
+  Loader {
+    anchors.fill: parent
+    source: "BarWidget.qml"
+    onStatusChanged: if (status === Loader.Error) { console.log("BAR_SHOWN_ERROR"); Qt.exit(3) }
+    onLoaded: {
+      item.bar = fakeBar
+      item.service = fakeService
+      Qt.callLater(function () {
+        fakeService.nowPlaying = { id: "t:bbc1.uk", name: "BBC One HD" }
+        var base = { state: "recording", token: "0123456789abcdef0123456789abcdef", seconds: 725, bytes: 880803840,
+                     folder: "~/Videos/omarchy-iptv", keeperAlive: true }
+        var cases = [["recording", {}], ["waiting", { waiting: true }], ["noData", { noData: true }],
+                     ["ending", { state: "ending" }], ["none", null]]
+        var out = []
+        for (var i = 0; i < cases.length; i++) {
+          fakeService.recording = cases[i][1] === null ? null : Model.recordView(Object.assign({}, base, cases[i][1]))
+          out.push({ phase: cases[i][0], drawn: host.drawn(item, []), tooltip: item.tooltip, accessibleName: item.Accessible.name })
+        }
+        console.log("BAR_SHOWN " + JSON.stringify({ cases: out }))
+        Qt.exit(0)
+      })
+    }
+  }
+  Timer { running: true; interval: 20000; onTriggered: { console.log("BAR_SHOWN_TIMEBOX"); Qt.exit(4) } }
+}
+"""
+
+
 class BarShownNamesTest(unittest.TestCase):
 
     def setUp(self):
@@ -384,6 +418,42 @@ class BarShownNamesTest(unittest.TestCase):
                  "remove ~/.cache/quickshell/qmlcache and restart again",
                  accessibleName="IPTV, service not loaded", withheld=False, misses=1),
         ], self.facade_probe("capable"))
+
+    def test_the_bar_draws_and_names_a_live_recording(self):
+        """D-REC-37, observed on the SHIPPING widget: while a recording is
+        live, in each of its three phases, the bar draws the record glyph
+        (U+F044A) in place of the playing glyph, its tooltip gains the
+        recording line with the folder, and its accessible name gains
+        `, recording` and never the folder; an ending record and none read
+        as plain playing."""
+        recording = "property var recording: null"
+        self.assertNotIn(recording, PROBE_HEAD)
+        hand = "property bool playing: true"
+        self.assertEqual(1, PROBE_HEAD.count(hand))
+        head = (PROBE_HEAD % "[]").replace(hand, hand + "\n    " + recording)
+        got = self.observe([], head + RECORD_TAIL)["cases"]
+        sep = " " + chr(0xB7) + " "
+        rec_glyph, play_glyph = chr(0xF044A), chr(0xF0567)
+        playing = "Playing 101" + sep + "BBC One HD"
+        line = {"recording": "Recording", "waiting": "Recording (waiting)", "noData": "Recording (no data)"}
+        bad = []
+        for case in got:
+            phase, live = case["phase"], case["phase"] in line
+            tip = playing + ("\n" + line[phase] + ": 12 min, 840 MiB, in ~/Videos/omarchy-iptv" if live else "")
+            name = "IPTV, playing channel 101, BBC One HD" + (", recording" if live else "")
+            if case["tooltip"] != tip:
+                bad.append("%s: tooltip %r" % (phase, case["tooltip"]))
+            if case["accessibleName"] != name:
+                bad.append("%s: accessible name %r" % (phase, case["accessibleName"]))
+            want, other = (rec_glyph, play_glyph) if live else (play_glyph, rec_glyph)
+            if want not in case["drawn"] or other in case["drawn"]:
+                bad.append("%s: draws %r" % (phase, case["drawn"]))
+            if "BBC One HD" not in case["drawn"]:
+                bad.append("%s: the label draws %r" % (phase, case["drawn"]))
+            if "Videos" in case["accessibleName"]:
+                bad.append("%s: the folder is in the name" % phase)
+        self.assertEqual(["recording", "waiting", "noData", "ending", "none"], [c["phase"] for c in got])
+        self.assertEqual([], bad)
 
 
 if __name__ == "__main__":

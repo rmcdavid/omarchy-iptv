@@ -792,6 +792,11 @@ Item {
   // The ended record a start's reply carried as the one it replaced, read
   // once by recordReact for its card, then null.
   property var recordPrevious: null
+  // D-REC-20 (J1126): the helper's last record a reply named (`lastRecord`:
+  // the ended record a start replaced or a stop acknowledged, kept by the
+  // helper until an `ack` names its token), read once by recordReact, which
+  // tells it if its token was not told and acknowledges it; then null.
+  property var recordLast: null
   // The service's own record verb ("ack" with its token, or "settle") whose
   // reply the next recordReact reads: not run again on its own answer.
   property var recordHeld: null
@@ -857,6 +862,10 @@ Item {
   // that control returns rather than dropped.
   property var tracks: []
   property string tracksState: "idle"
+  // D-REC-32 (J1138): the helper's code of the last tracks reply that
+  // failed (`recording` for a selection refused while a recording runs),
+  // "" after one that did not; read with tracksState "failed".
+  property string tracksError: ""
   property var tracksQueued: null
   // Whether anything is still showing the tracks. Set while the picker is
   // open, so a channel change knows the difference between "throw the rows

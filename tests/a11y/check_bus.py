@@ -374,10 +374,20 @@ TREE_CEIL.update(TREE_RECORD_G2)
 # run's node dump (lane M's help rows, model/view.mjs); nothing else joined
 # either tree. Raised, floor and ceiling, to the size measured. rectracks
 # enters at its first measured size, 24 -- rvtracks' 24: the panel's line,
-# the refusal sentence included, is a plain Text that publishes no node.
+# the refusal sentence included, is a plain Text that publishes no node
+# (until round fin: TREE_RECORD_FIN below).
 TREE_RECORD_G3 = {"rvhelp": 159, "wallhelp": 152, "rectracks": 24}
 TREE_FLOOR.update(TREE_RECORD_G3)
 TREE_CEIL.update(TREE_RECORD_G3)
+# M2-06 (round fin, D-REC-29, J1135): the panel's line is published now, a
+# static-text node whose name is the line drawn, ignored while hidden. So
+# rectracks gains one node, the `label` "Stop the recording to change
+# tracks", read by name from the caged run's node dump (rectracks against
+# rvtracks: that label alone differs); rvtracks, whose line is empty and
+# hidden, stays 24. Raised, floor and ceiling, to the size measured.
+TREE_RECORD_FIN = {"rectracks": 25}
+TREE_FLOOR.update(TREE_RECORD_FIN)
+TREE_CEIL.update(TREE_RECORD_FIN)
 
 
 def check_tree_size(name, nodes):

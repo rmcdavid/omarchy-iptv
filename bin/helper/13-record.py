@@ -1209,7 +1209,13 @@ def record_read(sock_path: str) -> dict[str, Any] | None:
     A file this build did not write -- another layout, another build's
     keeper, text that is no record -- reads as {"state": "other"} and
     nothing more of it is used (section 7)."""
-    data = record_read_small(record_file_path(sock_path), RECORD_FILE_BYTES)
+    return record_read_at(record_file_path(sock_path))
+
+
+def record_read_at(path: str) -> dict[str, Any] | None:
+    """record_read for the file at `path`: the record file, or the last
+    record's (record_last_read)."""
+    data = record_read_small(path, RECORD_FILE_BYTES)
     if data is None:
         return None
     try:
@@ -1248,6 +1254,67 @@ def record_remove(sock_path: str) -> None:
         os.unlink(record_file_path(sock_path))
     except OSError:
         pass
+
+
+# The last record (D-REC-20, J1126): the one ended record this helper last
+# REPLACED (a start that wrote its own record over it) or ACKNOWLEDGED
+# itself (the stop verb, for a record whose word is `stopped`). Those two
+# acts take an ended record off the record file, and the reply that carried
+# it -- the start's `previous`, the stop's printed record -- can be lost
+# when the verb is signalled at the shell's watchdog. So the helper keeps
+# that one record beside the record file, under the same lock, 0600 in the
+# same 0700 folder and written atomically as the record is, until the
+# shell's `player record ack` names its token; `status` and the record
+# verbs' replies print it as `lastRecord`, and the shell tells a token it
+# has not told (J1111) and acknowledges it. Never more than the one: each
+# replacement or acknowledgement writes over the last. A human's `player
+# record ack` writes none (a human who ran it has read the record, 2.4).
+def record_last_path(sock_path: str) -> str:
+    return sock_path + ".rec.last.json"
+
+
+def record_last_read(sock_path: str) -> dict[str, Any] | None:
+    """The last record, or None: one that does not read as an ended record
+    of this build, with its token in the start verb's form, is none."""
+    found = record_read_at(record_last_path(sock_path))
+    if record_state(found) != "ended" or not record_token_ok(found.get("token") if found else None):
+        return None
+    return found
+
+
+def record_last_keep(sock_path: str, record: dict[str, Any] | None) -> None:
+    """Under the lock: `record`, an ended record about to leave the record
+    file, becomes the last record. Never costs the verb: a write that fails
+    leaves the last as it was."""
+    if record_state(record) != "ended" or not record_token_ok(record.get("token") if record else None):
+        return
+    try:
+        write_json_atomic(record_last_path(sock_path), record)
+    except OSError:
+        pass
+
+
+def record_last_drop(sock_path: str, token: str) -> dict[str, Any] | None:
+    """Under the lock: remove the last record when its token is `token`;
+    the record removed, or None."""
+    last = record_last_read(sock_path)
+    if last is None or last.get("token") != token:
+        return None
+    try:
+        os.unlink(record_last_path(sock_path))
+    except OSError:
+        return None
+    return last
+
+
+def record_last_for_reply(sock_path: str) -> dict[str, Any] | None:
+    """The last record as a reply prints it (`lastRecord`): a read, no lock,
+    and one that never costs the verb its reply."""
+    try:
+        last = record_last_read(sock_path)
+        return None if last is None else record_view(sock_path, last)
+    except (OSError, ValueError):
+        return None
 
 
 def record_helper_verb(cmdline: list[str], sock_path: str, verbs: tuple[str, ...]) -> bool:
@@ -2749,6 +2816,7 @@ def record_reply(action: str, sock_path: str, env: Any, previous: dict[str, Any]
                                "state": record["state"] if record is not None else "none", "record": record}
     if previous is not None:
         payload["previous"] = record_view(sock_path, previous, env)
+    payload["lastRecord"] = record_last_for_reply(sock_path)
     payload.update(more)
     return payload
 
@@ -2984,6 +3052,9 @@ def record_start(args: argparse.Namespace, env: Any = None, verb: str = "start")
             if not swept:
                 record_intent_sweep(sock)
                 swept = True
+                # D-REC-20: the ended record this write replaces is kept as
+                # the last, so a lost reply does not lose its ending.
+                record_last_keep(sock, previous)
             record_write(sock, record)
             env.hook("start:creating", file=file_name)
             # 7. the file: made here, empty and private, and never by the
@@ -3117,6 +3188,10 @@ def record_ack_under(sock_path: str, current: dict[str, Any] | None, token: str 
     assert current is not None
     if (token and current.get("token") != token) or (not token and current.get("reason") != "stopped"):
         return False
+    if not token:
+        # D-REC-20: the stop verb's own acknowledgement keeps the record as
+        # the last, so a stop whose reply is lost does not lose its ending.
+        record_last_keep(sock_path, current)
     record_remove(sock_path)
     return True
 
@@ -3149,7 +3224,8 @@ def record_stop(args: argparse.Namespace, env: Any = None, verb: str = "stop") -
                 finally:
                     os.close(lock_fd)
         return {"ok": True, "kind": "player-record", "action": verb,
-                "state": view["state"] if view is not None else "none", "record": view, "acked": acked}
+                "state": view["state"] if view is not None else "none", "record": view, "acked": acked,
+                "lastRecord": record_last_for_reply(sock)}
     assert record is not None
     order = record_order_stop(sock, str(record.get("token")), word, None, RECORD_CONNECT_S, env)
     lock_fd = record_lock_wait(sock, env, RECORD_STOP_WAIT_S)
@@ -3182,12 +3258,14 @@ def record_stop(args: argparse.Namespace, env: Any = None, verb: str = "stop") -
     finally:
         os.close(lock_fd)
     return {"ok": True, "kind": "player-record", "action": verb,
-            "state": view["state"] if view is not None else "none", "record": view, "acked": acked, "order": order}
+            "state": view["state"] if view is not None else "none", "record": view, "acked": acked, "order": order,
+            "lastRecord": record_last_for_reply(sock)}
 
 
 def record_ack(args: argparse.Namespace, env: Any = None) -> dict[str, Any]:
     """`player record ack --token T` (J1010, J1022): takes the lock as a
-    start does, removes an ended record whose token is T and prints it;
+    start does, removes an ended record whose token is T and prints it,
+    and the last record (record_last_read) when its token is T (D-REC-20);
     any other record, or none, is left and the answer is "none". `busy`
     over a lock still held at the end of its wait."""
     env = env or RecordEnv()
@@ -3196,11 +3274,16 @@ def record_ack(args: argparse.Namespace, env: Any = None) -> dict[str, Any]:
     if lock_fd is None:
         raise record_refused("busy", "ack")
     try:
+        token = str(args.token or "-")
         current = record_read(sock)
         view = record_view(sock, current, env)
-        acked = record_ack_under(sock, current, str(args.token or "-"))
+        acked = record_ack_under(sock, current, token)
+        # D-REC-20: the last record goes by the same token.
+        dropped = record_last_drop(sock, token)
     finally:
         os.close(lock_fd)
+    if not acked and dropped is not None:
+        acked, view = True, record_view(sock, dropped, env)
     if not acked:
         return {"ok": True, "kind": "player-record", "action": "ack", "state": "none", "record": None, "acked": False}
     return {"ok": True, "kind": "player-record", "action": "ack", "state": "ended", "record": view, "acked": True}

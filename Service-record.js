@@ -30,6 +30,9 @@
   function readRecord(reply, askedSeq) {
     var kept = Model.recordKept(reply)
     if (!kept.keep) return false
+    // D-REC-20: the helper's last record, which recordReact tells once and
+    // acknowledges; a reply that names none leaves one not yet read.
+    if (kept.last !== null) root.recordLast = kept.last
     var shown = Model.recordHeldEnding(kept.record, root.recordEndingHold, askedSeq)
     root.recordEndingHold = shown.hold
     root.recording = shown.record
@@ -70,15 +73,16 @@
     var v = Model.recordIpcMode(verb)
     if (v === "") return "bad_mode"
     if (root.recordInFlight) return "busy"
+    // J1131 (D-REC-27): while the one reading owed after a timed-out run is
+    // not yet judged, a press is refused busy and that reading is kept.
+    if (root.recordNoAnswer !== null) return "busy"
     root.recordInFlight = true
     root.recordExitOwed = false
     root.recordVerb = v
     root.recordAskedSeq = root.playSeq
     // J1112: what this press's run is compared with if it reaches its
-    // watchdog; a new press of the user's settles an earlier run's pending
-    // reading (the user has asked again, and this run says its own line).
+    // watchdog.
     root.recordPressKey = Model.recordChangeKey(root.recording)
-    root.recordNoAnswer = null
     root.runHelper(recordProc, Model.helperArgv(root.helperPath, root.recordArgs(v)), {})
     recordWatchdog.restart()
     return ""
@@ -88,14 +92,16 @@
   // the helper's toggle and nothing else (J1009). -> what requestRecord
   // answered. A press is never silent (J1088): while the service's own
   // acknowledgement or settling stop holds the slot, or while any run's
-  // helper signalled at its watchdog's bound has not exited (J1122), it says
-  // the toggle's `busy` sentence (Model.recordKeyBusyLine); while a run of
-  // the user's own is inside its bound, a second press says nothing.
+  // helper signalled at its watchdog's bound has not exited (J1122), or
+  // while the one reading owed after such a run is not yet judged (J1131),
+  // it says the toggle's `busy` sentence (Model.recordKeyBusyLine); while a
+  // run of the user's own is inside its bound, a second press says nothing.
   function toggleRecording() {
     var slotVerb = root.recordVerb
     var owed = root.recordExitOwed
+    var pending = root.recordNoAnswer !== null
     var why = root.requestRecord("toggle")
-    var line = why === "busy" ? Model.recordKeyBusyLine(slotVerb, owed) : ""
+    var line = why === "busy" ? Model.recordKeyBusyLine(slotVerb, owed, pending) : ""
     if (line !== "") root.recordSaid(line)
     return why
   }
@@ -226,8 +232,9 @@
     var step = Model.recordFollowUp(root.recording, root.recordPrevious,
                                     { carded: root.recordCarded, acked: root.recordAcked, staleAsked: root.recordStaleAsked, held: root.recordHeld,
                                       told: root.recordTold },
-                                    Model.recordBounds(root.settings || {}))
+                                    Model.recordBounds(root.settings || {}), root.recordLast)
     root.recordPrevious = null
+    root.recordLast = null
     root.recordHeld = null
     root.recordCarded = step.carded
     root.recordAcked = step.acked
