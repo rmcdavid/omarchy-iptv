@@ -366,6 +366,18 @@ TREE_CEIL.update(TREE_CONSENT_28)
 TREE_RECORD_G2 = {"bar-recording": 3, "bar-recwaiting": 3, "bar-recnodata": 3}
 TREE_FLOOR.update(TREE_RECORD_G2)
 TREE_CEIL.update(TREE_RECORD_G2)
+# M2-06 (lane G, round og, G3's caged run of 2026-12-29): the bar's three
+# scenes measured at 3, as inferred above. The Keys panel's two scenes read
+# 159 and 152 against 155 and 148: the four new nodes are the record key's
+# row (Model.RECORD_KEY and Model.RECORD_KEY_MEANING, a key and its words)
+# in the `Channel list` section and again in `Search`, read by name from the
+# run's node dump (lane M's help rows, model/view.mjs); nothing else joined
+# either tree. Raised, floor and ceiling, to the size measured. rectracks
+# enters at its first measured size, 24 -- rvtracks' 24: the panel's line,
+# the refusal sentence included, is a plain Text that publishes no node.
+TREE_RECORD_G3 = {"rvhelp": 159, "wallhelp": 152, "rectracks": 24}
+TREE_FLOOR.update(TREE_RECORD_G3)
+TREE_CEIL.update(TREE_RECORD_G3)
 
 
 def check_tree_size(name, nodes):
