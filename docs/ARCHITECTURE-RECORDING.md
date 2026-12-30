@@ -783,9 +783,13 @@ than one (READ bin/helper/13-record.py). A human's `player record ack`
 without the shell's token keeps none. `player record ack --token T`
 removes it when its token is T. So an ending that only a timed-out
 verb's lost reply carried is still on disk for the next reading.
-Stated (D-REC-40, open): when the shell's acknowledgement of it is
-refused or deferred and no later reading comes, the file stays, and
-after a shell restart the first reading tells that ending once more.
+Stated (D-REC-40, accepted as built by the lead's call J1146): when the
+shell's acknowledgement of it is refused or deferred and no later
+reading comes, the file stays, and after a shell restart the first
+reading tells that ending once more. Its only effect is that one ending
+told a second time; nothing plays and no record is watched then, so no
+reading asks sooner, and the fuzz counts every such token already told
+(7 to 15 per 300 sequences across rounds fin and fin2).
 
 ### 2.5 The verbs
 
@@ -959,12 +963,19 @@ where `apply_channel` sends it on its own client after the build gate
   0700 runtime folder); this is the reader's own hygiene.
 
 **`lastRecord` (D-REC-20, J1126; built in round fin).** `status` (its
-answer and its error reply alike) and every record verb's reply carry
-`lastRecord`: the view of the last record of 2.4, or null, printed
-through `REPLY_READINGS` like `record` and `previous` (READ
-bin/helper/06-failed.py, bin/helper/03-io-playlist.py). An
-acknowledgement whose token names only the last record answers
-`acked` with its view. `player probe` and the other player verbs'
+answer and its error reply alike) and every answer of `player record
+start`, `stop` and `toggle` carry `lastRecord`: the view of the last
+record of 2.4, or null, printed through `REPLY_READINGS` like `record`
+and `previous` (READ bin/helper/06-failed.py, bin/helper/13-record.py
+`record_reply`, bin/helper/03-io-playlist.py). Their refusals do not,
+and neither does `player record ack`'s reply: it answers with the
+record it removed (`record`, `acked` true), or `none` (OBSERVED in
+round fin's check: `{"ok": true, "kind": "player-record", "action":
+"ack", "state": "none", "record": null, "acked": false}` while a last
+record was kept); an acknowledgement whose token names only the last
+record answers `acked` with that record's view. The service reads an
+acknowledgement's reply through `Model.recordAckRead` alone, which
+reads no `lastRecord`. `player probe` and the other player verbs'
 replies do not carry it.
 
 ### 2.6 What crosses argv, the environment, the pipes and the socket
@@ -2164,9 +2175,18 @@ the pressed record, or a record not yet told, as the last record, that
 reading tells it and neither `Recording stopped` nor `Try again` is
 said (`recordNoAnswerVerdict`). A press that arrives while that one
 reading is still pending is answered `busy` with the busy sentence and
-leaves the reading pending (D-REC-27, J1131). Fuzzed in round fin over
-300 sequences at each of four seeds with the health tick: told by
-neither 0 at every seed.
+leaves the reading pending (D-REC-27, J1131). Since round fin2 that
+reading says no `Try again` either when a record not held at the press
+has been told or acknowledged since the press (D-REC-46, J1143): the
+press keeps the tokens the service's told, carded and acknowledged
+lists held (`recordPressKnown`, the pending's `known`), and a token in
+those lists now that is neither known then nor the pressed record means
+the press's run started a recording whose ending is already told. The
+gone line and `Recording to` are not changed by it. Fuzzed in round
+fin2 over 300 sequences at each of six seeds (7001, 3001, 11001, 13001,
+17001, 19001) with the health tick: told by neither, card and line,
+told twice, `Try again` after a change, slot left taken and a line
+while owed all 0 at every seed.
 
 **The words.** One fixture, `tests/fixtures/record-words.json`, run by
 node and Python.
@@ -2262,7 +2282,7 @@ stays" is stated exactly.
 |---|---|---|---|
 | Notifications, tooltips, guide text, console | the state line, the bar's tooltip line, one card | fixed words and numbers; the folder as the user typed it; the card names no channel, file or path (section 6); a node sweep of `notifyArgv` over the new event | the folder setting is the user's own text, shown to the user |
 | IPC output | the `record` verb's replies, `status`'s `recording` field | numbers, booleans, fixed words | nothing |
-| The helper's stdout, status files and stderr | the record verbs' replies; a THIRD status file, the record file; the intent file | `REPLY_READINGS` rows for `file`, `folder` and the record's channel name, in `record`, `previous` and `lastRecord` alike; the last record's file (2.4) holds the same view, 0600 in the 0700 runtime folder; the record file holds no id of the channel, raw or read, only a SHA-256 over the recording's token and the id, and the replies carry no id of it (J1015, 2.4); the intent file holds a token and one fixed word; a usage error names options, never values | rule 5's sentence "every reply and both status files" must name the third (lane D). The record file itself holds the recordings folder's REAL path as written in `folder`, not a reading of it: the settle finds the folder again from it. So a folder setting that holds a login keeps it there whole, 0600 in the 0700 runtime folder, read only by the helper; every reply prints the field through its `REPLY_READINGS` reading (J1047, C7-2). It is the user's own typed setting, the text shell.json already holds |
+| The helper's stdout, status files and stderr | the record verbs' replies; a THIRD status file, the record file; the intent file | `REPLY_READINGS` rows for `file`, `folder` and the record's channel name, in `record`, `previous` and `lastRecord` alike; the last record's file (2.4) holds the record whole, as the record file holds it (schema, build, the channel object, the folder's real path), not the view, 0600 in the 0700 runtime folder, and every reply prints it as a view through the same readings; the record file holds no id of the channel, raw or read, only a SHA-256 over the recording's token and the id, and the replies carry no id of it (J1015, 2.4); the intent file holds a token and one fixed word; a usage error names options, never values | rule 5's sentence "every reply and both status files" must name the third (lane D). The record file itself holds the recordings folder's REAL path as written in `folder`, not a reading of it: the settle finds the folder again from it. So a folder setting that holds a login keeps it there whole, 0600 in the 0700 runtime folder, read only by the helper; every reply prints the field through its `REPLY_READINGS` reading (J1047, C7-2). It is the user's own typed setting, the text shell.json already holds |
 | The accessibility bus | the bar's name gains `, recording`; the tracks panel's line is published (J1135) | fixed words; no editable field is added; the folder is on no node (L2-BAR-11) | a real screen reader is UNVERIFIED |
 | Process argv | the start, stop, toggle and acknowledge verbs; the keeper | `--name` and `--record-dir` join the private values (READ model/mpv.mjs:822); the keeper's argv is the stub, the verb, the socket and three numbers; OBSERVED S1: no URL part, login, header or title on any command line sampled | nothing |
 | The environment, and the window before the shield | the start verb's environment holds the channel's name and the folder for the stub's start-up window | the same shield and the same window as every private helper run; the keeper's environment holds no private name, and no `OMARCHY_IPTV_` name at all, by its own filter (2.2) | the window itself, as CLAUDE.md states it for the fetch verbs |
@@ -2439,7 +2459,10 @@ written; the lead sends them with the news of this document (J1025).
   limits.
 - **A disk that hangs holds the player**, picture included. That is why
   only local disks are accepted.
-- **At 20 Mbit/s the 20 GiB limit comes first**, after about 2 h 21 min.
+- **At 20 Mbit/s the 20 GiB limit comes first**, after about 2 h 23 min
+  (corrected in round fin2: 21,474,836,480 bytes at 2,506,250 bytes a
+  second, 20 Mbit/s and section 4's 0.25% overhead, is 8,568 s; 2 h 21 min
+  is section 4's figure at 20.3 Mbit/s).
   Sizes are counted in powers of 1,024 and said GiB and MiB (J998).
 - **Cost.** The player's memory does not grow with the recording's
   length (one hour measured, four inferred). The keeper costs about

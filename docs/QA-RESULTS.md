@@ -58128,3 +58128,34 @@ and eight other documents. `check-readme-notices` 0 problems over 78 quotes; the
 BoundaryTest each expect a `status` reply without `lastRecord` (D-REC-45). Every fast static guard
 and `release.py check` 0; the stub's `--self-test` OK. The QML spec 124 passed, 0 failed, 0 skipped
 (under gdb, offscreen; the inferior exited normally, gdb's batch `kill` makes the wrapper's status 1).
+
+### Round fin, settled (round fin2, 2026-12-30, the calls J1142 to J1147)
+
+One fix lane on reci from d6390f4d. The crash journal read 7 before and after every run below.
+
+**The two red rows (D-REC-45).** tests/test_mpv.py's StatusTest expects `"lastRecord": None`, and
+tests/test_reply_shown.py's boundary test holds `lastRecord.file`, `.folder` and `.name` with
+poisoned values, so each is read at emit and in a status file. Before: 1 failure in each module;
+after: test_mpv 108 OK, test_reply_shown 31 OK. Mutants: the `lastRecord.name` reading left out of
+REPLY_READINGS, 3 failures; `status` naming no `lastRecord`, 1.
+
+**No `Try again` after a press whose recording was already told (D-REC-46, J1143).** A press keeps
+the tokens the told, carded and acknowledged lists hold; the no-answer verdict says nothing in
+place of `Try again` when a token not known then, and not the record held at the press, is in
+them now. One node row over Model.recordNoAnswerVerdict (13 cases) and one service row replaying
+the shapes of the fuzz's seeds 17073 and 17208 (with a control: a record told before the press
+still gets `Try again`): both red on d6390f4d; each of 12 one-decision mutants (8 in the model, 4
+in the service) red in at least one of them. The fuzz driver with the health tick, 300 sequences
+at each of seeds 7001, 3001, 11001, 13001, 17001 and 19001: told by neither, card and line, told
+twice, `Try again` after a change, slot left taken and a line while owed all 0 at every seed; on
+d6390f4d the same except `Try again` after a change 2 at 17001; no other tally of the driver moved
+at any seed. Last records never acknowledged (D-REC-40, accepted): 9, 9, 9, 8, 13 and 7.
+
+**The documents (D-REC-47, D-REC-48, D-REC-51).** The dev helper's `recordings dir` and `list`, run
+on scratch folders with a decoy HOME: with no option they name `~/Videos/omarchy-iptv`; with
+`--record-dir <base>` they name `<base>/omarchy-iptv`; a base under a 1777 folder is accepted, one
+under a 0777 folder refused (rule `ancestor`).
+
+**Counts on the tree.** Node 4,907 checks, 0 failures (4,905 before, the two rows added); the QML
+spec under gdb 124 passed, 0 failed; test_record* whole OK; every Python module that reads a file
+this round changed, OK.
