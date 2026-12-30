@@ -1162,6 +1162,34 @@ def listening(pid: int) -> list[str]:
     return sorted({line.split()[3] for line in out.splitlines() if "pid=%d," % pid in line})
 
 
+# F-HARNESS-82: the probes that ended early on a helper error nothing in
+# them caught (case, code), until the next check is judged.
+ABORTED: list[tuple[str, str]] = []
+
+
+def helper_code(error: BaseException) -> str | None:
+    """The code of a helper's own error (a tree's HelperError, whichever
+    tree loaded it: the class differs per tree, its shape does not), else
+    None. Anything else is a fault of the rig and is never read as a run."""
+    code = getattr(error, "code", None)
+    return code if isinstance(code, str) and isinstance(getattr(error, "message", None), str) else None
+
+
+def judged(ok: bool, detail: str) -> tuple[bool, str]:
+    """A check's verdict. F-HARNESS-82: a probe that ended early on a
+    helper error (mpv slow to answer one command under load) used to end
+    the whole rig with a traceback and no count. It now ends that probe
+    alone, and the next check judged -- the one that reads its result -- is
+    red whatever its own reading says, because a short run draws nothing,
+    fetches nothing and holds no listener, which most checks here read as
+    a pass."""
+    if not ABORTED:
+        return ok, detail
+    cut = ", ".join("%s on the helper's `%s`" % pair for pair in ABORTED)
+    del ABORTED[:]
+    return False, "a probe ended early, so this reads a short run: %s; %s" % (cut, detail)
+
+
 def probe(work: str, case: str, argv_ns: dict, logic_ns: dict, url: str, user=(), raw=(), conf="",
           seconds=5.0, post=(), migrate=False, watch=(), inputconf="", first_url="", headers=None,
           drawwatch=False, cmdline_words=(), vouch=True, after_post=(), bypass=False, rule=None) -> dict:
@@ -1187,6 +1215,7 @@ def probe(work: str, case: str, argv_ns: dict, logic_ns: dict, url: str, user=()
               "relayed": has_relay(logic_ns), "relay": None, "relayCounts": None}
     watcher = None
     player = None
+    client = None
     try:
         player, _, options = launch(base, runtime, env, argv_ns, logic_ns, kept + list(raw))
         client = logic_ns["wait_for_socket"]("mpv.sock", 8.0, 3.0)
@@ -1320,6 +1349,20 @@ def probe(work: str, case: str, argv_ns: dict, logic_ns: dict, url: str, user=()
             except Exception:
                 pass
             client.close()
+    except Exception as error:
+        # F-HARNESS-82: a helper error nothing above caught ends this probe,
+        # not the rig; `judged` turns the check that reads it red.
+        code = helper_code(error)
+        if code is None:
+            raise
+        result["aborted"] = code
+        ABORTED.append((case, code))
+        for conn in (watcher, client):
+            try:
+                if conn is not None:
+                    conn.close()
+            except Exception:
+                pass
     finally:
         os.chdir(old)
         if player is not None:
@@ -1418,10 +1461,20 @@ def launch_checks(work: str, tree: dict, url: str) -> list[tuple[str, bool, str]
         client.close()
         out.append(("R5 quit over IPC: a second client sees end-file reason quit, then EOF (M5)", seen == ["quit"] and eof,
                     "end-files %s, EOF %s" % (seen, eof)))
+    except Exception as error:
+        # F-HARNESS-82: as in probe, a helper error ends these checks as a
+        # failure of their own, never the rig.
+        code = helper_code(error)
+        if code is None:
+            raise
+        out.append(("R the launch checks run to their end", False,
+                    "ended early on the helper's `%s` after %d check(s)" % (code, len(out))))
     finally:
         os.chdir(old)
         if player is not None:
             player.finish()
+    if player is None:
+        return out
     with open(os.path.join(base, "mpv.stderr"), "rb") as fh:
         logged = fh.read()
     # F-HARNESS-111: since D-SINK-102 the player's parent is its relay, which
@@ -1616,6 +1669,7 @@ def main(argv: list[str]) -> int:
 
     def check(label: str, ok: bool, detail: str) -> None:
         nonlocal passed, failed
+        ok, detail = judged(ok, detail)
         if ok:
             passed += 1
             print("PASS %s (%s)" % (label, detail))
