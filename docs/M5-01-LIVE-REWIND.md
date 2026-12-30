@@ -352,7 +352,9 @@ held key.
 A buffer enlargement in RAM or on disk; an automatic re-tune on `live`; a
 scrub bar or thumbnails; position surviving a zap; any change to `c` or the
 `pause` verb; catch-up, archive and recording (D3 stands); a configurable
-step size.
+step size. **[2026-12-30: recording of the current channel is built
+separately, as M2-06 (docs/ARCHITECTURE-RECORDING.md), on the owner's order
+of 2026-12-26; rewind still records nothing and D3 stands for it.]**
 
 ## 6. Size and lanes
 

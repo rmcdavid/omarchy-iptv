@@ -207,6 +207,9 @@ mpv running - the exact state section 7 row "stale socket" covers.
 | `$XDG_RUNTIME_DIR/omarchy-iptv/` | 0700 | `mkdirProc` (`mkdir -p -m 700`) **and** `ensure_private_dir()` in every `player` verb | - |
 | `mpv.sock` | 0600 | mpv itself, explicitly (verified created 0600 under `umask 0022`) | JSON IPC |
 | `player.lock` | 0600 | `os.open(O_CREAT\|O_RDWR, 0o600)` in the `player` verbs | one line: `{"schema":1,"seq":N,"verb":"start\|stop\|restart","at":<epoch>}` |
+| `mpv.sock.rec` | 0600 | **[2026-12-30, M2-06]** the record start verb, opened as `player.lock` is (`O_CREAT\|O_RDWR\|O_NOFOLLOW`) | the record lock: an exclusive `flock` saying who may write the record; the start verb and its keeper share one open file description (docs/ARCHITECTURE-RECORDING.md 2.4) |
+| `mpv.sock.rec.json` | 0600, atomic | **[2026-12-30, M2-06]** the record lock's holder | the record file: the recording's state, token, file name, folder, channel name and a hash standing for its id, times, sizes and marks; no URL, no id, no absolute path (docs/ARCHITECTURE-RECORDING.md 2.4) |
+| `mpv.sock.rec.intent.<token>` | 0600 | **[2026-12-30, M2-06]** a verb about to end a recording, written whole under a temporary name and hard-linked into place, exclusively | the start token and one reason word (docs/ARCHITECTURE-RECORDING.md 2.4) |
 | `watch-later/`, `shader-cache/` | 0700, 0600 files | `ensure_player_dirs()` before the spawn | mpv's own resume records (PO-11) and its shader/ICC caches (D-PLY-10, CL2). Both ephemeral: named here so they do not land in `$HOME` and `$XDG_CACHE_HOME/mpv/` |
 
 The helper re-asserts the directory itself rather than trusting `mkdirProc`,
@@ -361,6 +364,21 @@ player probe   --socket S [--owner-pid PID] [--ipc-timeout 2.0]
 player orphan-check --socket S --owner-pid PID [--grace 6.0]
 player tracks  --socket S [--audio ID|no] [--sub ID|no] [--ipc-timeout 2.0]
 ```
+
+**[2026-12-30, M2-06 (recording the current channel, docs/ARCHITECTURE-RECORDING.md
+2.5; built, not yet released): five more verbs in `bin/helper/13-record.py`.**
+`player record start|toggle --socket S --max-seconds N --max-bytes N
+--min-free-bytes N` (the channel's id and name and the folder setting travel
+in `OMARCHY_IPTV_ARGS`, never on argv), `player record stop --socket S
+[--reason keeper_lost]`, `player record ack --socket S --token T`, and the
+internal `player record keep`, the keeper, which only the start verb starts,
+as only the spawn starts `player relay`. `play`, `player start`, `player
+stop`, `player restart`, `player probe` and `status` gain the additive key
+`record` (`null` with no record); `player stop` gains `--asked`, by which the
+service says the user asked; and `player tracks` refuses `--audio` and
+`--sub` with the code `recording` while a recording runs. Every load
+`apply_channel` makes, and every `stop_ladder` but the one that keeps the
+answering player, first says why and stops a live recording (2.5).
 
 **[2026-11-14, D-SINK-102 (the `dsink102` branch, merged into `dev` on 2026-11-16,
 released in 0.20.0): one more verb, internal, `player relay --child=PID`.** It is
@@ -3382,7 +3400,7 @@ The table above is the M2-02 round, not the whole of `MPV_RESERVED`. Later
 rounds added entries on the same reasoning for different sinks:
 `--load-scripts` (D-SINK-4, the MPRIS session bus),
 `--demuxer-cache-unlink-files` (M5-01 ruling D3, a cache file that outlives the
-player) and `--tls-verify` (D-SINK-13, section 4.15). **The TLS entry is the
+player; pinned to `immediate` since J1137, 2026-12-30) and `--tls-verify` (D-SINK-13, section 4.15). **The TLS entry is the
 one that is not sufficient on its own**, and 4.15 is where that is specified:
 reserving a name stops the token that spells it and stops nothing that reaches
 the same setting indirectly, and `--profile` reaches it -- measured. So the
@@ -3548,6 +3566,7 @@ deleted from the file, with FFmpeg's `verifyhost` deleted, and with the
 | `--save-watch-history=no` | appends every path played, credentials and all, to `~/.local/state/mpv/watch_history.jsonl` (measured from mpv.conf) |
 | `--log-file=` | a log naming every URL (a plain mpv.conf `log-file` wrote one; pinned empty, no file at all) |
 | `--stream-record=` | **[2026-12-29, O8, the owner's decision of 2026-12-28]** a file mpv writes every played stream into, at a path the plugin never listed and with no bound; a line in the user's own mpv.conf set it. Pinned empty, refused as a token, cleared over IPC before every load and at the probe and read back as the seventh `unpinned` reading (`read_stream_record`): a player that holds a path is not fed. The plugin's own recording uses `dump-cache`, never this option. Observed by the relay rig's R31: with the pin no file appears; under the helper of 983d8826 the file does (4 of R31's 11 checks red there). Between loads another client of the socket, or a key binding in the user's own input.conf, can still set it until the next load or probe clears it (D-REC-28) |
+| `--demuxer-cache-unlink-files=immediate` | **[2026-12-30, J1137, the lead's call under the owner's standing authority of 2026-11-09, extending the owner's decision O8]** with `--cache-on-disk`, `whendone` or `no` keeps mpv's disk cache file, a copy of the stream, at a path the plugin never listed (`no` past the player's exit), silently while the channel plays as usual; a line in the user's own mpv.conf set it. Pinned to mpv's default, refused as a token, set back over IPC before every load and at the probe where it does not read `immediate`, and read back as the eighth `unpinned` reading (`read_cache_unlink`; mpv answers `no` as false): a player that will not hold it is not fed. mpv reads it when it makes a file's cache, so a runtime set beats the launch pin for the next file (measured), which is why it is held over IPC too. Observed by the relay rig's R32: with the pin no cache file is in the folder while the channel plays or after the player ends; without it (an mpv this rig starts with the same mpv.conf) one is left. A set between loads keeps nothing of the file already playing (observed) and the next load sets it back |
 | `--reset-on-next-file-clr` | `all` restores the PREVIOUS channel's header options at the next load, so a zap sent the first provider's headers to the second provider's host (measured, D-SINK-51) |
 | `--osd-playlist-entry=title` | `filename` makes `${playlist}` (F8, the OSC's playlist buttons) draw the whole loadfile URL (measured) |
 | `--drag-and-drop=no` | **[2026-10-29, D-PLY-46]** mpv's default `auto` loads a URL dropped on the window as a new entry no gate saw; read back as off (mpv answers `no` as the boolean False), and set on adoption. A drop itself was not performed: there is no window here |
