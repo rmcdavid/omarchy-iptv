@@ -3355,7 +3355,7 @@ settings panel and writes a credentialed URL somewhere durable:
 |---|---|
 | `--log-file` | mode 0644 world-readable, level forced to at least `-v -v` which `--msg-level` **cannot** lower, and one failed load writes the full URL seven times plus the whole command line. A permanent, worse version of S-03 |
 | `--dump-stats` | on-disk file including the command line |
-| `--stream-record` | writes the stream itself to disk |
+| `--stream-record` | writes the stream itself to disk **[2026-12-29, O8 (the owner's decision of 2026-12-28, on the lead's recommendation; built in round og): reserved AND pinned now, so a line in the user's own mpv.conf no longer sets it either; see the pin block in 4.12.1. The plugin's own recording uses `dump-cache`, never this option (docs/ARCHITECTURE-RECORDING.md)]** |
 | `--save-position-on-quit`, `--watch-later-dir` | writes a watch-later file whose header line is the stream path |
 | `--osd-msg1`, `--osd-msg2`, `--osd-msg3` | property-expanding: `--osd-msg1=${path}` puts the credentialed URL on screen and into every screenshot |
 | `--term-status-msg`, `--screenshot-template` | property-expanding into a terminal and into file names |
@@ -3547,6 +3547,7 @@ deleted from the file, with FFmpeg's `verifyhost` deleted, and with the
 | `--load-unsafe-playlists=no` | mpv's origin rule for nested entries: with it on, a server's playlist made the player write a file the server named and play a local file (measured, D-SINK-44) |
 | `--save-watch-history=no` | appends every path played, credentials and all, to `~/.local/state/mpv/watch_history.jsonl` (measured from mpv.conf) |
 | `--log-file=` | a log naming every URL (a plain mpv.conf `log-file` wrote one; pinned empty, no file at all) |
+| `--stream-record=` | **[2026-12-29, O8, the owner's decision of 2026-12-28]** a file mpv writes every played stream into, at a path the plugin never listed and with no bound; a line in the user's own mpv.conf set it. Pinned empty, refused as a token, cleared over IPC before every load and at the probe and read back as the seventh `unpinned` reading (`read_stream_record`): a player that holds a path is not fed. The plugin's own recording uses `dump-cache`, never this option. Observed by the relay rig's R31: with the pin no file appears; under the helper of 983d8826 the file does (4 of R31's 11 checks red there). Between loads another client of the socket can still set it until the next load or probe clears it (D-REC-28) |
 | `--reset-on-next-file-clr` | `all` restores the PREVIOUS channel's header options at the next load, so a zap sent the first provider's headers to the second provider's host (measured, D-SINK-51) |
 | `--osd-playlist-entry=title` | `filename` makes `${playlist}` (F8, the OSC's playlist buttons) draw the whole loadfile URL (measured) |
 | `--drag-and-drop=no` | **[2026-10-29, D-PLY-46]** mpv's default `auto` loads a URL dropped on the window as a new entry no gate saw; read back as off (mpv answers `no` as the boolean False), and set on adoption. A drop itself was not performed: there is no window here |

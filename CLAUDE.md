@@ -998,7 +998,19 @@ requests and raise the batch.
      pin block now sets on the command line every option the pinned layers
      depend on (`--load-auto-profiles=no` and the operation mode among
      them; a reserved option that is not pinned still applies from the
-     user's own mpv.conf, by the owner's decision), and an adopted older
+     user's own mpv.conf, by the owner's decision)
+     **[2026-12-29, O8 (the owner's decision of 2026-12-28, on the lead's
+     recommendation; built in round og, merged on the branch reci): except
+     `stream-record`, which is now pinned: `--stream-record=` (empty)
+     stands in the pin block after `--log-file=`, stays refused as a
+     token, and the helper clears the property and reads it back before
+     every load and at the probe (the seventh reading of `unpinned`), so
+     a player that holds a path is not fed and a pre-pin player whose
+     per-file profile names it is stopped. The cost, told to the owner: a
+     user's own `stream-record` line no longer applies in the plugin's
+     player. Observed at the sink by the relay rig's R31. Between loads
+     another client of the socket can still set it until the next load
+     or probe clears it (D-REC-28, open).]**, and an adopted older
      player whose per-file profile touches any
      pinned option is stopped rather than fed. A bare `--` would make
      everything after it a filename, which would defeat a trailing token, but

@@ -478,6 +478,7 @@ x).
 | `r` / `R` | Refresh playlist and EPG now. Footer shows `Refreshing...` then the result; a desktop notification reports the outcome (6.4). |
 | `/` | Enter search mode (query preserved). |
 | `Ctrl+G` | Flip between the channel list and the **channel wall** (2.4b). A MODIFIED key by necessity, for the same reason `Ctrl+S` is: it is handled in `handleSharedKey`, which serves search mode too, and the guide OPENS in search mode where every bare printable character is query text. A bare letter would be unreachable on the screen the user starts on. The cursor is shared, so the place survives the flip. **The view persists for the life of the shell session, not per open**: `keepLoaded: true` means the guide item is never destroyed between summons, and `open()` does not reset `wallView`. That is deliberate as of 2026-09-25 -- a view the user chose should be there when they come back, and resetting it every open would make the key feel broken -- but it was DOCUMENTED as the opposite first, and a preflight caught the shipped CHANGELOG saying so. It is not written to disk: a fresh shell starts in the list, so an existing user sees no change until they press the key. |
+| `Ctrl+R` | **[2026-12-29, M2-06, round og]** Record this channel, or stop the recording (the record key). Handled in `handleSharedKey` beside `Ctrl+G`, so it works in the list, the search and on the wall; it does nothing in the Tracks picker, the programme detail, the Keys panel, a confirm dialog or Sources, and in the Sources form `Ctrl+R` stays the form's reveal key. The guide shows the service's one passing line (`recordSaid`, through the one transient): a second line replaces the first, and with the guide closed it shows nothing (J1133); a `busy` answer says nothing in the guide (J1134). A channel number being typed is committed first, as for `Ctrl+G` (D-REC-33, open). docs/ARCHITECTURE-RECORDING.md section 6 |
 | `Tab` / `Shift+Tab` | Enter search mode (same as `/`; PanelKeyCatcher emits `tabRequested`). |
 | `Esc` | If a committed query is active: clear it and stay in list mode. Otherwise close the guide. |
 | `0`-`9` | Reserved for channel numbers (M2). Ignored in M1. |
@@ -495,6 +496,7 @@ x).
 | `PgDn` / `PgUp` / `Home` / `End` | Same as list mode (there is no caret, so these are free). |
 | `Enter` | Play the cursor row (result 0 by default), close the guide, focus mpv. |
 | `Ctrl+G` | Flip between the list and the wall, exactly as in list mode (3.1). Listed in BOTH tables on purpose: a key that exists in only one of them is the bug, and this is the table for the screen the guide actually opens on. |
+| `Ctrl+R` | Record this channel, or stop the recording, exactly as in list mode (3.1). Listed in both tables for `Ctrl+G`'s reason. |
 | `Tab` / `Shift+Tab` | Commit the query and switch to list mode; the filtered list stays. |
 | `Esc` | If the query is non-empty: clear it (stay in search mode). If empty: close the guide. Identical to the clipboard. |
 
@@ -912,6 +914,21 @@ tick"; that tick is 30 s); while playing it holds on a healthy stream, so
 nothing re-renders, and on a stream that stalls it grows by the stall and
 is shown unchanged (F-RWD-10, accepted: a number that hid a stall would be
 the silent failure this feature exists to prevent).
+
+**Recording (M2-06).** [2026-12-29, round og] While a recording is live
+(recording, waiting or no data) the leading glyph is the record glyph
+U+F044A, at the head of the chain: above paused and behind live, which it
+replaces while it lasts (`Model.barGlyph`). The record is read off the
+service whatever `playing` reads (D-REC-34, open), so with `playing` false
+the glyph is drawn at the idle alpha. The tooltip gains one line,
+`Recording: 12 min, 840 MiB, in <folder as shown>` (`Recording (waiting):
+...`, `Recording (no data): ...`). The accessible name gains `, recording`
+before the build's words and never the folder. The wheel zaps nothing
+while a recording is live and forgets a partial notch (D-REC-35, open). A
+right click still stops the player, as `stop(true)`, the user's own stop,
+which ends a recording with no card. OBSERVED on the accessibility bus in
+a nested cage by the probe's L2-BAR-09 to -12; the folder is on no node.
+docs/ARCHITECTURE-RECORDING.md section 6.
 
 ```
 playing at live      [ U+F0567  7 BBC One ]

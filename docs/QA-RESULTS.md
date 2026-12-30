@@ -58007,3 +58007,58 @@ told by neither card nor line 3 and 4, every one an ending only a lost reply car
 
 Findings of this round: D-REC-25 (P3) fixed on dev by J1125; D-REC-26 (P4) accepted by
 J1127; D-REC-20 open, its fix chosen by J1126.
+### Round og: the stream-record pin, the guide and the bar (2026-12-29 and 2026-12-30)
+
+The lead's calls J1131 to J1134. Two worktrees cut from dev 983d8826, merged into reci
+(95086d84 brings reco8, 292f298b brings recg; no conflict). The crash journal read 7 before
+and after every run below.
+
+**O8, the stream-record pin (reco8 d06ea901).** `--stream-record=` after `--log-file=` in
+both mirrors' pin blocks, still refused as a token; `read_stream_record` is the seventh
+reading of `unpinned`, and `secure_player` clears the property where it does not read empty.
+Seven unit rows in tests/test_mpv.py (StreamRecordPinTest) and the per-file profile loop,
+eight rows driven against one-decision mutants: the helper's pin block without the token 2
+red; `read_stream_record` always 0, 4; `secure_player` never clearing, 2; writing even when
+it reads empty, 1; the token no longer reserved, 1; the model's pin block without it, 17 of
+4,882 node checks (and the two D-REL-16 checks an archive copy always fails); 8 of 8 green
+after each restore. The relay rig's R31 (an mpv.conf `stream-record` line and a runtime set,
+at a scratch socket in the rig's namespace) read 7 passed and 4 failed under the helper of
+983d8826 -- it reads a path, the file exists, the play leaves it set, the file grows 262,144
+-> 524,288 bytes -- and 11 passed, 0 failed on the tree. The relay rig whole on d06ea901: 329
+passed, 0 failed (the rig's own count 328; 34 mpv and 34 relay processes). The mpv option
+guard: 936 options classified, allowed 856, reserved 40, pinned 27, warned 5, base 8. Findings:
+D-REC-28.
+
+**Lane G, the guide and the bar (recg 98e8e435).** Guide.qml: Ctrl+R through
+`handleKeyHostKey` and `handleSharedKey`, `onRecordSaid`, the state line's record, the tracks
+refusal, `stop(true)`; BarWidget.qml: the record glyph, the tooltip line, `, recording` in the
+name, the inert wheel, `stop(true)`. 13 node rows: the guide's 8 read 7 red on 983d8826's
+Guide.qml (the eighth, "records nothing in other modes", green there as it should be) and
+each of 12 mutants turned at least one red; the bar's 5 read 5 red on 983d8826's BarWidget.qml
+and each of 8 mutants turned one red. Node 4,895 checks, 0 failures.
+
+- K1, 2026-12-29 23:27:38 to 23:39:20: `scripts/dev-harness/key-scenario.sh live` on
+  `private-bus.sh`'s bus in its own nested headless cage, `OMARCHY_IPTV_HARNESS_SOFTWARE_GPU=1`,
+  recg d3165305: **158 passed, 0 failed**, exit 0 (157 lettered checks and the floor line),
+  701.7 s; the RECORD segment B52 to B60 nine of nine (B52 to B54 `taken:true verb:toggle
+  said:+1` in search, list and wall; B55 to B59 `taken:false`; B60 the Sources form keeps
+  Ctrl+R). 0 `Binding loop`, TypeError or ReferenceError lines in the logs.
+- A1, 23:39:51 to 23:42:26: `scripts/a11y-probe.sh` as the child of a nested headless cage on
+  `private-bus.sh`'s bus, recg d3165305: 522 checks, 3 failures (L2-CEIL-rvhelp 159 over 155,
+  L2-CEIL-wallhelp 152 over 148, L2-PANEL-05), 490 distinct ids, off baseline, exit 1.
+- A2, 23:44:16 to 23:46:51: the same with the Keys panel's and rectracks' sizes measured
+  (98e8e435): 524 checks, 1 failure (L2-PANEL-05), 492 distinct ids, off baseline, exit 1. The
+  bar's L2-BAR-09 to -12 pass in the scenes recording, recwaiting and recnodata (heard "IPTV,
+  playing channel 101, BBC One HD, recording"; glyph U+F044A; the folder on no node); the bar
+  scenes are 3 nodes; rectracks 24, rvtracks' own size. L2-PANEL-05 is red because the Tracks
+  panel's line is on no node (D-REC-29); BASELINE is unchanged.
+- The QML spec: 124 passed, 0 failed (under gdb, offscreen).
+
+Findings of lane G: D-REC-29 (P3), D-REC-30 to D-REC-37 (P4; D-REC-31 fixed in 98e8e435).
+
+**The merged head (reci 292f298b; the merge agent, 2026-12-30).** `node tests/Model.test.js`
+4,895 checks, 0 failures. 48 Python modules (the player's, the relay's, the stub's, the
+helper's, the stream gate's, the release's, `test_record*`, the a11y and bar modules, and the
+eight that read scripts by shape), one discover each: 48 of 48 OK, 1,711 tests. The stub's
+`--self-test` OK. The QML spec 124 passed, 0 failed, 0 skipped (under gdb, offscreen; gdb's
+batch `kill` makes the wrapper's status 1, the inferior exited normally).
