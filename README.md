@@ -478,7 +478,7 @@ One place they can escape that, worth knowing, and one that used to:
 | `epgUrl` | string | `""` | **Not a setting any more**, on the same terms as `playlistUrl`: read once, at the first start on this version, and attached to the source that becomes active then (removed, with a `Bar setting removed` notification, when there is none); ignored and removed after that. A source's guide-data URL is set in the add or edit form on the Sources screen (`a`, `e`), and cleared there |
 | `sourceKey` | string | `""` | written by the plugin, not by you: the short code naming the active source, the one that names its cache directory under `~/.cache/omarchy-iptv/sources/`. The plugin's own `state.json` is the authority; this is a mirror it falls back to only when that file names no source, and a code that names none of your sources is ignored. It is not among the plugin's declared settings, so `omarchy bar set` shows no help for it, though it writes it like any other key |
 | `refreshMinutes` | integer 15-1440 | `360` | playlist and EPG refresh interval (providers rate-limit playlist downloads; keep it high) |
-| `mpvArgs` | string | `""` | extra mpv options, space-separated `--key=value` tokens, e.g. `--profile=low-latency --hwdec=no`. Every option the installed mpv offers has been classified, and the ones that would write your stream address or the stream somewhere durable, draw the address on screen, run commands or load a script, load a playlist of their own, or send your provider's headers to a second address are refused. `--script-opts` is the exception, kept for the built-in scripts' settings: it is warned about when it names yt-dlp, and a token that sets one of the on-screen controller's click or wheel commands (a `*_command`, `*_mbtn_*` or `*_wheel_*` key) or contains `${` is refused, because a command can draw your stream address or start a program and `${...}` puts a value such as the address into text on screen; every other key is kept. So is `--load-scripts`: the player loads none of your mpv scripts, because one of them publishes your playlist URL on the desktop message bus; mpv's own built-in on-screen controller stays, and its select menu is turned off, because one of its keys hands your stream address to a second program on a command line other accounts can read; so is its console, because it shows the player's recent error messages, and those can carry your whole stream address; and so are its statistics (`i`, `I`, and the controller's title click), because their file line shows the stream's file name, which for some addresses is the whole address with its password. The plugin also sets a few options itself AFTER yours, so neither a token nor your own mpv config can switch them back: the script list, startup commands, mpv's conditional auto-profiles, the select menu, watch history, the log file, the resume folder, unsafe nested playlist entries, the `Ctrl+V` key and drag-and-drop (neither adds an address to the player any more), the on-screen controller's title middle-click (it showed your whole stream address), the console, opening the next playlist entry early (it went out with your provider's headers), the statistics, the list of network protocols the media library may open beneath a stream and the list of stream formats it may read, and the certificate checks below; `--drag-and-drop`, `--prefetch-playlist`, `--load-console`, `--load-stats-overlay`, and a `--demuxer-lavf-o` protocol or format list or `seg_format_options` (settings for each HLS segment, which can carry those lists past this check) are refused for that reason. Your mpv config is still read for everything else. `--demuxer-cache-unlink-files` is refused too, because with it turned off a copy of the stream can outlive the player at a path nobody listed, and `--cache-on-disk` is accepted with a warning in the guide's footer, because it writes the stream to your disk for as long as a channel plays. `--http-proxy` is refused, and so is a `--demuxer-lavf-o` token that names `http_proxy` in any mix of capital and small letters (up to and including 0.19.1 both were accepted with a warning, and up to and including 0.21.0 a capitalised `HTTP_PROXY` was accepted: with mpv 0.41 that is expected to have sent an HLS channel's playlists and segments around the relay, read in the code and not measured, while 0.21.0 with mpv 0.42 was measured not to; a capitalised key is now removed from your own mpv config's settings before every channel too): the player always goes through the plugin's own relay (see Limits), so set `http_proxy` (and `no_proxy`) in the environment the shell runs in instead, and the relay sends the player's traffic through that proxy; an `http-proxy` line in your own mpv config no longer applies to this player. `--rtsp-transport=udp` (or `udp_multicast` or `lavf`) is accepted with a warning that it opens ports on this computer that anyone can send to, because an `rtsp` channel then receives its stream on ports the player opens, and so is a `--demuxer-lavf-o` token that sets `rtsp_transport` to anything but `tcp`, `http` or `https`, or spells its name in capitals (the media library then ignores the player's own TCP setting) (an `rtsp` channel from a playlist on the internet is played over TCP whatever either says). None of your tokens is on a command line: the player reads them from a private file it is given once (below). The one lever on how far back you can rewind is `--demuxer-max-back-bytes`, which is deliberately not refused: it costs RAM, about 35 to 80 MiB per minute of history at the bitrates this was measured on (4.7 to 10 Mbps), so thirty minutes is 1 to 2.4 GiB per player, and the plugin does not set it for you. `--tls-verify` is refused as well, because the player must check your provider's certificate, and so is a `--demuxer-lavf-o` token that names a TLS setting or a setting that makes the player listen, or names `libcurl` (FFmpeg 9.1's `prefer_libcurl`, which hands the stream's connections to a second web client that follows redirects inside itself, and which the media library reads in any mix of capital and small letters, so every spelling is refused; up to and including 0.21.0 it was accepted; the setting is removed from your own mpv config's settings before every channel too), or names `method` (the web requests' method, which another program talking to the player could use to rewrite the player's requests) or `drefs` or `absolute_path` (a video file's references to other files, which the media library opens itself, outside the relay, and with `use_absolute_path` on any host the file names); up to and including 0.21.0 those three were accepted, and they too are removed from your own mpv config's settings before every channel; and so is one that names `rtp_flags` (a setting of the reader the media library opens an `rtp://` channel with on mpv 0.42; written as a number it reaches switches that are not that reader's own, and no channel needs it; up to and including 0.21.0 it was accepted, and it too is removed from your own mpv config's settings before every channel) (one without, such as `live_start_index=-1`, is kept); a provider whose certificate is self-signed or signed by a private CA is served by `--tls-ca-file=/path/to/ca.pem`, which is accepted -- see below. The player accepts a software renderer by default (`--gpu-sw=yes` is among its own options, so it comes up on a compositor with no hardware GL or Vulkan to give it, where mpv 0.41.0 otherwise aborts: measured on a software-only compositor, and a virtual machine, not tried, is expected to behave the same); `--gpu-sw=no` turns that off, since your tokens come after the plugin's |
+| `mpvArgs` | string | `""` | extra mpv options, space-separated `--key=value` tokens, e.g. `--profile=low-latency --hwdec=no`. Every option the installed mpv offers has been classified, and the ones that would write your stream address or the stream somewhere durable, draw the address on screen, run commands or load a script, load a playlist of their own, or send your provider's headers to a second address are refused. `--script-opts` is the exception, kept for the built-in scripts' settings: it is warned about when it names yt-dlp, and a token that sets one of the on-screen controller's click or wheel commands (a `*_command`, `*_mbtn_*` or `*_wheel_*` key) or contains `${` is refused, because a command can draw your stream address or start a program and `${...}` puts a value such as the address into text on screen; every other key is kept. So is `--load-scripts`: the player loads none of your mpv scripts, because one of them publishes your playlist URL on the desktop message bus; mpv's own built-in on-screen controller stays, and its select menu is turned off, because one of its keys hands your stream address to a second program on a command line other accounts can read; so is its console, because it shows the player's recent error messages, and those can carry your whole stream address; and so are its statistics (`i`, `I`, and the controller's title click), because their file line shows the stream's file name, which for some addresses is the whole address with its password. The plugin also sets a few options itself AFTER yours, so neither a token nor your own mpv config can switch them back: the script list, startup commands, mpv's conditional auto-profiles, the select menu, watch history, the log file, the file mpv records a stream to (`stream-record`), whether mpv's disk cache file is deleted as it is made (`demuxer-cache-unlink-files`), the resume folder, unsafe nested playlist entries, the `Ctrl+V` key and drag-and-drop (neither adds an address to the player any more), the on-screen controller's title middle-click (it showed your whole stream address), the console, opening the next playlist entry early (it went out with your provider's headers), the statistics, the list of network protocols the media library may open beneath a stream and the list of stream formats it may read, and the certificate checks below; `--drag-and-drop`, `--prefetch-playlist`, `--load-console`, `--load-stats-overlay`, and a `--demuxer-lavf-o` protocol or format list or `seg_format_options` (settings for each HLS segment, which can carry those lists past this check) are refused for that reason. Your mpv config is still read for everything else. A `stream-record` line in your own mpv config no longer applies to this player (since the release that brings recording): everything the plugin's player saves is a recording the plugin made, in its own folder and within its limits; use recording instead. `--demuxer-cache-unlink-files` is refused too, and a line of your own mpv config that sets it no longer applies to this player (since the release that brings recording): with it turned off a copy of the stream can outlive the player at a path nobody listed, so if you kept mpv's disk cache files that way, use recording instead; `--cache-on-disk` is accepted with a warning in the guide's footer, because it writes the stream to your disk for as long as a channel plays. `--http-proxy` is refused, and so is a `--demuxer-lavf-o` token that names `http_proxy` in any mix of capital and small letters (up to and including 0.19.1 both were accepted with a warning, and up to and including 0.21.0 a capitalised `HTTP_PROXY` was accepted: with mpv 0.41 that is expected to have sent an HLS channel's playlists and segments around the relay, read in the code and not measured, while 0.21.0 with mpv 0.42 was measured not to; a capitalised key is now removed from your own mpv config's settings before every channel too): the player always goes through the plugin's own relay (see Limits), so set `http_proxy` (and `no_proxy`) in the environment the shell runs in instead, and the relay sends the player's traffic through that proxy; an `http-proxy` line in your own mpv config no longer applies to this player. `--rtsp-transport=udp` (or `udp_multicast` or `lavf`) is accepted with a warning that it opens ports on this computer that anyone can send to, because an `rtsp` channel then receives its stream on ports the player opens, and so is a `--demuxer-lavf-o` token that sets `rtsp_transport` to anything but `tcp`, `http` or `https`, or spells its name in capitals (the media library then ignores the player's own TCP setting) (an `rtsp` channel from a playlist on the internet is played over TCP whatever either says). None of your tokens is on a command line: the player reads them from a private file it is given once (below). The one lever on how far back you can rewind is `--demuxer-max-back-bytes`, which is deliberately not refused: it costs RAM, about 35 to 80 MiB per minute of history at the bitrates this was measured on (4.7 to 10 Mbps), so thirty minutes is 1 to 2.4 GiB per player, and the plugin does not set it for you. `--tls-verify` is refused as well, because the player must check your provider's certificate, and so is a `--demuxer-lavf-o` token that names a TLS setting or a setting that makes the player listen, or names `libcurl` (FFmpeg 9.1's `prefer_libcurl`, which hands the stream's connections to a second web client that follows redirects inside itself, and which the media library reads in any mix of capital and small letters, so every spelling is refused; up to and including 0.21.0 it was accepted; the setting is removed from your own mpv config's settings before every channel too), or names `method` (the web requests' method, which another program talking to the player could use to rewrite the player's requests) or `drefs` or `absolute_path` (a video file's references to other files, which the media library opens itself, outside the relay, and with `use_absolute_path` on any host the file names); up to and including 0.21.0 those three were accepted, and they too are removed from your own mpv config's settings before every channel; and so is one that names `rtp_flags` (a setting of the reader the media library opens an `rtp://` channel with on mpv 0.42; written as a number it reaches switches that are not that reader's own, and no channel needs it; up to and including 0.21.0 it was accepted, and it too is removed from your own mpv config's settings before every channel) (one without, such as `live_start_index=-1`, is kept); a provider whose certificate is self-signed or signed by a private CA is served by `--tls-ca-file=/path/to/ca.pem`, which is accepted -- see below. The player accepts a software renderer by default (`--gpu-sw=yes` is among its own options, so it comes up on a compositor with no hardware GL or Vulkan to give it, where mpv 0.41.0 otherwise aborts: measured on a software-only compositor, and a virtual machine, not tried, is expected to behave the same); `--gpu-sw=no` turns that off, since your tokens come after the plugin's |
 | `showChannelName` | boolean | `true` | show the channel name next to the TV glyph on horizontal bars |
 | `barLabelMaxWidth` | integer 60-600 | `180` | width (px) at which the bar label is cut with an ellipsis |
 | `maxRecents` | integer 1-50 | `10` | size of the Recent list |
@@ -489,6 +489,9 @@ One place they can escape that, worth knowing, and one that used to:
 | `pipCorner` | string | `top-right` | which corner the picture-in-picture box sits in: `top-right`, `top-left`, `bottom-right`, `bottom-left` |
 | `pipSizePercent` | integer 15-60 | `30` | width of the box as a percentage of the monitor (a proportion, so it is right on a laptop and on a large screen) |
 | `pipMargin` | integer 0-200 | `16` | gap between the box and the screen edge, in pixels |
+| `recordDir` | string | `""` | the base folder for recordings, which go in its `omarchy-iptv` folder; empty means `~/Videos`. A leading `~/` is your home. It must already exist (only `~/Videos` is created for you) and be on a local disk; see Recording |
+| `recordMaxMinutes` | integer 1-1440 | `240` | the longest a recording runs, in minutes; it then stops, keeps its file and says so |
+| `recordMaxGiB` | integer 1-1024 | `20` | the largest a recording grows, in GiB (1,024 MiB); it then stops, keeps its file and says so |
 
 **Channel logos are off by default, and turning them on tells you the cost first.** Logos are hosted by third parties named in your playlist, not by this plugin, so showing them means fetching pictures from whoever the playlist author pointed at. On the list this was measured against that was 63 different hosts, one of them covering two thirds of the channels. Nothing is contacted until you say so: press `g` on the Sources screen and the guide tells you how many hosts it would contact and which one gets the most, counted from your own cached playlist without making a single request. The count is shown before `Turn on` does anything, and while the source you are using has no channel list to count yet, or the count cannot be made, logos stay off. While the plugin is still starting, or still moving an older version's cache into place, the dialog closes with a line saying it is not ready yet, and logos stay off then too. With no source in use at all, the dialog says that no channel in this playlist offers a logo, and `Turn on` there turns the setting on all the same: the logos of the first list a later source brings are then fetched with no count shown. And the dialog belongs to the `g` key alone: setting `showLogos` yourself, with `omarchy bar set io.github.rmcdavid.iptv showLogos true`, turns logos on with no count and no dialog. The dialog counts only the hosts a logo would be fetched from: a logo address the fetch would refuse is counted as one that cannot be used, and the dialog names no user name or password the address marks as one (an address whose user name holds a dot and whose password begins with digits and an unencoded `/`, such as `https://user.name:2024/rest@cdn.test/a.png`, reads as a host and a port, and that host is named, because the fetch would contact it). Turning it back off is one keypress and no dialog, and it stops a fetch already in progress -- but the pictures it already downloaded stay on disk, because a cache you might want again in a minute should not be thrown away by a toggle. The logos of a source you are not using are not kept forever: when the shell starts, and again every time you switch source, the logo folders of all saved sources other than the active one and the two you most recently had logos on for are deleted, and those two are deleted once a day has passed since a fetch last ran for them (a fetch marks its folder when it starts and when it ends, so one the shell stopped early still counts; a folder a running fetch holds is left for the next time). Switching back to a source whose folder was deleted fetches its logos again, which contacts its logo hosts again. When you do want the space back, `python3 ~/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv cache logos-clear --key <key>` deletes one source's logos and nothing else: its channel list, its guide data and the source itself are untouched. `ls ~/.cache/omarchy-iptv/sources/` names the keys. Logos are `https` only, fetched once and cached under `~/.cache/omarchy-iptv/`, never re-fetched while the file is there, and a logo request carries none of your playlist's credentials, headers or query string -- a redirect to a non-`https` host is refused rather than followed. Each logo file is capped at 256 KiB: the download stops there, and the body of a redirect on the way is never read at all. A logo has 30 seconds in all, from the lookup of its host's name to its last byte, redirects included, and one fetch starts no new download after an hour; what it leaves is fetched the next time, because a logo already on disk is never fetched again. The cap bounds the download and nothing about what drawing the picture costs: an image decoder works from the size the file's header declares, the bytes do not have to honour it, and a logo of a few hundred bytes can claim to be 20,000 pixels square and cost the shell hundreds of megabytes to draw (a marketplace reviewer reported that against 0.13.3; the measurements are on the `dev` branch at https://github.com/rmcdavid/omarchy-iptv/tree/dev). So a logo is also refused when its header declares a side over 4096 pixels or more than 4,194,304 pixels in all, and a header that cannot be read is refused too. For a GIF the size that counts is the whole area its frames reach, because the decoder places each frame at the position the file gives it: a one-pixel frame placed thousands of pixels from the corner counts as that whole area, and a GIF that declares an empty picture area or an empty frame is refused (a marketplace reviewer reported that against 0.14.1). Those two numbers are not arbitrary: at the bound, the costliest JPEG layout allowed holds about 24 MiB of decoder coefficients, which is the order of memory a logo could already cost before any of this, and a 1920x1080 provider banner passes with room to spare. A PNG can also carry text, colour profiles and other data beside its picture, some of it compressed, and the decoder expands that whatever the file's size suggests (a marketplace reviewer reported that against 0.13.6). So a PNG logo is stored with only what drawing it needs -- its image data and its small colour and transparency settings, copied unchanged, so the picture is the same -- and the rest is dropped; a PNG whose structure cannot be read from start to end is not stored at all. JPEG, GIF and WEBP logos carry nothing the decoder expands beside their pictures and are stored as they arrive, except that a progressive JPEG built from far more passes than any image encoder writes is refused, because the decoder spends time on every pass on the thread every picture in the shell waits behind (since 0.16.0). Logos cached by an earlier version were never checked this way, so each one is checked on the next fetch and removed when it fails the same check a new download gets: its header declares a size over the bound, its header cannot be read, its bytes are not one of the four image types the plugin accepts (JPEG, PNG, GIF, WEBP), it is a JPEG with too many passes, it is a PNG whose structure cannot be read or that is larger than the 256 KiB cap, or it is larger than the cap with its header past the first 128 KiB the check reads (a file no download of the plugin's own could have left there). A cached PNG that passes is rewritten in place with only what drawing it needs, under the same name. You may see a logo disappear, and it comes back only if the provider's file passes when it is fetched again. The check is a read of each cached file in the helper process (its header, and the whole file for a PNG), never a decode, and it covers every cached file for a logo named in the current playlist on every fetch (a file whose address has left the playlist is neither checked nor announced, so it is never drawn; `cache logos-clear` removes it). One source keeps at most 5,000 logo files, so at most about 1.3 GB at the 256 KiB cap: a fetch counts what is already there, and at that ceiling it first deletes the logo files no channel of your current playlist names any more (they are fetched again if a channel names them later). If the folder is still full it stops and fetches the rest only after `cache logos-clear` makes room. Only one fetch runs for a source at a time; a second one started meanwhile (from a terminal, say, or by a shell that restarted while the first was still running) downloads nothing and changes nothing on disk, but it does report the logos already there that pass the check, so a restarted shell draws them rather than blank rows until the first fetch ends. A logo address that failed -- a timeout, a refusal, an error from its host -- is not tried again for a day: the plugin keeps a small note beside each source's logo folder (the address's hash and the reason, never the address) so a dead host costs one try a day rather than one per fetch, and the live logos behind a run of dead addresses are reached by the next fetch instead of waiting behind them every time; `cache logos-clear` removes the note with the folder, so after it every address is tried again. A fetch that stopped at the ceiling or at its one-hour limit, or that found another fetch running, writes one line in the shell's journal saying so and how many logos it left, with no address in it. A folder an earlier version filled past 5,000 is not added to. The ceiling is per source, and every source you keep in the Sources list has its own; together the folders hold, at any moment, at most three of them -- the active source's and the two you most recently had logos on for, about 3.9 GB at the ceiling -- because the shell deletes the rest when it starts and whenever you switch source (above). A channel with no logo gets empty space rather than a placeholder box, and the column is not drawn at all on a list that has none. The same helper's `logos` subcommand prints that survey from the command line and makes no request. Names, groups, guide titles and every other string the plugin itself draws from a playlist or a guide feed are drawn as plain text (the strings it hands to the shell are drawn by the shell as plain text too, except the body of a notification, which the shell's card draws as styled text: on Omarchy 4.0 behind its own image-tag stripper, on 4.5.0 keeping only a few text styles and links. The plugin escapes that body, and since 0.18.0 it also puts an invisible joining mark after every `&` and `<` in it, because 4.5.0's card decodes entities before it reads tags. So markup in a channel name shows as the characters it is written with on both, and the mark is in the text the card keeps in its history and in anything you copy from it), so a playlist cannot route around that switch by hiding a picture tag inside a channel name. One caption on the channel wall did let it through: a marketplace reviewer reported that against 0.9.2, and 0.9.3 closes it.
 
@@ -522,8 +525,9 @@ that sets the media library's own `rtsp_transport` to anything but `tcp`,
 `http` or `https`, in whatever spelling (`udp`, `1`, `+udp`, `-tcp`...), because
 it does the same. And the classification covers what you type here, not everything
 your own mpv config may say: an option the plugin does not set itself, such
-as a recording or an on-screen message you configured there, still applies
-in this player, because it is your configuration.
+as an on-screen message you configured there, still applies in this player,
+because it is your configuration. (A `stream-record` recording you configured
+there no longer does; see Recording.)
 
 **Omarchy 4.5.0 adds an mpv config of its own**, `/etc/mpv/mpv.conf`, which
 every mpv on the computer reads. It holds one setting, `hwdec=auto-safe`:
@@ -685,6 +689,7 @@ Guide keys (the full map is section 3 of the UX spec on the `dev` branch):
 | search | Tab or Shift+Tab | switch to list mode (query stays) |
 | list | j / k | move the cursor. On the channel wall: move a whole row of tiles |
 | list | h / l | change group. On the channel wall there is no group column, and they move the cursor one tile |
+| both | Ctrl+R | record the channel that is playing, or stop the recording; also on the channel wall. See Recording |
 | both | Ctrl+G | switch between the channel list and the channel wall: a grid of tiles showing each channel's name, and its logo if channel logos are on. Works either way -- logos are off by default and the wall does not need them |
 | list | Enter | play, close, focus the player |
 | list | Space | play and keep the guide open (zap while watching) |
@@ -720,7 +725,7 @@ working. Pressing `r` before a playlist is configured just says
 
 Bar widget: left click opens or closes the guide, right click stops
 playback, the scroll wheel zaps through the list the channel was started
-from, middle click refreshes. Hover for the full channel name.
+from (not while a recording runs), middle click refreshes. Hover for the full channel name.
 
 Shell IPC verbs, usable from any keybinding or script:
 
@@ -733,6 +738,7 @@ omarchy-shell io.github.rmcdavid.iptv previous            # zap back
 omarchy-shell io.github.rmcdavid.iptv channel 101         # tune straight to channel 101
 omarchy-shell io.github.rmcdavid.iptv pip toggle          # picture in picture on / off
 omarchy-shell io.github.rmcdavid.iptv pause               # pause / resume live TV
+omarchy-shell io.github.rmcdavid.iptv record toggle       # start or stop recording this channel; JSON reply. `record start` and `record stop` do one each
 omarchy-shell io.github.rmcdavid.iptv back 30             # rewind 30 s; JSON reply. The argument is required by the shell's IPC: `back ""` is the 10 s step, a bare `back` is refused before it reaches the plugin
 omarchy-shell io.github.rmcdavid.iptv forward 30          # forward 30 s (default 10); JSON reply
 omarchy-shell io.github.rmcdavid.iptv live                # back to live; JSON reply
@@ -824,6 +830,131 @@ Known limits:
 - If you have pasted the optional float rule from `contrib/windows.lua`, see
   the caveat in that file: whether a static size rule re-applies underneath
   PiP has not been measured.
+
+## Recording
+
+Press `Ctrl+R` in the guide -- in the list, in search or on the channel
+wall -- to record the channel that is playing, and `Ctrl+R` again to stop.
+One key does both: whether a press starts or stops is decided by the
+recording as it is at that moment, not by what the guide last showed, and a
+press while the last recording is still being finished starts the next one.
+From outside the guide, `omarchy-shell io.github.rmcdavid.iptv record toggle`
+does the same, and `record start` and `record stop` do one each. The word is
+required, as it is for `pip toggle`. Each answers at once in JSON (`"state": "applying"`, or `"error": "busy"` while an earlier record command is still
+running), and `status` then carries `"recording"` -- the seconds and bytes so
+far, and whether it is waiting or has no data -- while one runs, `null`
+otherwise. `contrib/bindings.lua` carries a commented example on
+`SUPER + ALT + R`.
+
+One recording at a time, of the channel that plays, started and stopped by
+you. While it starts the guide says `Starting recording` and then passes the
+line `Recording to ...` with the folder, and the player shows `Recording` on
+the picture for three seconds. While it runs the guide's state line shows the
+time and the size ahead of the channel name (Recording 12:05, 840 MiB), the
+bar's leading glyph is the record glyph, its tooltip gains a line with the
+minutes, the size and the folder, and its accessible name gains
+"recording". The bar's scroll wheel changes no channel while a recording
+runs, so a slip of the wheel cannot end it. Sizes are counted in powers of
+1,024 and said MiB and GiB.
+
+**Where the file goes.** Into `~/Videos/omarchy-iptv/`, named for the moment
+it started and the channel, such as
+`~/Videos/omarchy-iptv/IPTV 2026-12-26 21.05.33 BBC One HD.ts`: MPEG-TS,
+readable by your account alone (the file 0600, the folder 0700), and made
+before the player is told its name. The channel part keeps only letters,
+digits, spaces, `-` and `+`, at most 80 bytes of them, and is left out when
+the name holds anything the plugin withholds elsewhere (an address, a login);
+a name already taken gets ` (2)`, up to ` (9)`. The
+`recordDir` setting moves the base folder (recordings go in its
+`omarchy-iptv` folder); `~/Videos` is created if it is missing, a folder you
+name must already exist. The folder must be on a local disk (ext4, ext3,
+ext2, btrfs, xfs, f2fs, zfs or bcachefs), owned by you or root all the way
+down and writable by nobody else, and not inside the plugin's own folders:
+a network share, a FUSE mount, a memory-backed folder and a FAT, exFAT or
+NTFS disk are refused, because a disk that stops answering would hold the
+whole player, picture included, a memory-backed folder is RAM, and the last
+three cannot keep a file private. So a media server
+that runs as its own account cannot read the folder. A refusal never
+repeats the path you typed. `python3 ~/.config/omarchy/plugins/io.github.rmcdavid.iptv/bin/omarchy-iptv recordings dir` says which folder is used, or which rule it fails, and `recordings list`
+lists the plugin's recordings in it, newest first, 500 at most. A change of
+`recordDir` applies from the next recording; no file is ever moved.
+
+**The limits.** A recording ends at 4 hours or 20 GiB, whichever comes
+first; `recordMaxMinutes` (1 to 1,440) and `recordMaxGiB` (1 to 1,024)
+change them. It also ends when the disk holding it has less than 2 GiB free,
+and does not start unless about 3 GiB is free plus what the player has
+buffered ahead. A limit is checked every five seconds, so a recording can
+pass it by five seconds of the stream. At 20 Mbit/s the 20 GiB limit comes
+first, after about 2 hours 21 minutes. The plugin removes no recording, so
+the folder's total is yours to watch.
+
+**What is in the file.** It starts about five seconds before the picture you
+were watching when you pressed the key, at a keyframe, and ends at the
+newest data the player held when it stopped, which is ahead of the picture
+when you watch behind live, so a file can be longer than the time between
+the two presses. It holds the audio track that was selected when it
+started, and only that one. Subtitles are not usable in the file
+(measured with WebVTT subtitles; other kinds were not tried). The plugin's own track picker (`t`) refuses to
+change a track while a recording runs and says `Stop the recording to change tracks`; a track changed any other way -- the player's own keys, another
+program -- ends the recording. Pausing does not stop it, but a pause longer
+than the player's buffer leaves a hole in the file (about five minutes at
+4 Mbit/s, about one at 20); a notification about such a recording's end
+adds `The recording may have a gap.`
+
+**What ends a recording, and how you are told.** The record key or `record stop`, your own stop of the player (`s`, the bar's right click, the `stop`
+verb) and closing the player yourself (its window, or its own quit key) end
+it without a notification: the guide's line says `Recording saved: ...`
+with the minutes and the size, or `Nothing was recorded.` when no byte was
+written. Everything else ends it with one notification titled `Recording stopped` that says why and how much was saved, and for most endings a line
+on the picture while the player still answers: a channel change (from the guide,
+the bar, a number or the IPC), a reload of the same channel, a restart or a
+stop of the player you did not ask for, the stream ending or failing, the
+provider sending nothing for two minutes, either limit, a full disk, the
+file or its folder moved or removed, a track changed outside the plugin,
+another program stopping it, and the recorder process itself dying. A
+recording does not go on across a channel change, and does not start again
+after one: change channel and you start a new recording when you want one.
+The same holds when the provider restarts its stream's clock (its timestamps
+jump back): the player stops writing, and within one to fifteen minutes,
+by the stream's bitrate, the recording ends with `The player could not write the file.`, its file kept up to the jump. It does not start again when the
+stream ends, fails or goes silent either. With the guide closed the picture
+and the notification tell the ending; the IPC verbs answer their caller.
+
+**A byte recorded is never deleted.** The plugin never removes or moves a
+file that holds anything. The one file it removes is the empty file of a
+start that never recorded a byte. Its one rename takes the channel's name off a file
+that a channel change overtook as it started, in the same folder, replacing
+nothing.
+
+Recordings are for your own use; the plugin records only what the player already plays and removes no protection.
+
+**What recording costs, and what it does not do.** The player that already
+plays the channel writes the file itself, so there is no second connection
+to your provider and no other program reading the stream; the file holds
+no address, login or header. A small recorder process, about 28 MB, holds
+the recording while it runs; if it dies, the recording ends and its file
+is kept. The player's memory does not grow with the recording (one hour
+measured). The recording relies on a player command mpv's manual calls
+experimental, so the plugin checks it against the real player at every
+release and every host update. There is no scheduled recording, no recording of one channel while
+watching another, no library in the guide and no automatic clean-up. The
+design and its measurements are on the `dev` branch at
+https://github.com/rmcdavid/omarchy-iptv/tree/dev.
+
+**Two of your own mpv settings no longer apply in this player**, since the
+release that brings recording, so that everything the plugin's player saves
+is a recording it made, in its folder and within its limits. A
+`stream-record` line in your own mpv config (it saved every channel the
+player played to a file of its own) is switched off: the plugin sets it
+empty after your settings and clears it before every channel. And a
+`demuxer-cache-unlink-files` line (with `cache-on-disk`, it kept mpv's disk
+cache file, a copy of the stream, after the channel) is set back to mpv's
+default the same way. A player that will not hold either is not given the
+channel. If you used either line, use recording instead. Another program
+talking to the player, or a key binding in your own mpv input config, can
+still turn `stream-record` on during a channel, and that copy, which the
+plugin neither bounds nor lists, grows until the plugin next loads a channel
+or reconnects to the player and turns it off again.
 
 ## Sources (playlists inside the guide)
 
@@ -1536,13 +1667,23 @@ itself unavailable rather than half working.
   remove the source
 - `~/.local/state/omarchy-iptv/screenshots/` : screenshots you take with the
   player's own `s` key (mode 0600)
+- `~/Videos/omarchy-iptv/` (or the `omarchy-iptv` folder of the base you set
+  in `recordDir`) : your recordings, one MPEG-TS file each (mode 0600, the
+  folder 0700). The plugin never removes or moves one that holds a byte; it
+  removes only the empty file of a start that recorded nothing. They are
+  yours, and removing the plugin leaves them
 - `$XDG_RUNTIME_DIR/omarchy-iptv/` : the player's private socket (`mpv.sock`)
   and its relay's control socket (`mpv.sock.relay`, owner-only) while it is
   running, a small lock file (`player.lock`, one line, no
   address) used to guarantee only one player exists, `mpv-args.conf` (your
   `mpvArgs` tokens, mode 0600, there only while a player starts: it is
   deleted as soon as the player answers, and not written when you set no
-  `mpvArgs`), and
+  `mpvArgs`), once you have recorded, `mpv.sock.rec` (a lock saying who may
+  write the recording's record), `mpv.sock.rec.json` (the current or last
+  recording: its state, folder, file name, channel name, times and sizes,
+  never the channel's address or id; removed once the plugin has told you how
+  it ended) and, for a moment while a recording ends, `mpv.sock.rec.intent.`
+  followed by a token (one word saying why), all mode 0600, and
   two directories that exist only until you log out -- `shader-cache` for
   mpv's compiled shaders and ICC profiles, and `watch-later` for its resume
   records. Both would otherwise land in `~/.cache/mpv/` and
@@ -2094,7 +2235,8 @@ rm -rf ~/.cache/omarchy-iptv ~/.local/state/omarchy-iptv   # optional
 rm -rf "$XDG_RUNTIME_DIR/omarchy-iptv"                     # optional, cleared at logout anyway
 ```
 
-Disable first. Disabling stops a running player; removing on its own deletes
+Disable first. Disabling stops a running player, and with it a recording,
+whose file is kept; removing on its own deletes
 the plugin's files moments before its own stop can run, which leaves the
 player playing with no way to stop it from the plugin.
 
@@ -2113,8 +2255,8 @@ Keep the `^mpv ` at the start of the pattern. Without it the pattern also
 matches the shell you paste it into, and kills that too. Logging out reaps a
 stranded player regardless.
 
-Removal leaves only those directories behind, plus the keybinding, menu,
-and window-rule lines you added by hand.
+Removal leaves only those directories behind, your recordings, plus the
+keybinding, menu, and window-rule lines you added by hand.
 
 Note on disabling: `omarchy plugin disable io.github.rmcdavid.iptv` removes
 the widget entry from the bar, and the settings stored on that entry go with

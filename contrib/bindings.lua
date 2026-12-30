@@ -55,6 +55,17 @@ o.bind("SUPER + ALT + T", "IPTV", "omarchy-shell shell toggle io.github.rmcdavid
 -- o.bind("SUPER + SHIFT + L", "IPTV forward 10 s", "omarchy-shell io.github.rmcdavid.iptv forward 10")
 -- o.bind("SUPER + SHIFT + R", "IPTV back to live", "omarchy-shell io.github.rmcdavid.iptv live")
 
+-- RECORD THIS CHANNEL. Starts a recording of the channel that is playing,
+-- or stops the one that runs, as Ctrl+R does in the guide; which of the two
+-- is decided by the recording at that moment. SUPER + SHIFT + R is "back to
+-- live" above, so this is SUPER + ALT + R, beside the guide's SUPER + ALT + T:
+-- free in /usr/share/omarchy/default/hypr/ of Omarchy 4.6.3, checked on
+-- 2026-12-30, and not used elsewhere in this file. The verb needs its word
+-- (`record toggle`; `record start` and `record stop` do one each). A desktop
+-- key asks no confirmation, and a recording runs up to its limits (4 hours or
+-- 20 GiB unless you changed them) whether or not the guide is open.
+-- o.bind("SUPER + ALT + R", "IPTV record", "omarchy-shell io.github.rmcdavid.iptv record toggle")
+
 -- Optional: picture in picture from anywhere, not just from the guide (where
 -- it is `p` in list mode). Stock Omarchy already binds SUPER + O to float and
 -- pin whatever window has focus, so if you only want this once in a while you
