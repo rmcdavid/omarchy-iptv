@@ -50,6 +50,10 @@ TOKENS = {SRV_TOKEN: "Xtream server (unmaskable, no eye button)",
 
 # R7, docs/ARCHITECTURE.md:478. The document is the oracle, not barGlyph.
 R7_GLYPHS = {"idle": 0xF0502, "playing": 0xF0567, "error": 0xF0503}
+# M2-06 (ARCHITECTURE-RECORDING.md section 6, on the dev branch): the record
+# glyph leads the bar's chain while a recording is live (J976), U+F044A
+# nf-md-record, Model.GLYPHS.record.
+RECORD_GLYPH = 0xF044A
 
 RESULTS = []
 
@@ -354,6 +358,26 @@ TREE_CEIL.update(TREE_KEYS_174)
 TREE_CONSENT_28 = {"logosask": 13, "logoscount": 13}
 TREE_FLOOR.update(TREE_CONSENT_28)
 TREE_CEIL.update(TREE_CONSENT_28)
+# M2-06 (lane G, round og): the bar's three recording scenes, floor and
+# ceiling at bar-playing's 3 -- the same widget, no node added: the record
+# changes the one button's name and the glyph's text, nothing else. INFERRED
+# from the widget's tree, not yet measured; the Tracks scene with a live
+# recording (rectracks) enters at its first measured size.
+TREE_RECORD_G2 = {"bar-recording": 3, "bar-recwaiting": 3, "bar-recnodata": 3}
+TREE_FLOOR.update(TREE_RECORD_G2)
+TREE_CEIL.update(TREE_RECORD_G2)
+# M2-06 (lane G, round og, G3's caged run of 2026-12-29): the bar's three
+# scenes measured at 3, as inferred above. The Keys panel's two scenes read
+# 159 and 152 against 155 and 148: the four new nodes are the record key's
+# row (Model.RECORD_KEY and Model.RECORD_KEY_MEANING, a key and its words)
+# in the `Channel list` section and again in `Search`, read by name from the
+# run's node dump (lane M's help rows, model/view.mjs); nothing else joined
+# either tree. Raised, floor and ceiling, to the size measured. rectracks
+# enters at its first measured size, 24 -- rvtracks' 24: the panel's line,
+# the refusal sentence included, is a plain Text that publishes no node.
+TREE_RECORD_G3 = {"rvhelp": 159, "wallhelp": 152, "rectracks": 24}
+TREE_FLOOR.update(TREE_RECORD_G3)
+TREE_CEIL.update(TREE_RECORD_G3)
 
 
 def check_tree_size(name, nodes):
@@ -441,6 +465,9 @@ RULED = {
     # D-A11Y-14 (2026-11-25): with no service the bar says so, as its tooltip
     # does; it said "IPTV, idle". docs/UX.md 7.1 "Bar widget".
     "bar.noservice": "IPTV, service not loaded",
+    # M2-06 (section 6, J1094): `, recording` after the state while a
+    # recording is live, in each of its phases; no folder.
+    "bar.recording": "IPTV, playing channel 101, BBC One HD, recording",
     # docs/UX.md 7.1 "Channel row": `, row N of M` appended last. The row at
     # :953 states the delivered form as `Channel 7, row 8 of 10,000`.
     "row.query": "BBC One HD, row 1 of 1",
@@ -582,6 +609,56 @@ def check_bar():
               "heard %r, Model.js says %r, idle was %r" % (heard, expected, seen_names.get("idle")))
         check_ruled("L2-BAR-08-LIT", "bar.noservice", heard, expected,
                     "bar (no service): and the words are the ones docs/UX.md 7.1 rules")
+
+
+# ---------------------------------------------------------------- recording
+
+def check_record():
+    """M2-06 (lane G, round og): the bar and the Tracks panel while a
+    recording is live (ARCHITECTURE-RECORDING.md section 6 and 3.3, on the
+    dev branch). A group of its own, so check_bar's records are as they were."""
+    playing = model_try('M.barAccessibleName({playing: true, name: "BBC One HD", chno: "101"})')
+    # Playing with a live recording, in its three phases (barhost's
+    # "recording", "recwaiting", "recnodata"). The name is
+    # the shipping composer's over the record the host's fake carries, the
+    # ruled words beside it; the glyph is the record glyph; and the folder
+    # the record names -- which the widget's tooltip shows -- is on no node.
+    heard_rec = {}
+    for state, phase, fields in (("recording", "recording", ""), ("recwaiting", "waiting", ", waiting: true"),
+                                 ("recnodata", "noData", ", noData: true")):
+        nodes, rb = bar(state)
+        if not nodes:
+            continue
+        buttons = with_role(nodes, "push button")
+        heard = buttons[0]["name"] if len(buttons) == 1 else None
+        heard_rec[state] = heard
+        expected = model_try('M.barAccessibleName({playing: true, name: "BBC One HD", chno: "101", recording: M.recordView({state: '
+                             '"recording", token: "0123456789abcdef0123456789abcdef", seconds: 725, bytes: 880803840, folder: '
+                             '"~/Videos/omarchy-iptv", keeperAlive: true%s})})' % fields)
+        check("L2-BAR-09-" + state, heard == expected and expected is not None,
+              "bar (%s): what the user hears while a recording is live is Model.barAccessibleName with the record, "
+              "on the one button" % state,
+              "heard %r, Model.mjs says %r, %d buttons" % (heard, expected, len(buttons)))
+        check_ruled("L2-BAR-09-" + state + "-LIT", "bar.recording", heard, expected,
+                    "bar (%s): and the words end `, recording` (section 6, J1094)" % state)
+        back = rb.get("BAR") or {}
+        check("L2-BAR-10-" + state, back.get("glyphCodePoint") == RECORD_GLYPH and back.get("recordPhase") == phase,
+              "bar (%s): the widget reads the record as `%s` and its glyph is the record glyph U+%04X (J976)"
+              % (state, phase, RECORD_GLYPH),
+              "read back phase %r, glyph %s" % (back.get("recordPhase"),
+                                                "U+%04X" % back["glyphCodePoint"] if back.get("glyphCodePoint") else None))
+        on_bus = [(n["role"], n.get("name")) for n in nodes
+                  for v in (n.get("name"), n.get("description"), n.get("text")) if v and "Videos" in v]
+        check("L2-BAR-11-" + state, not on_bus and "~/Videos/omarchy-iptv" in (back.get("tooltip") or ""),
+              "bar (%s): the recordings folder, which the tooltip shows, is on no node of the bus (section 6: "
+              "the accessible name carries no folder)" % state,
+              "on the bus %r; tooltip holds it: %r" % (on_bus, "~/Videos/omarchy-iptv" in (back.get("tooltip") or "")))
+    if heard_rec:
+        check("L2-BAR-12", all(h is not None and h != playing for h in heard_rec.values()),
+              "R7 (M2-06): a live recording is heard, not only seen -- each recording announcement differs from "
+              "the plain playing one",
+              "recording %r, playing %r" % (heard_rec, playing))
+    check_record_tracks()
 
 
 # ---------------------------------------------------------------- guide states
@@ -1563,6 +1640,38 @@ def check_sources_4e():
               "panel dialogs %d, channel nodes %r" % (len(panels), counts))
 
 
+# M2-06 (lane G, round og; ARCHITECTURE-RECORDING.md 3.3 and section 6, on the
+# dev branch): while a recording is live the player lists its tracks and
+# refuses to change one, and the Tracks panel says so in one sentence
+# (Model.RECORD_TRACKS_REFUSAL). rectracks is rvtracks with a live record and
+# the player's list answered.
+RECORD_TRACKS_LITERAL = "Stop the recording to change tracks"
+
+
+def check_record_tracks():
+    sentence = model_try("M.RECORD_TRACKS_REFUSAL")
+    nodes, rb = guide("rectracks")
+    if nodes:
+        back = late(rb)
+        tracks = back.get("tracks") or {}
+        labels = pick(nodes, "label", RECORD_TRACKS_LITERAL)
+        check("L2-PANEL-05", sentence == RECORD_TRACKS_LITERAL and len(labels) == 1
+              and len(pick(nodes, "dialog", "Audio and subtitles")) == 1
+              and tracks == {"message": RECORD_TRACKS_LITERAL, "live": True},
+              "M2-06 (3.3): with a recording live, the Tracks panel is on the bus once and its line, the refusal "
+              "sentence, is one label node (the composer, the literal and the bus agree)",
+              "composed %r, labels %d, read back %r" % (sentence, len(labels), tracks))
+    nodes, rb = guide("rvtracks")
+    if nodes:
+        back = late(rb)
+        tracks = back.get("tracks") or {}
+        found = [n for n in nodes for v in (n.get("name"), n.get("description"), n.get("text"))
+                 if v and RECORD_TRACKS_LITERAL in v]
+        check("L2-PANEL-06", not found and tracks.get("live") is False,
+              "M2-06 (3.3): with no recording the Tracks panel says nothing of one",
+              "nodes %r, read back %r" % ([(n["role"], n.get("name")) for n in found], tracks))
+
+
 # ------------------------------------- D-A11Y-13, D-A11Y-16, F-HARNESS-143
 
 # The scenarios in which the guide does not show its group column: behind
@@ -2321,6 +2430,7 @@ def main():
                      ("srcshow", check_srcshow),
                      ("repair", check_repair),
                      ("consent", check_consent),
+                     ("record", check_record),
                      ("column", check_column), ("window", check_window)):
         if only and name not in only:
             continue

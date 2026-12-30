@@ -126,7 +126,13 @@ Item {
   // Which channel the rows the cursor sits in belong to (see settleTrackCursor).
   property string trackRowsFor: ""
   readonly property var trackRows: root.inTracks && root.serviceReady ? Model.trackRows(root.service.tracks) : []
-  readonly property string trackMessage: root.inTracks ? Model.trackPanelMessage(root.serviceReady ? root.service.tracksState : "idle", root.trackRows) : ""
+  // M2-06 (section 3.2, J987): while a recording is live the player lists
+  // its tracks and refuses to change one, so the panel says so in place of
+  // its own line -- also when a selection came back refused, which the
+  // service reads as `failed`. Asking and idle keep their own words.
+  readonly property string trackMessage: !root.inTracks ? ""
+    : root.recordingLive && (!root.serviceReady || (root.service.tracksState !== "asking" && root.service.tracksState !== "idle")) ? Model.RECORD_TRACKS_REFUSAL
+    : Model.trackPanelMessage(root.serviceReady ? root.service.tracksState : "idle", root.trackRows)
   // Leaving the picker by any door (Esc, `t`, the scrim, a dismiss) drops a
   // request still queued behind another control, so no reply lands on a
   // panel that is gone.
@@ -632,7 +638,13 @@ Item {
   // composer for the footer, the bar tooltip and the bar's accessible name
   // (2.5), so the three cannot disagree about the number.
   readonly property string playbackStateText: root.playingId !== ""
-    ? Model.playbackStateText({ paused: root.pausedNow, behindS: root.behindLiveS }) : ""
+    ? Model.playbackStateText({ paused: root.pausedNow, behindS: root.behindLiveS, recording: root.recordingView }) : ""
+  // ---- M2-06 RECORDING (ARCHITECTURE-RECORDING.md on the dev branch, sections 1 and 6).
+  // The service's live view of the one recording, Model.recordView or null;
+  // guarded for `undefined` like every other service read here, because the
+  // harness may run this guide against a service without it (rule 10).
+  readonly property var recordingView: serviceReady && service.recording !== undefined ? service.recording : null
+  readonly property bool recordingLive: Model.recordLive(root.recordingView)
 
   // ---- picture in picture (M2-05). Every access is guarded the way the
   // Sources API is: the service may not carry PiP yet (lane V2 merges after
@@ -1665,9 +1677,18 @@ Item {
     }
   }
 
+  // The record key. The service says what there is to say through
+  // recordSaid; on its `busy` answer the guide says nothing (J1134).
+  function toggleRecording() {
+    if (!root.serviceReady || typeof root.service.toggleRecording !== "function") return
+    root.service.toggleRecording()
+  }
+
   function stopPlayback() {
     if (!root.serviceReady) return
-    root.service.stop()
+    // `true`: the user asked (J1011, J1095), so a recording this stop ends
+    // reads `player_stopped`, with no card.
+    root.service.stop(true)
     root.showTransient(root.copy.transientStopped)
     root.rebuildDisplay()
   }
@@ -1977,6 +1998,13 @@ Item {
     // A bare `v` would be unreachable on the screen the user actually starts
     // on, which is the same reason the save-search key is modified.
     if (event.key === Qt.Key_G && event.modifiers === Qt.ControlModifier) { root.toggleWall(); return true }
+    // M2-06 (section 6): Ctrl+R records the channel that plays, or stops the
+    // recording -- which of the two is the helper's to decide from the record
+    // as it is then (J1009), so the guide asks nothing first. Modified for the
+    // reason Ctrl+G is: this branch serves search mode too. The tracks,
+    // panel and Sources modes returned above, so it does nothing there; the
+    // Sources form's own Ctrl+R (reveal) is handleFormKey's.
+    if (event.key === Qt.Key_R && event.modifiers === Qt.ControlModifier) { root.toggleRecording(); return true }
     // A page is rows of tiles on the wall and rows of text in the list;
     // pageSize() already answers in the right unit for whichever is up.
     if (event.key === Qt.Key_PageUp) {
@@ -1998,6 +2026,22 @@ Item {
     if (event.key === Qt.Key_End) { root.selectAbsolute(root.rowCount - 1); return true }
     if (event.key === Qt.Key_Delete && root.listMode) { root.removeAt(root.cursorIndex); return true }
     return false
+  }
+
+  // keyHost's dispatch (the card's key host, below): a root function so the
+  // harness can hand a key to the same path a keystroke takes (M2-06's
+  // key-scenario rows). True when the key was taken.
+  function handleKeyHostKey(event) {
+    if (root.swallowKey) {
+      root.swallowKey = false
+      return true
+    }
+    if (root.confirmOpen) return !!removeDialog.handleKey(event)
+    // Reached only while no field has focus (the form is frozen by a
+    // probe): Esc cancels it.
+    if (root.formActive) return !!root.handleFormKey(event)
+    if (root.searchMode) return !!root.handleSearchKey(event)
+    return !!root.handleSharedKey(event)
   }
 
   // Search mode (UX 3.2): printable keys edit the query; arrows move.
@@ -3200,6 +3244,12 @@ Item {
     // can see without telling them would be the guide lying about state
     // (UX principle 4).
     function onZapSkippedDead(text) { root.showTransient(text) }
+    // M2-06 (section 6, J1133): the service's passing line about the
+    // recording -- where it records, that it saved, a refusal. Plain text
+    // through the one transient, so a second line in the same turn replaces
+    // the first; with the guide closed nothing is shown (the picture's line,
+    // the card and the IPC reply tell an ending there).
+    function onRecordSaid(text) { if (root.opened) root.showTransient(text) }
     // M5-01 (2.5): every seek reply, landed or refused, gets the 3 s
     // transient -- a clamp is always said, never silent. The signal name is
     // the service's `seekReplied`, pinned by the same test_pip.py join that
@@ -3351,28 +3401,7 @@ Item {
         // Above the content while the confirm dialog is open (clipboard precedent).
         z: root.confirmOpen ? 20 : 0
 
-        Keys.onPressed: function(event) {
-          if (root.swallowKey) {
-            root.swallowKey = false
-            event.accepted = true
-            return
-          }
-          if (root.confirmOpen) {
-            if (removeDialog.handleKey(event)) event.accepted = true
-            return
-          }
-          if (root.formActive) {
-            // Reached only while no field has focus (the form is frozen by a
-            // probe): Esc cancels it.
-            if (root.handleFormKey(event)) event.accepted = true
-            return
-          }
-          if (root.searchMode) {
-            if (root.handleSearchKey(event)) event.accepted = true
-            return
-          }
-          if (root.handleSharedKey(event)) event.accepted = true
-        }
+        Keys.onPressed: function(event) { if (root.handleKeyHostKey(event)) event.accepted = true }
 
         PanelKeyCatcher {
           id: keyCatcher
