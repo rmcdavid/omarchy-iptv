@@ -1938,6 +1938,11 @@ REPLY_READINGS = (
     ("previous.file", "text"),
     ("previous.folder", "text"),
     ("previous.name", "text"),
+    # D-REC-20 (J1126): `status` and the recording verbs' replies carry the
+    # last ended record a start replaced or a stop acknowledged, as a view.
+    ("lastRecord.file", "text"),
+    ("lastRecord.folder", "text"),
+    ("lastRecord.name", "text"),
 )
 
 # The paths a kind of reply prints as held (above): the record id of the

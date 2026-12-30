@@ -1031,6 +1031,9 @@ def cmd_status(args: argparse.Namespace) -> int:
             # keeper is alive. A read like the rest of this verb: no record
             # lock, no recording command, no write (record_for_reply).
             "record": record_for_reply(path),
+            # D-REC-20 (J1126): the last ended record a start replaced or a
+            # stop acknowledged, until the shell acknowledges its token.
+            "lastRecord": record_last_for_reply(path),
         })
         return EXIT_OK
     except HelperError as error:
@@ -1052,7 +1055,7 @@ def cmd_status(args: argparse.Namespace) -> int:
         # has ended and its card is owed.
         emit(error_payload("status", error, running=False,
                            process={"found": bool(found), "pid": int(found[0]["pid"]) if found else None},
-                           record=record_for_reply(path)))
+                           record=record_for_reply(path), lastRecord=record_last_for_reply(path)))
         return EXIT_ERROR
     finally:
         client.close()
