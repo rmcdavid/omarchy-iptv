@@ -514,6 +514,7 @@ MPV_PIN_BLOCK = (
     "--save-watch-history=no",           # D-SINK-44: every path, durably
     "--log-file=",                       # every URL, durably
     "--stream-record=",                  # O8 (owner, 2026-12-28): no copy but the plugin's own recording
+    "--demuxer-cache-unlink-files=immediate",  # J1137 (extends O8): no disk cache file outlives its open
     "--reset-on-next-file-clr",          # D-SINK-51: the previous channel's headers
     "--osd-playlist-entry=title",        # ${playlist} draws the URL otherwise
     "--drag-and-drop=no",                # D-PLY-46: a dropped URL is an entry no gate saw
@@ -611,6 +612,17 @@ MPV_RESET_PROP = "reset-on-next-file"
 # so that everything the plugin's player saves is a recording the plugin
 # made (bin/helper/13-record.py writes with `dump-cache`, never with this).
 MPV_STREAM_RECORD_PROP = "stream-record"
+# J1137 (the lead's call of 2026-12-30 under the owner's standing authority
+# of 2026-11-09, extending the owner's decision O8): with `cache-on-disk`,
+# `whendone` or `no` here keeps mpv's disk cache file, a copy of the stream,
+# at a path the plugin never listed (`no` past the player's exit). Pinned to
+# mpv's default, `immediate` (the file unlinked as it is made), on the
+# launch argv, and read back with the TLS pins before every load and at the
+# probe (read_cache_unlink): mpv reads it when it makes a file's cache, and a
+# runtime set beats the launch pin for the next file (MEASURED by the relay
+# rig's R32 on mpv 0.42.0).
+MPV_CACHE_UNLINK_PROP = "demuxer-cache-unlink-files"
+MPV_CACHE_UNLINK_PIN = "immediate"
 DEMUXER_TLS_ON = frozenset(("tls_verify", "verify"))
 DEMUXER_TLS_FORBIDDEN = frozenset(("ca_file", "cafile", "verifyhost", "listen", "external_sock", "http_proxy"))
 # D-SINK-121 and D-SINK-122 (2026-12-11, round 2): the keys the pins hold in

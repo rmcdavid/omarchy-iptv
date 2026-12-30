@@ -222,7 +222,10 @@ state["props"].update({"tls-verify": False, "stream-lavf-o": {}, "demuxer-lavf-o
                        "load-stats-overlay": True,
                        # D-SINK-102: mpv's own default for the relay pin's
                        # option, "" (under --no-config).
-                       "http-proxy": ""})
+                       "http-proxy": "",
+                       # J1137: mpv's own default, `immediate`; `no` reads as
+                       # False (measured on mpv 0.42.0, the relay rig's R32).
+                       "demuxer-cache-unlink-files": "immediate"})
 # What this player answers for properties a test sets up (the carry's volume,
 # mute, fullscreen and pause), as JSON in STUB_MPV_PROPS.
 state["props"].update(json.loads(os.environ.get("STUB_MPV_PROPS", "") or "{}"))
@@ -259,6 +262,8 @@ for arg in argv:
         state["props"][base] = dict(pair.partition("=")[::2] for pair in value.split(",") if pair)
     elif name == "http-proxy":
         state["props"]["http-proxy"] = value
+    elif name == "demuxer-cache-unlink-files":
+        state["props"][name] = False if value == "no" else value
 
 
 def orderly_exit(code):
