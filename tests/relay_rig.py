@@ -328,9 +328,26 @@ green):
        the rule, (a) keeps the entry and (c) starts it. It speaks for the
        mpv and FFmpeg installed where it runs; whether the ring becomes
        resident as the stream fills it is measured by hand, not here.
+  R31  O8 (the owner's decision of 2026-12-28): a `stream-record` line in
+       the user's own mpv.conf, naming a file in this run's scratch, saves
+       nothing in the plugin's player. (i) The control, which shows the
+       line and the path work here: mpv started by this rig with the same
+       HOME and mpv.conf on the provider's direct stream, for 3 s of play,
+       leaves a non-empty file at the path; red, never skipped, when it
+       does not. (ii) The helper's `player start` on the provider's live
+       HLS channel with that mpv.conf: it plays, `stream-record` reads "" over the player's
+       IPC, and no file appears at the path by the time the picture has
+       moved 2 s and 1 s more has passed. (iii) The sink live in the
+       plugin's own player: ANOTHER client of its socket sets
+       `stream-record` to a second path and that file appears and grows;
+       the helper's `play` of the same channel then clears it before its
+       load, so the property reads "" and the file's size stands still
+       while the picture moves 6 s (2 s stood still on a helper from
+       before the pin too: the player's writes come in blocks). With a helper from before the pin,
+       (ii) leaves a file and (iii)'s file goes on growing.
 
 usage: relay_rig.py --tree DIR --work DIR --runtime DIR --outer-netns ID
-       [--only R26|R27|R28|R29|R30]   that case alone, for work on it: the
+       [--only R26|R27|R28|R29|R30|R31]   that case alone, for work on it: the
                       scenario never passes it, and its count is far below
                       the gate's floor
 Exit 0 green, 1 red, 2 a refusal, 77 when mpv, ffmpeg, ffprobe, openssl or
@@ -1452,7 +1469,7 @@ def main() -> int:
     ap.add_argument("--work", required=True)
     ap.add_argument("--runtime", required=True)
     ap.add_argument("--outer-netns", default="")
-    ap.add_argument("--only", default="", choices=("", "R26", "R27", "R28", "R29", "R30"))
+    ap.add_argument("--only", default="", choices=("", "R26", "R27", "R28", "R29", "R30", "R31"))
     opts = ap.parse_args()
     no_core()
     # A TERM (the scenario's bound) unwinds through main's `finally`, which
@@ -1495,6 +1512,9 @@ def main() -> int:
             r29(rig)
         elif opts.only == "R30":
             r30(rig)
+        elif opts.only == "R31":
+            rig.parse("pub")
+            r31(rig)
         else:
             cases(rig, playlists)
     finally:
@@ -1852,6 +1872,9 @@ def f_gate_37_cases(rig: Rig) -> None:
     # R30 (D-SINK-127, J113): the receive buffer a udp channel's address
     # asks for, observed in the player's own mappings.
     r30(rig)
+    # R31 (O8, the owner's decision of 2026-12-28): a stream-record line in
+    # the user's own mpv.conf saves nothing in the plugin's player.
+    r31(rig)
 
 
 class Account:
@@ -3377,6 +3400,91 @@ def r22(rig: Rig, label: str, extra: tuple) -> None:
         print("NOTE %s log: %s" % (label, line[:300]), flush=True)
     print("NOTE %s: pub logged %d request(s) since the zap: %s"
           % (label, len(got), ", ".join(e["method"] + " " + e["path"] for e in got[:8])), flush=True)
+
+
+def file_size(path: str) -> int:
+    """R31: the size of `path` in bytes, -1 when there is none."""
+    try:
+        return os.stat(path).st_size
+    except OSError:
+        return -1
+
+
+def advanced(rig: Rig, by: float, seconds: float) -> bool:
+    """R31: time-pos moved forward by `by` seconds or more in all within
+    `seconds`. Summed over its forward steps, because a live list's
+    discontinuity can set time-pos back."""
+    last, moved = None, 0.0
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        ok, value = rig.ipc("get_property", "time-pos")
+        if ok and isinstance(value, (int, float)):
+            if last is not None and 0 < value - last < 5:
+                moved += value - last
+            last = value
+            if moved >= by:
+                return True
+        time.sleep(0.25)
+    return False
+
+
+def r31(rig: Rig) -> None:
+    label = "R31 stream-record"
+    folder = os.path.join(rig.work, "r31")
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    first, second, control = (os.path.join(folder, name) for name in ("copy.ts", "runtime.ts", "control.ts"))
+    conf = os.path.join(rig.home, ".config", "mpv", "mpv.conf")
+    # A live channel: mpv starts a runtime `stream-record` at the END of
+    # what it has cached (the recording spike's SF, docs/ARCHITECTURE-RECORDING.md
+    # 2.1), so on a whole file already read a runtime set writes nothing and
+    # (iii)'s premise would be empty; a live list keeps adding segments.
+    channel = "LIVE public"
+    try:
+        # (i) The control: the same line, read by an mpv this rig starts
+        # without the plugin's argv, writes a file.
+        with open(conf, "w") as fh:
+            fh.write("stream-record=%s\n" % control)
+        done = run(["mpv", "--vo=null", "--ao=null", "--force-window=no", "--no-terminal", "--idle=no",
+                    "--load-scripts=no", "--length=3", PUB + "/c1/real.ts"], timeout=30, env=rig.env())
+        rig.check("%s control: mpv started without the plugin's argv, with the same mpv.conf, leaves a file at"
+                  " the line's path" % label, done.returncode == 0 and file_size(control) > 0,
+                  "exit %d, size %d" % (done.returncode, file_size(control)))
+        # (ii) The plugin's player, the same line naming another path.
+        with open(conf, "w") as fh:
+            fh.write("stream-record=%s\n" % first)
+        reply = rig.start("pub", channel)
+        rig.check("%s: the helper's start with the mpv.conf line plays" % label, first_state(reply) == "playing",
+                  "got %s/%s" % (code(reply), first_state(reply)))
+        rig.check("%s: time-pos moves" % label, rig.playing())
+        ok, value = rig.ipc("get_property", "stream-record")
+        rig.check("%s: stream-record reads empty on the plugin's player" % label, ok and value == "",
+                  "ok %s, %s" % (ok, "a path" if value else repr(value)))
+        moved = advanced(rig, 2.0, 10.0)
+        time.sleep(1.0)
+        rig.check("%s: no file at the mpv.conf line's path after 2 s of picture" % label,
+                  moved and not os.path.lexists(first), "moved %s, size %d" % (moved, file_size(first)))
+        # (iii) Another client sets it at runtime: the sink is live in this
+        # player, and the helper's next load clears it.
+        written, _ = rig.ipc("set_property", "stream-record", second)
+        grew = wait_until(lambda: file_size(second) > 0, 6)
+        rig.check("%s premise: another client's runtime set makes the plugin's player write a file" % label,
+                  written and grew, "set %s, size %d" % (written, file_size(second)))
+        reply = rig.zap("pub", channel)
+        rig.check("%s: the helper's play after it loads" % label, (reply or {}).get("ok") is True,
+                  "got %s" % code(reply or {}))
+        ok, value = rig.ipc("get_property", "stream-record")
+        rig.check("%s: the helper's play cleared stream-record before its load" % label, ok and value == "",
+                  "ok %s, %s" % (ok, "a path" if value else repr(value)))
+        moving = rig.playing()
+        before = file_size(second)
+        still = advanced(rig, 6.0, 20.0)
+        after = file_size(second)
+        rig.check("%s: the runtime file stands still while the picture moves after the load" % label,
+                  moving and still and before == after, "moving %s %s, size %d then %d" % (moving, still, before, after))
+    finally:
+        rig.stop()
+        if os.path.lexists(conf):
+            os.unlink(conf)
 
 
 if __name__ == "__main__":

@@ -427,6 +427,8 @@ def walk_player_verb(verb, survivor_answers=0, lock_at=None, bind_after=None, ol
                            # D-SINK-120: an mpv that has the libcurl backend
                            # (0.42), the longer path: off, and no profiles.
                            helper.MPV_CURL_PROP: False, "profile-list": [],
+                           # O8: the pinned empty stream-record.
+                           helper.MPV_STREAM_RECORD_PROP: "",
                            # D-PLY-39: the handshake's version and the
                            # carry's values, so a player that answers every
                            # request slowly answers them as one of this build.

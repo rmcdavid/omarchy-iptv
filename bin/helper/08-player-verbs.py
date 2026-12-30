@@ -848,6 +848,22 @@ def read_curl_backend(client: MpvIpc) -> int | None:
     return per_file_profile_threats(profiles if ok else None, [MPV_CURL_PROP])
 
 
+def read_stream_record(client: MpvIpc) -> int | None:
+    """O8 (the owner's decision of 2026-12-28): 0 when this player's
+    `stream-record` is empty, 1 when it names a file, None when that cannot
+    be read (the caller refuses None). A set value makes mpv write every
+    file it plays to that path, which no recording of the plugin's bounds
+    or lists. The launch argv pins it empty (MPV_PIN_BLOCK), so a per-file
+    profile cannot set it on a player of this build; on an adopted older
+    one such a profile is counted by read_profile_threats, as for every
+    pinned option. Nothing of the value is logged or returned: it is a
+    path of the user's."""
+    ok, value = client.try_command("get_property", MPV_STREAM_RECORD_PROP)
+    if not ok or not isinstance(value, str):
+        return None
+    return 0 if value == "" else 1
+
+
 def relay_proxy_held(value: Any, relay_port: Any) -> bool:
     """Whether mpv's `http-proxy` reads as the relay pin for `relay_port`:
     exactly `http://127.0.0.1:<port>` (the launch pin, which mpv restores
@@ -916,6 +932,10 @@ def read_tls_state(client: MpvIpc, relay_port: int | None = None, playing: bool 
     still on, or a per-file profile that could turn it back on
     (read_curl_backend); an mpv without the backend reads 0.
 
+    O8 (the owner's decision of 2026-12-28): and a seventh, `stream-record`
+    naming a file (read_stream_record). A player that holds one after
+    secure_player has cleared it is not fed, and the probe stops it.
+
     D-HOST-24 (2026-12-12; the lead's calls J17 and J19 under the owner's
     standing authority of 2026-11-09): `playing` is the probe's reading
     (migrate_tls), of a player in which a file the helper loaded may be
@@ -958,7 +978,9 @@ def read_tls_state(client: MpvIpc, relay_port: int | None = None, playing: bool 
     ok, proxy = client.try_command("get_property", MPV_HTTP_PROXY_PROP)
     proxy_off = (0 if relay_proxy_held(proxy, relay_port) else 1) if ok and isinstance(proxy, str) else None
     # D-SINK-120: and a sixth, mpv 0.42's libcurl backend (read_curl_backend).
-    parts = (demuxer_unsafe, auto_on, reset_on, threats, proxy_off, read_curl_backend(client))
+    # O8: and a seventh, `stream-record` naming a file (read_stream_record).
+    parts = (demuxer_unsafe, auto_on, reset_on, threats, proxy_off, read_curl_backend(client),
+             read_stream_record(client))
     unpinned = None if any(part is None for part in parts) else sum(parts)
     return verify, count, unpinned
 
@@ -1010,6 +1032,12 @@ def secure_player(client: MpvIpc, playing: bool = False) -> None:
     ok, mode = client.try_command("get_property", MPV_AUTO_PROFILES_PROP)
     if not ok or mode is not False:
         client.try_command("set_property", MPV_AUTO_PROFILES_PROP, "no")
+    # O8: cleared only where it names a file, so a player that holds the pin
+    # (every launch of this build) gets no write at all; read_stream_record
+    # is the judge.
+    ok, path = client.try_command("get_property", MPV_STREAM_RECORD_PROP)
+    if not ok or path != "":
+        client.try_command("set_property", MPV_STREAM_RECORD_PROP, "")
     # NOT reset-on-next-file (D-SINK-60): mpv backed up the options it names
     # when the CURRENT file started and restores them when that file ends, so
     # emptying it now changes nothing about the next load -- and would make
