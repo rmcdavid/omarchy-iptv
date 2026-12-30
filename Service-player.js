@@ -525,6 +525,9 @@
         root.drainPendingPlay()
         return
       }
+      // D-REC-32 (J1138): the code of a failed reply is kept beside the
+      // state, so a selection refused while recording reads as that.
+      root.tracksError = status.ok === true ? "" : (status.error && status.error.code ? String(status.error.code) : "error")
       if (status.ok === true && status.running === true) {
         root.tracks = Model.parseTracks(status)
         root.tracksFor = playingId

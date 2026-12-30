@@ -39551,6 +39551,42 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
      ["ack", "toggle", "start", "stop", ""].map(v => Model.recordKeyBusyLine(v, true)), ["toggle", "stop"].map(v => Model.recordKeyBusyLine(v, false)), Model.recordKeyBusyLine("toggle", "true")],
     [["The last recording is still being finished. Try again.", "The last recording is still being finished. Try again.", "", "", "", "", ""],
      Array(5).fill("The last recording is still being finished. Try again."), ["", ""], ""])
+  checkCall("Recording (fin, J1131; D-REC-27): recordKeyBusyLine says the toggle's `busy` sentence while the one reading owed after a timed-out run of the user's is not yet judged (`pending`), whatever verb was in the slot; only `true` counts", () =>
+    [["toggle", "start", "stop", ""].map(v => Model.recordKeyBusyLine(v, false, true)), Model.recordKeyBusyLine("toggle", false, false), Model.recordKeyBusyLine("toggle", false, "true"),
+     Model.recordKeyBusyLine("toggle", false)],
+    [Array(4).fill("The last recording is still being finished. Try again."), "", "", ""])
+  checkCall("Recording (fin, J1126; D-REC-20): recordKept's `last` reads the helper's last record from a reply's `lastRecord` -- as text or as parseHelperStatus made it -- only when it is an ended record with a token in form; none, null, a live record, a token out of form and a reply with no key read null, and `previous` or `record` are never read for it", () => {
+    const P = o => Model.parseHelperStatus(JSON.stringify(o), "status")
+    const L = x => ({ ok: true, kind: "status", record: null, lastRecord: x })
+    const r = v => v === null ? null : [v.state, v.token === TOKEN, v.reason, v.seconds]
+    const lastOf = x => Model.recordKept(x).last
+    return [r(lastOf(JSON.stringify(L(ended())))), r(lastOf(P(L(ended({ reason: "no_data" }))))), lastOf(P(L(null))), lastOf(P(L(live()))),
+            lastOf(P(L(ended({ token: "x" })))), lastOf(P({ ok: true, kind: "status", record: ended() })),
+            lastOf({ ok: true, previous: ended() }), lastOf("{"), lastOf(null), lastOf(P(L("ended")))]
+  }, [["ended", true, "ended", 725], ["ended", true, "no_data", 725], null, null, null, null, null, null, null, null])
+  checkCall("Recording (fin, J1126; D-REC-20): recordFollowUp tells the helper's last record once and acknowledges it -- a word with no card says its saved line, a carded word posts its card, each once for its token and never when the token was told, carded or acknowledged; the acknowledgement goes by its token when the reading owes no other verb (an ended record of its own, a settling stop) and not while that token's own ack is the reply being read; a `previous` with the same token is told once", () => {
+    const B = Model.recordBounds({})
+    const T2 = "fedcba9876543210fedcba9876543210"
+    const f = (view, prev, memo, last) => { const r = Model.recordFollowUp(view, prev, memo || {}, B, last)
+      return [r.said, r.cards.map(c => c.reason), r.ack === TOKEN ? "last" : r.ack === T2 ? "view" : r.ack, r.settle, r.told.indexOf(TOKEN) !== -1] }
+    const S = ended({ reason: "stopped" }), D = ended({ reason: "no_data" })
+    return [f(null, null, {}, S), f(null, null, {}, D), f(null, null, { told: [TOKEN] }, S), f(null, null, { carded: [TOKEN] }, D), f(null, null, { acked: [TOKEN] }, S),
+            f(ended({ token: T2, reason: "stream_ended" }), null, {}, S), f(live({ token: T2, keeperAlive: false }), null, {}, S), f(null, null, { held: { verb: "ack", token: TOKEN } }, S),
+            f(live({ token: T2 }), S, {}, S), f(null, null, {}, null), f(null, null, {}, live())]
+  }, [[["Recording saved: 12 min, 840 MiB"], [], "last", false, true], [[], ["no_data"], "last", false, false], [[], [], "last", false, true], [[], [], "last", false, false], [[], [], "", false, false],
+      [["Recording saved: 12 min, 840 MiB"], ["stream_ended"], "view", false, true], [["Recording saved: 12 min, 840 MiB"], [], "", true, true], [["Recording saved: 12 min, 840 MiB"], [], "", false, true],
+      [["Recording saved: 12 min, 840 MiB"], [], "last", false, true], [[], [], "", false, false], [[], [], "", false, false]])
+  checkCall("Recording (fin, J1126; D-REC-20): recordNoAnswerVerdict says nothing where the reading names as the helper's `lastRecord` the pressed record, or a record not yet told, carded or acknowledged (the reading tells it, its card or its line), where it would have said `Recording stopped` or `Try again`; a last record already told leaves those lines, and a live record where none was still says `Recording to`", () => {
+    const T2 = "fedcba9876543210fedcba9876543210"
+    const k = Model.recordChangeKey
+    const rd = (rec, last) => JSON.stringify({ ok: true, kind: "status", running: true, record: rec, lastRecord: last })
+    const v = (before, reply, memos) => Model.recordNoAnswerVerdict({ verb: "toggle", before }, reply, memos || {})
+    return [v(k(live()), rd(null, ended())), v(k(live()), rd(null, ended({ reason: "no_data" }))), v(k(live()), rd(null, ended({ token: T2 })), { told: [T2] }), v(k(live()), rd(null, null)),
+            v("", rd(live({ token: T2 }), ended())), v(k(live()), Model.parseHelperStatus(rd(null, ended()), "status")),
+            v("", rd(null, ended({ token: T2 }))), v("", rd(null, ended({ token: T2 })), { acked: [T2] }), v(k(live()), rd(live({ seconds: 9 }), ended({ token: T2 }))),
+            v(k(live()), rd(live({ seconds: 9 }), ended({ token: T2 })), { carded: [T2] }), v(k(live()), rd(null, ended({ token: T2 })))]
+  }, ["", "", "Recording stopped", "Recording stopped", "Recording to ~/Videos/omarchy-iptv", "",
+      "", "Recording did not answer. Try again.", "", "Recording did not answer. Try again.", ""])
   checkCall("Recording (m4b, J1089): the user's stop owed at a later reading says `Nothing was recorded.` for a record that ended with no byte, as the stop's own reply does", () => {
     const B = Model.recordBounds({})
     const emptied = ended({ reason: "stopped", seconds: 4, bytes: 0, file: "" })
