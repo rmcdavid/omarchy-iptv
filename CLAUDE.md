@@ -1009,8 +1009,9 @@ requests and raise the batch.
      per-file profile names it is stopped. The cost, told to the owner: a
      user's own `stream-record` line no longer applies in the plugin's
      player. Observed at the sink by the relay rig's R31. Between loads
-     another client of the socket can still set it until the next load
-     or probe clears it (D-REC-28, open).]**, and an adopted older
+     another client of the socket, or a key binding in the user's own
+     input.conf, can still set it until the next load or probe clears it
+     (D-REC-28, open).]**, and an adopted older
      player whose per-file profile touches any
      pinned option is stopped rather than fed. A bare `--` would make
      everything after it a filename, which would defeat a trailing token, but
