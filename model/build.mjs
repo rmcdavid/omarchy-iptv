@@ -738,6 +738,7 @@ var MPV_PIN_BLOCK = [
   "--load-unsafe-playlists=no",        // D-SINK-44: mpv's origin rule for nested entries
   "--save-watch-history=no",           // D-SINK-44: every path, durably
   "--log-file=",                       // every URL, durably
+  "--stream-record=",                  // O8 (owner, 2026-12-28): no copy but the plugin's own recording
   "--reset-on-next-file-clr",          // D-SINK-51: the previous channel's headers
   "--osd-playlist-entry=title",        // ${playlist} draws the URL otherwise
   "--drag-and-drop=no",                // D-PLY-46: a dropped URL is an entry no gate saw

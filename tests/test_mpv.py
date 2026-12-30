@@ -83,7 +83,7 @@ PINNED_OPTIONS = ("demuxer-lavf-o", "demuxer-lavf-propagate-opts", "drag-and-dro
                   "load-unsafe-playlists",
                   "log-file", "osd-playlist-entry", "player-operation-mode", "prefetch-playlist",
                   "reset-on-next-file", "save-watch-history", "script-opts", "scripts", "stream-lavf-o",
-                  "tls-verify", "watch-later-dir")
+                  "stream-record", "tls-verify", "watch-later-dir")
 TLS_PRELUDE_PRE_PIN = [
     ["set_property", "tls-verify", True],
     ["set_property", "stream-lavf-o", {}],
@@ -95,6 +95,8 @@ TLS_PRELUDE_PRE_PIN = [
     ["change-list", "demuxer-lavf-o", "append", "format_whitelist=" + FORMATS],
     ["get_property", "load-auto-profiles"],
     ["set_property", "load-auto-profiles", "no"],
+    # O8: read, and written only where it names a file ("" here).
+    ["get_property", "stream-record"],
     ["get_property", "tls-verify"],
     ["get_property", "stream-lavf-o"],
     ["get_property", "demuxer-lavf-o"],
@@ -106,6 +108,8 @@ TLS_PRELUDE_PRE_PIN = [
     ["get_property", "http-proxy"],
     # D-SINK-120: `property not found` on this fake, so nothing follows it.
     ["get_property", "curl-enabled"],
+    # O8: the seventh reading.
+    ["get_property", "stream-record"],
 ]
 # The options the pin block sets from the command line: a FakeMpv given these
 # as `cmdline` (and the pinned values as `props`) is a player launched by this
@@ -256,7 +260,9 @@ class FakeMpv:
                     # lane-p2a: and the stats overlay loaded (measured: True).
                     "load-stats-overlay": True,
                     # D-SINK-102: mpv's own default under --no-config, "".
-                    "http-proxy": ""}
+                    "http-proxy": "",
+                    # O8: unset, "" (the relay rig's R31 reads it on a real player).
+                    "stream-record": ""}
     # mpv 0.41 answers `yes` and `no` of these choices as booleans (measured for
     # load-auto-profiles: "auto" before, False after `set ... no`; and for
     # drag-and-drop: False for `no`, lane-p1b 2026-10-29).
@@ -634,7 +640,8 @@ def current_props(sock, relay_port=None, **more):
     where = helper.player_dirs(sock)
     props = dict(PINNED_PROPS)
     props.update({"load-select": False, "save-watch-history": False, "load-unsafe-playlists": False,
-                  "osd-playlist-entry": "title", "log-file": "", "watch-later-dir": where["watchLater"],
+                  "osd-playlist-entry": "title", "log-file": "", "stream-record": "",
+                  "watch-later-dir": where["watchLater"],
                   "drag-and-drop": False, "prefetch-playlist": False, "load-console": False,
                   "load-stats-overlay": False,
                   "script-opts": dict({helper.MPV_OSC_TITLE_KEY: helper.MPV_OSC_TITLE_VALUE},
@@ -1914,7 +1921,8 @@ class PinnedTlsTest(MpvTestCase):
         for key in ("save-watch-history", "load-unsafe-playlists", "load-select", "script", "scripts-append",
                     "watch-later-directory", "osd-playlist-entry", "drag-and-drop", "script-opts-append",
                     "input-commands", "player-operation-mode", "reset-on-next-file", "log-file",
-                    "no-load-select", "prefetch-playlist", "load-console", "load-osd-console"):
+                    "no-load-select", "prefetch-playlist", "load-console", "load-osd-console",
+                    "stream-record"):
             with self.subTest(key=key):
                 profiles = [{"name": "protocol.http", "options": [{"key": key, "value": "yes"}]}]
                 server = self.start(props={"profile-list": profiles}, cmdline={"tls-verify"})
@@ -2332,6 +2340,89 @@ class OwnListsTest(MpvTestCase):
         self.assertEqual([c for c in server.commands if c[0] == "loadfile"], [])
         self.assertIn("2 other TLS pins are not held", stderr)
         self.assertNotIn("239.255.0.2", stdout + stderr)
+
+
+class StreamRecordPinTest(MpvTestCase):
+    """O8 (the owner's decision of 2026-12-28): a `stream-record` line in the
+    user's own mpv.conf, a profile or another client of the socket makes
+    mpv write every file it plays to a path the plugin never listed. The
+    option is pinned empty on the launch argv, after the user's tokens, and
+    stays refused as a token; the property is cleared and read back before
+    every load and at the probe, and a player that will not hold it empty
+    is not fed. Called through the shipping functions over a FakeMpv that
+    answers as mpv does (rule 12, rule 10)."""
+
+    PORT = OwnListsTest.PORT
+    SAFE = OwnListsTest.SAFE
+    LOADFILE = PinnedTlsTest.LOADFILE
+    player = OwnListsTest.player
+    writes = staticmethod(OwnListsTest.writes)
+
+    def test_the_launch_argv_ends_with_the_pin_after_the_users_tokens(self):
+        """The user's tokens reach mpv through the options file the argv
+        names (D-SINK-47); the pin stands after that name, in the pin block
+        before its last token, and is the last word on the option."""
+        argv = helper.mpv_launch_argv(self.sock, ["--stream-record=/tmp/x.ts"], relay_port=self.PORT)
+        named = [i for i, token in enumerate(argv) if token.startswith("--stream-record")]
+        self.assertEqual([argv[i] for i in named], ["--stream-record="])
+        include = [i for i, token in enumerate(argv) if token.startswith("--include=")]
+        self.assertEqual(len(include), 1)
+        self.assertLess(include[0], named[0])
+        self.assertEqual(argv[-1], helper.MPV_TLS_VERIFY)
+        self.assertIn("--stream-record=", helper.mpv_pin_block(helper.player_dirs(self.sock), self.PORT))
+
+    def test_the_token_is_still_refused(self):
+        tokens = ["--stream-record=/tmp/x.ts", "--stream-record=", "--stream-record", "--cache=yes"]
+        args, rejected = helper.filter_mpv_args(tokens)
+        self.assertEqual(args, ["--cache=yes"])
+        self.assertEqual(rejected, tokens[:3])
+
+    def test_a_set_property_is_cleared_before_the_load(self):
+        props = dict(PINNED_PROPS, **{"stream-record": "/tmp/copy.ts"})
+        server = self.start(props=props, cmdline=PINNED_CMDLINE)
+        code, payload, _, stderr = self.play("--id", "t:espn.us")
+        self.assertEqual(code, 0, stderr)
+        clear = server.plain.index(["set_property", "stream-record", ""])
+        load = server.plain.index(self.LOADFILE)
+        self.assertLess(clear, load)
+        self.assertEqual(server.props["stream-record"], "")
+
+    def test_a_player_that_holds_the_pin_gets_no_write(self):
+        server = self.start(props=dict(PINNED_PROPS), cmdline=PINNED_CMDLINE)
+        code, payload, _, stderr = self.play("--id", "t:espn.us")
+        self.assertEqual(code, 0, stderr)
+        self.assertIn(["get_property", "stream-record"], server.plain)
+        self.assertNotIn(["set_property", "stream-record", ""], server.plain)
+
+    def test_a_player_that_will_not_clear_it_is_not_fed(self):
+        for kwargs in ({"refuse": {"stream-record"}}, {"missing": {"stream-record"}}):
+            with self.subTest(**{k: sorted(v) for k, v in kwargs.items()}):
+                props = dict(PINNED_PROPS)
+                if "refuse" in kwargs:
+                    props["stream-record"] = "/tmp/copy.ts"
+                server = self.start(props=props, cmdline=PINNED_CMDLINE, **kwargs)
+                code, payload, _, _ = self.play("--id", "t:espn.us")
+                self.assertEqual(code, 1)
+                self.assertEqual(payload["error"]["code"], "tls_unverified")
+                self.assertEqual([c for c in server.commands if c[0] == "loadfile"], [])
+                self.assertNotIn("/tmp/copy.ts", json.dumps(payload))
+                server.close()
+
+    def test_the_probe_migrates_an_adopted_player_that_has_it_set(self):
+        server, client = self.player("http://stream.example.test/live", LISTS, **{"stream-record": "/tmp/copy.ts"})
+        result = helper.migrate_tls(client, self.PORT)
+        self.assertEqual(result, dict(self.SAFE, migrated=True))
+        self.assertIn(["set_property", "stream-record", ""], self.writes(server))
+        self.assertEqual(server.props["stream-record"], "")
+        server.done()
+
+    def test_the_probe_reads_a_player_it_cannot_clear_as_unpinned(self):
+        server, client = self.player("http://stream.example.test/live", LISTS, refuse={"stream-record"},
+                                     **{"stream-record": "/tmp/copy.ts"})
+        result = helper.migrate_tls(client, self.PORT)
+        self.assertEqual(result, dict(self.SAFE, unpinned=1, migrated=True))
+        self.assertFalse(helper.tls_properties_safe(result["verify"], result["optionCount"], result["unpinned"]))
+        server.done()
 
 
 class ChannelLoadOptionsTest(unittest.TestCase):

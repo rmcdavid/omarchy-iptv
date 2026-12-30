@@ -395,6 +395,11 @@ OPTIONS = {
     "osd-playlist-entry": ("choice", "title"),
     "log-file": ("string", ""),
     "watch-later-dir": ("string", ""),
+    # O8 (the owner's decision of 2026-12-28): "" unset, as mpv's other
+    # unset string options read; a real player with the pin block reads ""
+    # (observed by the relay rig's case R31, where any other answer would
+    # refuse the load it plays). The helper reads it before every load.
+    "stream-record": ("string", ""),
     # lane-p1c (2026-10-29): the rest of what the tree's
     # read-back asks set-from-commandline of (every option the pin block
     # holds), and what the adoption writes, at mpv 0.41.0's own defaults --

@@ -12,6 +12,7 @@
   "Key/value list, Object settings list, [file]) and for aliases; flags and numbers",
   "in bulk carry none. An alias takes its target's class. ASCII only.",
   "D-SINK-102 (2026-11-14): --http-proxy moves from warned to pinned, its pin the relay pin `--http-proxy=http://127.0.0.1:{relayPort}` beside the resume folder at the head of the pin block, {relayPort} the port of the listener the helper's spawn bound; --demuxer-lavf-o no longer warns.",
+  "O8 (the owner's decision of 2026-12-28): --stream-record moves from reserved to pinned, its pin --stream-record= (empty) after --log-file=; the helper also clears the property and reads it back before every load and at the probe.",
   "D-SINK-120 (2026-12-08): re-read against mpv 0.42.0. --curl-enabled and --playlist-inherit-options are reserved; --curl-enabled is not in the pin block (an older mpv refuses an option it lacks on its command line): the helper sets it off over IPC before every load and reads it back."
  ],
  "mpv": {
@@ -30,8 +31,8 @@
  "counts": {
   "allowed": 856,
   "base": 8,
-  "pinned": 26,
-  "reserved": 41,
+  "pinned": 27,
+  "reserved": 40,
   "warned": 5
  },
  "pinBlock": [
@@ -50,6 +51,7 @@
   "--load-unsafe-playlists=no",
   "--save-watch-history=no",
   "--log-file=",
+  "--stream-record=",
   "--reset-on-next-file-clr",
   "--osd-playlist-entry=title",
   "--drag-and-drop=no",
@@ -2818,8 +2820,9 @@
   },
   "--stream-record": {
    "type": "String",
-   "class": "reserved",
-   "why": "writes the stream itself to a durable file"
+   "class": "pinned",
+   "pin": "--stream-record=",
+   "why": "writes every file the player plays to a path the plugin never listed, with no bound; pinned empty by the owner's decision of 2026-12-28 (O8), so a line in the user's own mpv.conf, a profile or another client cannot set it, and read back before every load"
   },
   "--stretch-dvd-subs": {
    "type": "Flag",

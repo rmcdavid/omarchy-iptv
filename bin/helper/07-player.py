@@ -513,6 +513,7 @@ MPV_PIN_BLOCK = (
     "--load-unsafe-playlists=no",        # D-SINK-44: mpv's origin rule for nested entries
     "--save-watch-history=no",           # D-SINK-44: every path, durably
     "--log-file=",                       # every URL, durably
+    "--stream-record=",                  # O8 (owner, 2026-12-28): no copy but the plugin's own recording
     "--reset-on-next-file-clr",          # D-SINK-51: the previous channel's headers
     "--osd-playlist-entry=title",        # ${playlist} draws the URL otherwise
     "--drag-and-drop=no",                # D-PLY-46: a dropped URL is an entry no gate saw
@@ -602,6 +603,14 @@ OWN_LIST_SCHEMES = ("rtp", "rtsp")
 MPV_AUTO_PROFILES_PROP = "load-auto-profiles"
 # D-SINK-60: read back with the TLS pins (read_tls_state says why).
 MPV_RESET_PROP = "reset-on-next-file"
+# O8 (the owner's decision of 2026-12-28): `stream-record` names a file mpv
+# writes the stream into, for every file it plays, with no bound and no
+# listing; a line in the user's own mpv.conf, a profile or another client of
+# the socket could set it. Pinned empty on the launch argv, and read back
+# with the TLS pins before every load and at the probe (read_stream_record),
+# so that everything the plugin's player saves is a recording the plugin
+# made (bin/helper/13-record.py writes with `dump-cache`, never with this).
+MPV_STREAM_RECORD_PROP = "stream-record"
 DEMUXER_TLS_ON = frozenset(("tls_verify", "verify"))
 DEMUXER_TLS_FORBIDDEN = frozenset(("ca_file", "cafile", "verifyhost", "listen", "external_sock", "http_proxy"))
 # D-SINK-121 and D-SINK-122 (2026-12-11, round 2): the keys the pins hold in
