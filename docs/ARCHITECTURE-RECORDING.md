@@ -153,13 +153,17 @@ and one ends it:
   only; the rig's K3 repeats it on a file of every scheme the plugin plays
   (nine) and finds 0 hits on each (OBSERVED, J991, section 10).
 - The pinned format and protocol lists did not stop the writer (OBSERVED,
-  S1). **One option moves, by the owner's decision O8 (section 9)**:
-  `--stream-record` goes from reserved to pinned (READ
+  S1). **Two options move: one by the owner's decision O8 (section 9),
+  one by the lead's call J1137 extending it**: `--stream-record` goes
+  from reserved to pinned (READ
   bin/helper/07-player.py:516, in the pin block at :502, after
   `--log-file=`; still refused as a token, READ :122), so the option
-  fixture now counts 856 allowed, 40 reserved, 27 pinned, 8 base, 5 warned
-  (READ tests/fixtures/mpv-options.json; the mpv option guard reads the
-  same, OBSERVED in round og). `--stream-dump` and `--o` stay reserved
+  fixture counted 856 allowed, 40 reserved, 27 pinned, 8 base, 5 warned
+  after round og; and `--demuxer-cache-unlink-files` goes from reserved
+  to pinned at `immediate` (J1137, round fin, section 9), so it now
+  counts 856 allowed, 39 reserved, 28 pinned, 8 base, 5 warned (READ
+  tests/fixtures/mpv-options.json; the mpv option guard reads the same,
+  OBSERVED in round fin). `--stream-dump` and `--o` stay reserved
   (READ :178). The recording's own command, `dump-cache`, is untouched by
   it.
 - The manual calls the command experimental: "all details about it may
@@ -769,6 +773,20 @@ which the rig cannot make without root (D-REC-16).
 **Stated.** A keeper that cannot write its record (the runtime folder is
 gone) stops the dump and exits (J970).
 
+**The last record (D-REC-20, J1126; built in round fin).** The helper
+keeps one more file beside the record: `<socket>.rec.last.json`, the
+one ended record it last replaced (a start that wrote over it) or
+acknowledged itself (the record stop's own acknowledgement of a
+`stopped` record), written atomically under the record lock, 0600 in
+the 0700 runtime folder, each time over the one before, so never more
+than one (READ bin/helper/13-record.py). A human's `player record ack`
+without the shell's token keeps none. `player record ack --token T`
+removes it when its token is T. So an ending that only a timed-out
+verb's lost reply carried is still on disk for the next reading.
+Stated (D-REC-40, open): when the shell's acknowledgement of it is
+refused or deferred and no later reading comes, the file stays, and
+after a shell restart the first reading tells that ending once more.
+
 ### 2.5 The verbs
 
 In a new helper part, `bin/helper/13-record.py`.
@@ -939,6 +957,15 @@ where `apply_channel` sends it on its own client after the build gate
   of the view (`RECORD_VIEW_FIELDS`); any field outside those forms
   is left out. The record file is this account's alone (0600 in the
   0700 runtime folder); this is the reader's own hygiene.
+
+**`lastRecord` (D-REC-20, J1126; built in round fin).** `status` (its
+answer and its error reply alike) and every record verb's reply carry
+`lastRecord`: the view of the last record of 2.4, or null, printed
+through `REPLY_READINGS` like `record` and `previous` (READ
+bin/helper/06-failed.py, bin/helper/03-io-playlist.py). An
+acknowledgement whose token names only the last record answers
+`acked` with its view. `player probe` and the other player verbs'
+replies do not carry it.
 
 ### 2.6 What crosses argv, the environment, the pipes and the socket
 
@@ -2126,6 +2153,20 @@ once for a token, and then acknowledges the record by its token, which
 removes it. The first settle had the card raised by "the shell that ran
 the acknowledging verb" and never said when a shell runs it, so an
 ending nobody's verb was waiting for had no card until the next start.
+Since round fin the trigger reads `lastRecord` (2.5) as well as
+`record` and `previous`: a token no card and no line has told is told
+once, by its card or its saved line (J1111), and then acknowledged by
+its token, so an ending that only a lost reply carried is told, and
+D-REC-20 is no longer the exception to "each ending is told once"
+(J1126; READ model/record.mjs `recordKept`, `recordFollowUp`,
+Service-record.js). Where the one reading after a timed-out verb shows
+the pressed record, or a record not yet told, as the last record, that
+reading tells it and neither `Recording stopped` nor `Try again` is
+said (`recordNoAnswerVerdict`). A press that arrives while that one
+reading is still pending is answered `busy` with the busy sentence and
+leaves the reading pending (D-REC-27, J1131). Fuzzed in round fin over
+300 sequences at each of four seeds with the health tick: told by
+neither 0 at every seed.
 
 **The words.** One fixture, `tests/fixtures/record-words.json`, run by
 node and Python.
@@ -2191,17 +2232,23 @@ that is read again at the build with the other phrases.
 There is no refusal by position (J986) and none by scheme or codec
 (J991).
 
-**Accessibility.** The bar's accessible name is the one new published
-text, held by the probe's L2-BAR-09 to -12 (check_bus's `record` group;
-OBSERVED in a nested cage in round og). The tracks panel draws
-`Stop the recording to change tracks` (`Model.RECORD_TRACKS_REFUSAL`)
-while a recording is live and the picker is past `asking` or `idle`
-(READ Guide.qml:134), and its read-back is held by L2-PANEL-05 and -06,
-but no line of that panel reaches the bus: its message `Text` declares
-no Accessible role or name, so L2-PANEL-05's bus half is red (D-REC-29,
-open, a question for the lead) and L2-PANEL-06 cannot go red (D-REC-30).
-The panel shows the refusal for any state past `asking` while a
-recording is live, a real failure included (D-REC-32, open). The settings
+**Accessibility.** The bar's accessible name and the tracks panel's
+line are the new published texts. The bar's is held by the probe's
+L2-BAR-09 to -12 (check_bus's `record` group; OBSERVED in a nested cage
+in round og). The tracks panel's line is one static-text node whose
+name is the line drawn, ignored while hidden (READ Guide.qml, the
+panel's message Text; D-REC-29, J1135). Every line it takes is a fixed
+sentence of the plugin's own. It reads `Stop the recording to change
+tracks` (`Model.RECORD_TRACKS_REFUSAL`) while a recording is live and
+the panel is listed, or after a selection the helper refused with its
+code `recording`, which the service keeps in `tracksError`; any other
+failure reads `The player did not answer`, as before recording
+(D-REC-32, J1138). A refusal that lands after the recording has ended
+reads `The player did not answer` too (D-REC-41, open). L2-PANEL-05
+holds the sentence as one label on the bus, and L2-PANEL-06 its absence
+with no recording, shown red by a guide that published it (D-REC-30).
+OBSERVED in a nested cage in round fin: 524 checks, 0 failures, an
+empty baseline (rectracks 25). The settings
 are edited in the host's form, so no editable field of the plugin is
 added. A real screen reader is UNVERIFIED, as for the rest of the guide.
 
@@ -2215,14 +2262,14 @@ stays" is stated exactly.
 |---|---|---|---|
 | Notifications, tooltips, guide text, console | the state line, the bar's tooltip line, one card | fixed words and numbers; the folder as the user typed it; the card names no channel, file or path (section 6); a node sweep of `notifyArgv` over the new event | the folder setting is the user's own text, shown to the user |
 | IPC output | the `record` verb's replies, `status`'s `recording` field | numbers, booleans, fixed words | nothing |
-| The helper's stdout, status files and stderr | the record verbs' replies; a THIRD status file, the record file; the intent file | `REPLY_READINGS` rows for `file`, `folder` and the record's channel name; the record file holds no id of the channel, raw or read, only a SHA-256 over the recording's token and the id, and the replies carry no id of it (J1015, 2.4); the intent file holds a token and one fixed word; a usage error names options, never values | rule 5's sentence "every reply and both status files" must name the third (lane D). The record file itself holds the recordings folder's REAL path as written in `folder`, not a reading of it: the settle finds the folder again from it. So a folder setting that holds a login keeps it there whole, 0600 in the 0700 runtime folder, read only by the helper; every reply prints the field through its `REPLY_READINGS` reading (J1047, C7-2). It is the user's own typed setting, the text shell.json already holds |
-| The accessibility bus | the bar's name gains `, recording` | fixed words; no editable field is added; the folder is on no node (L2-BAR-11) | a real screen reader is UNVERIFIED; the tracks panel's sentence is drawn and not published (D-REC-29) |
+| The helper's stdout, status files and stderr | the record verbs' replies; a THIRD status file, the record file; the intent file | `REPLY_READINGS` rows for `file`, `folder` and the record's channel name, in `record`, `previous` and `lastRecord` alike; the last record's file (2.4) holds the same view, 0600 in the 0700 runtime folder; the record file holds no id of the channel, raw or read, only a SHA-256 over the recording's token and the id, and the replies carry no id of it (J1015, 2.4); the intent file holds a token and one fixed word; a usage error names options, never values | rule 5's sentence "every reply and both status files" must name the third (lane D). The record file itself holds the recordings folder's REAL path as written in `folder`, not a reading of it: the settle finds the folder again from it. So a folder setting that holds a login keeps it there whole, 0600 in the 0700 runtime folder, read only by the helper; every reply prints the field through its `REPLY_READINGS` reading (J1047, C7-2). It is the user's own typed setting, the text shell.json already holds |
+| The accessibility bus | the bar's name gains `, recording`; the tracks panel's line is published (J1135) | fixed words; no editable field is added; the folder is on no node (L2-BAR-11) | a real screen reader is UNVERIFIED |
 | Process argv | the start, stop, toggle and acknowledge verbs; the keeper | `--name` and `--record-dir` join the private values (READ model/mpv.mjs:822); the keeper's argv is the stub, the verb, the socket and three numbers; OBSERVED S1: no URL part, login, header or title on any command line sampled | nothing |
 | The environment, and the window before the shield | the start verb's environment holds the channel's name and the folder for the stub's start-up window | the same shield and the same window as every private helper run; the keeper's environment holds no private name, and no `OMARCHY_IPTV_` name at all, by its own filter (2.2) | the window itself, as CLAUDE.md states it for the fetch verbs |
 | The MPRIS bus | nothing | not touched | - |
 | Qt text layout | new strings on the state line and in the help panel | PlainText, as the text format guard requires | - |
 | The player's on-screen display | three kinds of line | `record_osd_text`: a word that picks a row and four counts, no `$`; its amounts from `record-amounts.json`, which both sides run, and its lines from `record-osd.json`, Python's alone | the user's own `--osd-level=0` turns them off |
-| Files that outlive the player | **the recording is one, by design** | section 5: the plugin's own subfolder 0700, the file 0600 and private before the first byte, a local disk, bounded | a `stream-record` line in the user's own mpv.conf or a profile is switched off (O8, built in round og: pinned empty, cleared and read back before every load and at the probe); another client of the socket, or a key binding in the user's own input.conf, can still set `stream-record` during a file, until the next load or probe clears it, or start its own `dump-cache`: copies the plugin neither bounds nor lists (D-REC-28, open) |
+| Files that outlive the player | **the recording is one, by design** | section 5: the plugin's own subfolder 0700, the file 0600 and private before the first byte, a local disk, bounded | a `stream-record` line in the user's own mpv.conf or a profile is switched off (O8, built in round og: pinned empty, cleared and read back before every load and at the probe); another client of the socket, or a key binding in the user's own input.conf, can still set `stream-record` during a file, until the next load or probe clears it, or start its own `dump-cache`: copies the plugin neither bounds nor lists (D-REC-28, accepted by J1136: a deliberate act of the user's own socket or binding, lasting for that file). `--demuxer-cache-unlink-files` is pinned to `immediate` the same way (J1137, round fin: refused as a token, set back and read back before every load and at the probe; the relay rig's R32 at the sink); set to `no` between loads it keeps nothing of the file already playing (OBSERVED, R32 (iv)) and the next load sets it back (D-REC-39, open). `--o`, `--stream-dump`, `--ao-pcm-file` and `--vo-image-outdir` stay reserved and not pinned: each takes the picture or the sound away in place of playing, so none saves a copy silently (accepted, J1137) |
 | A log file the user's own mpv.conf asks for | `--log-file` is reserved on the launch argv (READ bin/helper/07-player.py:122) but, by the owner's earlier decision, a reserved option that is not pinned still applies from the user's own mpv.conf | nothing: the user's own option, the same account | such a log holds the `dump-cache` command with the recording's absolute path, channel letters included, and every `recorder` line. Stated |
 | The TLS peer; the relay; where provider data sends this machine | nothing | no new connection during a dump: OBSERVED S1 (one new descriptor, the file) and S4 (e) (no new socket). That the relay is mpv's only TCP peer was sampled by the rig's proof run before any dump (60 of 60), not during one; the build's K6 watches it during one | - |
 | The player we did not start | a record verb could feed another build's player | the build gate, asked on the start verb's and on the keeper's own connection; `outdated` with zero commands (J967), and from the keeper `start_failed`, detail `outdated` (J1013) | a record file left by another build's keeper reads as `state: other` |
@@ -2232,7 +2279,7 @@ stays" is stated exactly.
 | A number a provider makes this machine allocate | the bitrate sizes a FILE | the bounds of section 4 | the overshoot of one tick; the folder's total over many recordings |
 | Free-text redaction at a new durable sink | the file name | the name rule gates the WHOLE name through the redactor's reading and keeps letters, digits, spaces, `-` and `+` only (J968) | look-alikes and spellings the fold does not read (D-SINK-150's class) |
 | What a stream server's answer opens | the stream now feeds mpv's MUXER as well as its decoders | nothing new is opened: the output is a plain file by the path invariant (2.3) | the muxer is a new parser inside the player; a stream that crashes it ends the picture, and leaves no core |
-| The player's configuration surface | one new COMMAND, and one option moved from reserved to pinned (`--stream-record`, O8) | the IPC surface table (section 10), held by a call: the stub player records every command and property it receives across the suite, and refuses a command outside the table (J977) | a new behaviour behind `dump-cache` in a later mpv: the recording scenario at every cut and host round |
+| The player's configuration surface | one new COMMAND, and two options moved from reserved to pinned (`--stream-record`, O8; `--demuxer-cache-unlink-files`, J1137) | the IPC surface table (section 10), held by a call: the stub player records every command and property it receives across the suite, and refuses a command outside the table (J977) | a new behaviour behind `dump-cache` in a later mpv: the recording scenario at every cut and host round |
 | The player's own stdout | nothing | the keeper's stdio is `/dev/null`; reading mpv's log for `recorder` errors is kept out of the first slice (J984; D-PLY-48's rule) | - |
 | The shell's console, through a Process that fails to start | the record slot's argv | the argv holds nothing private; the slot and argv sweeps hold it | - |
 | The TLS key log | nothing | the keeper's environment drops the key-log names, as the player's does (READ bin/helper/07-player.py:2181) | - |
@@ -2266,7 +2313,8 @@ on the picture; keeping the machine awake; a hidden working name; a
 network share, a FUSE mount, a removable-format disk or a memory-backed
 folder as the target; a dialog to choose the folder; pausing a
 recording; a kernel file-size limit; any change to the reserved set, the
-pin block or the option fixture; and a promise that every file plays to
+pin block or the option fixture beyond O8's `--stream-record` and
+J1137's `--demuxer-cache-unlink-files`; and a promise that every file plays to
 its last packet.
 
 It does not start again. When the provider's stream ends, fails, goes
@@ -2336,10 +2384,30 @@ docs/STATUS.md's decisions log):
   (no file appears with the pin; one does under the helper of 983d8826).
   Between loads nothing holds it: another client of the socket, or a key
   binding in the user's own input.conf, can set it, and only the next
-  load or probe reads and clears it (D-REC-28, open). The cost, as
+  load or probe reads and clears it (D-REC-28, accepted by the lead's
+  call J1136). The cost, as
   the owner was told: a user's own `stream-record` line no longer applies
   in the plugin's player. Its bracket is in CLAUDE.md, rule 5's TLS peer
   entry.
+  **[2026-12-30, J1137, the lead's call under the owner's standing
+  authority of 2026-11-09, extending the owner's decision O8 to one more
+  option so the owner can overturn it; built in round fin (recp
+  192444f1, 5ebb8fd1)]** `--demuxer-cache-unlink-files` is pinned to
+  `immediate`, mpv's default, after `--stream-record=` in both mirrors,
+  still refused as a token; `read_cache_unlink` is the eighth reading of
+  `unpinned` (mpv answers `no` as false), and `secure_player` sets it
+  back only where it does not read `immediate`. With `cache-on-disk`,
+  `whendone` or `no` keeps the disk cache file, a copy of the stream, at
+  a path the plugin never listed, silently while the channel plays as
+  usual: O8's own reason. mpv reads it when it makes a file's cache, so
+  a runtime set beats the launch pin for the next file (measured), which
+  is why it is held over IPC too. Observed at the sink by the relay
+  rig's R32 (7 failed under the helper of c384d077, 14 passed with the
+  pin). The cost, told to the owner: whoever keeps mpv's disk cache
+  files after exit through their own mpv.conf loses that in the plugin's
+  player. A set between loads keeps nothing of the file already playing
+  (OBSERVED) and the next load sets it back (D-REC-39). Its bracket is
+  in CLAUDE.md beside O8's.
 
 **Told, or to be told with this document, not asked** (J979, as corrected by J985, J986, J987 and J993,
 by the settle's J996, J997, J998 and J1003, by the second settle's
@@ -2451,7 +2519,7 @@ scripts/release.py:154).
 | `Service-record.js` (new, imported as `ServiceRecord`) | its build stamp first; the key and the IPC verb as runs of the helper's toggle (J1009), the start, the stop, the exit handler, the no-start path, the reading of the record in every reply that carries one, the card and the acknowledgement by token (J1010), the timer of its own on which it asks `status` while its last reading shows a record that is live or not acknowledged, and its reading at a shell's start (J1022), the settling stop for a keeper `status` says is gone (J1012), the IPC verb |
 | `Service.qml` | the slot `recordProc`, its flag and watchdog, `property var recording`, the forwarders, the IPC verb, `ownBuildStamps()` |
 | `Service-player.js` | hands the `record` field of the status, play, probe, start, stop and restart replies on; the service's `stop()`, wherever the split has it, takes whether the user asked, and only the user's own stops pass the flag (J1011) |
-| `Guide.qml` | Ctrl+R in `handleSharedKey`, reached through `handleKeyHostKey` (the key host's body moved, unchanged, into a root function); `toggleRecording()` and `onRecordSaid`; the state line's `recording`; the tracks sentence; `stopPlayback` as `stop(true)`. The help row is the model's and needed no edit (as built in round og) |
+| `Guide.qml` | Ctrl+R in `handleSharedKey`, reached through `handleKeyHostKey` (the key host's body moved, unchanged, into a root function); `toggleRecording()` and `onRecordSaid`; the state line's `recording`; the tracks sentence; `stopPlayback` as `stop(true)`. The help row is the model's and needed no edit (as built in round og). Round fin: the tracks panel's line published; the refusal for a failed reply only for the code `recording` (`service.tracksError`) |
 | `BarWidget.qml` | passes `recording` to the three composers; the inert wheel; the stop click's `stop(true)` (as built in round og) |
 | `manifest.json` | three schema entries and their defaults |
 | `tests/fixtures/player-bounds.json`, `tests/fixtures/player-argv.json` | both are held by BOTH mirrors today. The bounds fixture gains the record verbs' sums and the re-derived sums; as built (J1035): `stopLadder` keeps its five rungs, since the new step is not a rung (no grace, no stage, taken once before the first rung), and a `_stopLadderComment` beside it says where the step is; `playerProbe` gains `record` in `keys` and in `reply`; `pendingCensus` gains a `player stop --asked`, listed as any stop. A third shared fixture moved, `tests/fixtures/local-refusals.json`: its whole replies of `player start`, `restart`, `stop` and `probe` gain `"record": null` |
@@ -2843,6 +2911,16 @@ floors are re-levelled at the cut.
   `docs/QA-RESULTS.md`; `docs/STATUS.md` (M2-06's row, and a row for
   every id the build files).
 - This document, kept level with what is built.
+
+**Written in round fin (2026-12-30)**: lane D wrote the README's
+Recording section and the rest of its sentences, the `record toggle`
+example in `contrib/bindings.lua`, CLAUDE.md's entries, and
+docs/PRODUCT.md, ARCHITECTURE.md, ARCHITECTURE-PLAYER.md,
+HELPER-SPLIT.md, QA-PLAYER.md, QA.md, PLAN-M2.md and
+M5-01-LIVE-REWIND.md (recp 74007c0a, 5e55bc6d, a133d8a8);
+SERVICE-SPLIT.md was already level. The merge's document pass wrote
+docs/STATUS.md, docs/UX.md, docs/QA-RESULTS.md and this document. The
+CHANGELOG entry is handed back for the cut and is not written.
 
 ## 11. The measurement record
 
@@ -3302,8 +3380,30 @@ panel's probe ceilings, red on 983d8826, fixed in round og), D-REC-32
 number being typed is committed before Ctrl+R), D-REC-34 (the bar tells a
 record whatever `playing` reads), D-REC-35 (the inert wheel forgets a
 partial notch), D-REC-36 and D-REC-37 (two test rows not written). Open
-points of this document that wait for the lead: D-REC-28, D-REC-29,
-D-REC-32 to D-REC-35, and D-REC-38 (options of `--stream-record`'s class,
-`--o`, `--stream-dump`, `--ao-pcm-file`, `--vo-image-outdir` and
-`--demuxer-cache-unlink-files`, still reserved and not pinned, filed from
-the round's verify).
+points of this document that waited for the lead then: D-REC-28,
+D-REC-29, D-REC-32 to D-REC-35, and D-REC-38 (options of
+`--stream-record`'s class, filed from the round's verify); each is
+settled below.
+
+**What round fin changed (2026-12-30).** Round og's gate was green and
+dev was pushed to c384d077; the lead's calls J1135 to J1141, under the
+same authority, settled its points and ordered round fin. J1135: the
+tracks panel's line is published (section 6; D-REC-29 and D-REC-30
+fixed). J1136: D-REC-28 accepted (section 7). J1137:
+`--demuxer-cache-unlink-files` pinned to `immediate`, extending O8, and
+the other four options of D-REC-38 accepted (sections 2.1, 7 and 9).
+J1138: the service keeps the code of a refused track selection and the
+guide shows the recording sentence only for `recording` (section 6;
+D-REC-32 fixed). J1139: D-REC-33, -34 and -35 accepted as built. J1140:
+the two test rows written (D-REC-36, D-REC-37 fixed). J1141: the order.
+Round fin also built J1126's fix for D-REC-20 (2.4, 2.5, section 6) and
+J1131's for D-REC-27 (section 6), and lane D's documents (10.6), and
+handed back these, now on the board: D-REC-39 (the cache-file option
+set between loads), D-REC-40 (the last record told once more after a
+shell restart before its acknowledgement lands), D-REC-41 (a refusal
+that lands after the recording ended), D-REC-42 (the fuzz driver's
+default runs no health tick), D-REC-43 (a test that starts qml without
+gdb), D-REC-44 (UX.md's glyph table, fixed in the same pass) and
+D-REC-45 (two Python rows that expect a `status` reply without
+`lastRecord`). Open points of this document that wait for the lead:
+D-REC-39 to D-REC-41.

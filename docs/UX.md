@@ -406,6 +406,16 @@ title reads `Asking the player…`; a player that does not answer reads `The
 player did not answer`; with nothing playing the key says `Nothing is
 playing` in the footer and opens nothing. Nothing is remembered across
 channels or restarts in this milestone.
+**[2026-12-30, M2-06, round fin]** While a recording is live the line reads
+`Stop the recording to change tracks` (`Model.RECORD_TRACKS_REFUSAL`) once
+the panel is listed, and after a selection the helper refused with its code
+`recording`; any other failed reply reads `The player did not answer`, as
+before recording (D-REC-32, the lead's call J1138; a refusal that lands after
+the recording ended reads that too, D-REC-41, open). The line is published:
+one static-text node whose name is the line drawn, ignored while hidden
+(D-REC-29, the lead's call J1135; section 7's table). Every line it takes is
+a fixed sentence of the plugin's own. docs/ARCHITECTURE-RECORDING.md
+section 6.
 
 ## 3. Keyboard map
 
@@ -478,7 +488,7 @@ x).
 | `r` / `R` | Refresh playlist and EPG now. Footer shows `Refreshing...` then the result; a desktop notification reports the outcome (6.4). |
 | `/` | Enter search mode (query preserved). |
 | `Ctrl+G` | Flip between the channel list and the **channel wall** (2.4b). A MODIFIED key by necessity, for the same reason `Ctrl+S` is: it is handled in `handleSharedKey`, which serves search mode too, and the guide OPENS in search mode where every bare printable character is query text. A bare letter would be unreachable on the screen the user starts on. The cursor is shared, so the place survives the flip. **The view persists for the life of the shell session, not per open**: `keepLoaded: true` means the guide item is never destroyed between summons, and `open()` does not reset `wallView`. That is deliberate as of 2026-09-25 -- a view the user chose should be there when they come back, and resetting it every open would make the key feel broken -- but it was DOCUMENTED as the opposite first, and a preflight caught the shipped CHANGELOG saying so. It is not written to disk: a fresh shell starts in the list, so an existing user sees no change until they press the key. |
-| `Ctrl+R` | **[2026-12-29, M2-06, round og]** Record this channel, or stop the recording (the record key). Handled in `handleSharedKey` beside `Ctrl+G`, so it works in the list, the search and on the wall; it does nothing in the Tracks picker, the programme detail, the Keys panel, a confirm dialog or Sources, and in the Sources form `Ctrl+R` stays the form's reveal key. The guide shows the service's one passing line (`recordSaid`, through the one transient): a second line replaces the first, and with the guide closed it shows nothing (J1133); a `busy` answer says nothing in the guide (J1134). A channel number being typed is committed first, as for `Ctrl+G` (D-REC-33, open). docs/ARCHITECTURE-RECORDING.md section 6 |
+| `Ctrl+R` | **[2026-12-29, M2-06, round og]** Record this channel, or stop the recording (the record key). Handled in `handleSharedKey` beside `Ctrl+G`, so it works in the list, the search and on the wall; it does nothing in the Tracks picker, the programme detail, the Keys panel, a confirm dialog or Sources, and in the Sources form `Ctrl+R` stays the form's reveal key. The guide shows the service's one passing line (`recordSaid`, through the one transient): a second line replaces the first, and with the guide closed it shows nothing (J1133); a `busy` answer says nothing in the guide (J1134). A channel number being typed is committed first, as for `Ctrl+G` (D-REC-33, accepted by the lead's call J1139). docs/ARCHITECTURE-RECORDING.md section 6 |
 | `Tab` / `Shift+Tab` | Enter search mode (same as `/`; PanelKeyCatcher emits `tabRequested`). |
 | `Esc` | If a committed query is active: clear it and stay in list mode. Otherwise close the guide. |
 | `0`-`9` | Reserved for channel numbers (M2). Ignored in M1. |
@@ -919,12 +929,12 @@ the silent failure this feature exists to prevent).
 (recording, waiting or no data) the leading glyph is the record glyph
 U+F044A, at the head of the chain: above paused and behind live, which it
 replaces while it lasts (`Model.barGlyph`). The record is read off the
-service whatever `playing` reads (D-REC-34, open), so with `playing` false
+service whatever `playing` reads (D-REC-34, accepted by the lead's call J1139), so with `playing` false
 the glyph is drawn at the idle alpha. The tooltip gains one line,
 `Recording: 12 min, 840 MiB, in <folder as shown>` (`Recording (waiting):
 ...`, `Recording (no data): ...`). The accessible name gains `, recording`
 before the build's words and never the folder. The wheel zaps nothing
-while a recording is live and forgets a partial notch (D-REC-35, open). A
+while a recording is live and forgets a partial notch (D-REC-35, accepted by the lead's call J1139). A
 right click still stops the player, as `stop(true)`, the user's own stop,
 which ends a recording with no card. OBSERVED on the accessibility bus in
 a nested cage by the probe's L2-BAR-09 to -12; the folder is on no node.
@@ -1138,6 +1148,7 @@ calls it with the width left after the group column is hidden, `gap` =
 | Playing (row trail, footer) | 󰐊 | U+F040A | nf-md-play |
 | Failed this session (row trail), banner, notifications | 󰀦 | U+F0026 | nf-md-alert |
 | Loading (empty state) | 󰇘 | U+F01D8 | nf-md-dots_horizontal |
+| Recording (bar lead glyph, while a recording is live) | (by codepoint) | U+F044A | nf-md-record (D-REC-44; 4.8's "Recording (M2-06)") |
 | Refresh (notification glyph) | 󰑐 | U+F0450 | nf-md-refresh |
 | Behind live (bar lead glyph, M5-01, 4.8). [2026-11-12, D-DOC-30: this cell also read "Recent (notification)", a use that does not exist: no notification carries this glyph and the guide's Recent column draws none.] | 󰋚 | U+F02DA | nf-md-history |
 | Paused (bar lead glyph; already `GLYPHS.tvPause`, confirmed in the installed font by fc-query) | 󰿑 | U+F0FD1 | nf-md-television_pause |
@@ -1427,6 +1438,7 @@ marker until something observes it.
 | Track picker (2.9) | `Accessible.Dialog` | `Audio and subtitles` | **DECLARED, NOT OBSERVED.** `Accessible.ignored` while closed, like the wall while it does not present |
 | Track picker header | `Accessible.Heading` | `Audio` / `Subtitles` | **COMPOSED, NOT OBSERVED.** `Model.trackAccessibleName` returns the header's label for a header row |
 | Track picker row | `Accessible.ListItem` | `Model.trackAccessibleName`: `<label>, <detail parts>, audio|subtitles, selected, N of M` -- position over the CHOOSABLE rows, not the drawn ones, because a header is not a choice | **COMPOSED, NOT OBSERVED.** The title and detail are scrubbed twice before they reach this name (PLAN-M3 decision 6): the helper redacts and drops `external-filename`, `Model.parseTracks` scrubs again |
+| Track picker message line (2.9) | `Accessible.StaticText` | the line drawn: `Asking the player...`, `The player did not answer`, `Nothing is playing` or `Stop the recording to change tracks` | **OBSERVED** in a nested cage (round fin, recf 0c110d0f: the caged probe's L2-PANEL-05 holds the refusal as one label in rectracks and L2-PANEL-06 its absence in rvtracks, 524 checks, 0 failures). `Accessible.ignored` while hidden. [2026-12-30, D-REC-29, the lead's call J1135] |
 | Channel row | -- | suffixes `, favorite`, `, playing`, `, now <programme> until <HH:MM>`, `, failed` | `, favorite` **OBSERVED-ONCE** (the prototype asked `Model.rowAccessibleName` for a favourite row's name and then required that exact string on the bus). `, playing`, `, now ... until <HH:MM>` and `, failed` are **COMPOSED only** (`Model.rowAccessibleName`, 5 node assertions): no scenario fixture sets a playing, a now/next or a failed row, so three of the four states a user most needs to hear are string builders with a promise attached. A suffix becomes OBSERVED when a filed run populates it, and not before |
 | Channel row | `Accessible.focused` = hasCursor | -- | **OBSERVED-ONCE.** Prototype only. No landed scenario asserts the `focused` state, and it is the one state a screen-reader user navigating rows depends on most |
 | Channel row | -- | `, row N of M` appended last, after `, failed` | **PROMISED AND DELIVERED.** This row previously read "never promised here and never delivered" and both clauses were false, which is rule 13 drift inside the table written to end rule 13 drift. Promised at `docs/UX-GUIDE-AT-SCALE.md:768` and `:865` (ruling D5); delivered at `Model.js:4213-4215` (`rowAccessibleName({name:'Channel 7', rowIndex:7, rowCount:10000})` returns `Channel 7, row 8 of 10,000`); wired at `Guide.qml:2452`; asserted in `tests/Model.test.js`. The real caveat, which survives: `rowCount` is what the LIST holds, so under a query it is the capped 200 the header counts against, not the true match total, which stays in the footer |

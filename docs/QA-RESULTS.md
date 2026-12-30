@@ -58062,3 +58062,69 @@ helper's, the stream gate's, the release's, `test_record*`, the a11y and bar mod
 eight that read scripts by shape), one discover each: 48 of 48 OK, 1,711 tests. The stub's
 `--self-test` OK. The QML spec 124 passed, 0 failed, 0 skipped (under gdb, offscreen; gdb's
 batch `kill` makes the wrapper's status 1, the inferior exited normally).
+
+### Round fin: every ending told once, the cache-file pin, the Tracks line (2026-12-30)
+
+The lead's calls J1135 to J1141 (with J1126 and J1131). Two worktrees cut from dev c384d077,
+merged into reci (60250195 brings recp, no conflict; 678707ee brings recf, one conflict in the
+stub's part table, settled by taking one side and `split-helper.py --seal`). The crash journal
+read 7 before and after every run below.
+
+**The cache-file pin (recp 192444f1, 5ebb8fd1; J1137, D-REC-38).**
+`--demuxer-cache-unlink-files=immediate` after `--stream-record=` in both mirrors' pin blocks,
+still refused as a token; `read_cache_unlink` is the eighth reading of `unpinned`, and
+`secure_player` sets it back where it does not read `immediate`. Measured first on mpv 0.42.0 in
+the relay rig's namespace: a runtime set of `no` beats the launch pin for the next file (a cache
+file is left after the player quits), mpv answers `no` as JSON false, and a set during a file
+keeps nothing of that file. Eight unit rows in tests/test_mpv.py (CacheUnlinkPinTest and the
+per-file profile loop), each of seven one-decision mutants red (1 to 5 rows; the model's pin
+block without it, 17 of 4,895 node checks), 8 of 8 green after each restore. The relay rig's R32
+read 7 passed and 7 failed under the helper of c384d077, 14 passed and 0 failed on the tree, and
+12 passed and 2 failed with the runtime set-back removed (the play then fails closed,
+`tls_unverified`). The relay rig whole on 5ebb8fd1: 341 passed, 0 failed (the rig's own count
+340; 37 mpv and 36 relay processes). The mpv option guard: 936 options classified, allowed 856,
+reserved 39, pinned 28, warned 5, base 8. Findings: D-REC-39.
+
+**Every ending told once (recf 17221ba4, 891838ac; J1126, J1131, J1138).** The helper keeps the
+last ended record a start replaced or a stop acknowledged (`<socket>.rec.last.json`) and prints
+it as `lastRecord` in `status` and the record verbs' replies; the shell tells it once and
+acknowledges it; a press over a pending owed reading is busy; the service keeps a failed tracks
+reply's code in `tracksError`. Ten helper rows (LastRecordTest) and ten node rows read red on
+c384d077 (1 failure and 13 errors; 10 of 10) and green on the tree; sixteen one-decision mutants,
+each red. The fuzz driver, 300 sequences a seed: with the health tick, told by neither 0 at seeds
+7001, 3001, 11001 and 13001; without it, 11 at 7001 and at 3001, none of them the lost-reply
+family, which read 4 and 4 on c384d077 (D-REC-42). Findings: D-REC-40, D-REC-42.
+
+**The Tracks line and the test rows (recf a75fe69a, 0c110d0f; J1135, J1138, J1140).** The panel's
+message Text is one static-text node named by the line drawn, ignored while hidden; the refusal
+for a failed reply only for the code `recording`. The D-REC-32 node row read 1 of 9 red on
+c384d077's Guide.qml; RecordChecks (7 rows) and the bar's recording case each red under every
+mutant (five and three).
+
+- P1, 2026-12-30 05:14:02 to 05:16:37: `scripts/a11y-probe.sh` as the child of a nested headless
+  cage on `private-bus.sh`'s bus, recf a75fe69a: 524 checks, 1 failure (L2-CEIL-rectracks, 25
+  over 24), L2-PANEL-05 passes, off baseline.
+- P2, 05:17:05 to 05:19:39: the same with Guide.qml mutated to show the refusal with no
+  recording: 524 checks, 4 failures, L2-PANEL-06 among them (D-REC-30 can go red).
+- P3, 05:20:51 to 05:23:25: the same on recf 0c110d0f (rectracks measured at 25, the one new node
+  the refusal's label): **524 checks, 0 failures, 492 distinct ids, on baseline**, exit 0; the
+  baseline is empty.
+- K1, 05:23:30 to 05:35:15: `scripts/dev-harness/key-scenario.sh live` on `private-bus.sh`'s bus
+  in its own nested headless cage, `OMARCHY_IPTV_HARNESS_SOFTWARE_GPU=1`, recf 0c110d0f: **158
+  passed, 0 failed**, exit 0, 704.4 s; RECORD B52 to B60 nine of nine; 0 `Binding loop`,
+  TypeError or ReferenceError lines in the logs.
+- The QML spec on 0c110d0f: 124 passed, 0 failed (under gdb, offscreen). Node 4,905 checks, 0
+  failures. Findings of the guide's lane: D-REC-41, D-REC-43.
+
+**Lane D (recp 74007c0a, 5e55bc6d, a133d8a8).** The README's Recording section, a `record toggle`
+example in contrib/bindings.lua (tests/test_plugin_id.py's count 8 -> 9, red then green), CLAUDE.md
+and eight other documents. `check-readme-notices` 0 problems over 78 quotes; the host citation tests
+45 OK; `omarchy plugin validate .` 0. Finding: D-REC-44, fixed in the merge's document pass.
+
+**The merged head (reci 678707ee; the merge agent, 2026-12-30).** `node tests/Model.test.js`
+4,905 checks, 0 failures. 37 Python modules (the player's, the relay's, the stub's, the helper's,
+`test_record*`, the a11y and bar modules, the release's and the split guards'), one discover each:
+35 OK and 2 red, 1,585 tests: tests/test_mpv.py's StatusTest and tests/test_reply_shown.py's
+BoundaryTest each expect a `status` reply without `lastRecord` (D-REC-45). Every fast static guard
+and `release.py check` 0; the stub's `--self-test` OK. The QML spec 124 passed, 0 failed, 0 skipped
+(under gdb, offscreen; the inferior exited normally, gdb's batch `kill` makes the wrapper's status 1).
