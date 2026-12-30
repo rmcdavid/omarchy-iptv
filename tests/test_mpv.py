@@ -2779,6 +2779,9 @@ class StatusTest(MpvTestCase):
             # Recording (J1010): the status reply carries the record beside
             # the socket, null when there is none.
             "record": None,
+            # D-REC-20 (J1126): and the last ended record a start replaced
+            # or a stop acknowledged, null when there is none.
+            "lastRecord": None,
         })
         self.assertNotIn("path", stdout)
         for secret in ("user:pw", "/live/", "1.m3u8", "provider.example.test"):

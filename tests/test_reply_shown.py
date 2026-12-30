@@ -226,6 +226,11 @@ class BoundaryTest(unittest.TestCase):
             "previous.folder": {"ok": True, "kind": "player-record", "previous": {
                 "state": "ended", "folder": "~/" + p("Videos") + "/omarchy-iptv"}},
             "previous.name": {"ok": True, "kind": "player-record", "previous": {"state": "ended", "name": p("News")}},
+            "lastRecord.file": {"ok": True, "kind": "status", "lastRecord": {
+                "state": "ended", "file": "IPTV 2026-12-26 21.05.33 " + p("News") + ".ts"}},
+            "lastRecord.folder": {"ok": True, "kind": "status", "lastRecord": {
+                "state": "ended", "folder": "~/" + p("Videos") + "/omarchy-iptv"}},
+            "lastRecord.name": {"ok": True, "kind": "player-record", "lastRecord": {"state": "ended", "name": p("News")}},
         }
 
     def test_every_field_is_read_at_emit(self):
