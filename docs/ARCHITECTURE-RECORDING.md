@@ -8,7 +8,7 @@ Not built: the guide and the bar (lane G), the README and lane D's other
 documents, and O8's pin (section 9).** Not released. It is the
 specification the build works from, and it says what the build does
 where the build settled a silence or a wrong number (the lead's calls
-J1026 to J1061 and J1073 to J1123, section 12).
+J1026 to J1061 and J1073 to J1130, section 12).
 
 - **What started it.** The owner's order of 2026-12-26: "Then let's start on
   recording the current channel." That order overturns docs/PRODUCT.md's
@@ -27,7 +27,8 @@ J1026 to J1061 and J1073 to J1123, section 12).
   J1018 to J1024, which this text applies; then the helper's build and its
   fix rounds (J1025 to J1061), the rig and the model and the service
   (lanes R and M, J1073 to J1098), a check-and-fix round (J1102 to
-  J1118), and a settle round (J1119 to J1124). Every call is the lead's under the owner's standing authority
+  J1118), a settle round (J1119 to J1124) and a last fix round (J1125 to
+  J1130). Every call is the lead's under the owner's standing authority
   of 2026-11-09, recorded in docs/STATUS.md's decisions log, and the owner
   can overturn any of them.
 - **What the owner decided.** O7 and O8 (section 9), on 2026-12-28, by
@@ -651,7 +652,9 @@ asks one reading and compares it with the record it held at the press
 (section 6 has the lines). The endings already told are the last 16
 tokens, none dropped earlier, so a reading that lands after an
 acknowledgement, or a reply after a reading, tells nothing twice
-(`recordMemoAdd`, `RECORD_MEMO_MAX`). Held by service-harness rows; K40 observes the card's
+(`recordMemoAdd`, `RECORD_MEMO_MAX`), and that one reading says no gone
+line for a pressed record whose ending a card, a line or the service's
+acknowledgement already took (J1125). Held by service-harness rows; K40 observes the card's
 trigger with a rig reader in the shell's place, and the service's own
 timer is NOT REACHED in the rig.
 
@@ -1490,8 +1493,9 @@ OBSERVED by the rig), so the rate alone never says it. **After a jump of
 the cache's end BACK by more than one tick's length (`RECORD_TICK_S`,
 5 s; an encoder restart, a looped channel, a PTS wrap) the end is taken
 as the highest again and counts as moved (J1119), so the stall and
-first-bytes clocks run from the jump as they did before J1108: mpv
-0.42's dump stands for good after such a jump (OBSERVED four times, K19
+first-bytes clocks run from the jump while the cache's end climbs again,
+as it did at the player (a provider that stops there reads no data;
+J1129): mpv 0.42's dump stands for good after such a jump (OBSERVED four times, K19
 and K33, the file at 23 MB from 36 s to 180 s), and the recording ends
 `write_failed` at the stall's bound, `start_failed`/`no_bytes` at the
 first-bytes bound before a first byte, the file kept as far as the jump
@@ -2077,7 +2081,7 @@ Each is named against the sink list of CLAUDE.md rule 5.
 |---|---|---|
 | The key: Ctrl+R in the guide's list, search and wall, in `handleSharedKey` beside Ctrl+G (READ Guide.qml:1946 and Guide.qml:1979). The only other Ctrl+R is the Sources form's reveal (READ Guide.qml:3093), in another mode. No key in the tracks, detail, help, confirm or Sources modes | - | - |
 | The IPC verb `record start`, `record stop`, `record toggle`: always with its argument, as `pip toggle` and `back <seconds>` are. `record toggle` and the record key run the helper's `player record toggle`, where the choice between start and stop is made from the record as it is then (J1009). Whether a one-parameter IPC function can be called bare is UNVERIFIED, so no bare form is promised | as `pip` does (J1090, `recordIpcAsk`): `{"ok":true,"kind":"record","requested":"<mode>","state":"applying"}`, or `{"ok":false,"kind":"record","requested":"<mode>","error":"busy"}` while the slot holds a run, or `{"ok":false,"kind":"record","error":"bad_mode"}`, through `Model.ipcJson`; the outcome is read in `status`'s `"recording": {seconds, bytes, waiting, noData}`, null when no record is live (`ipcRecording`). A `record stop` over no record, or over an ended record whose word is not `stopped`, says nothing (D-REC-15, accepted) | IPC output: numbers, booleans and fixed words. No name, no path |
-| The state line (`Model.playbackStateText`, READ model/rewind.mjs:93) | `Recording 12:05, 840 MiB`; `Recording (waiting) 12:05, 840 MiB`; `Recording (no data) 12:05, 840 MiB`; `1:32 behind live, recording 12:05`; the passing lines `Starting recording`, `Recording to <folder as shown>`, `Recording saved: 12 min, 840 MiB`, `Nothing was recorded.` for a record that holds no byte (J1089), and `Recording did not answer. Try again.` for a user's record verb that never starts or answers outside the table, and for one that timed out, whose helper exited with no complete reply and whose one reading shows the same record, or no record where none or an ended one was, or could not be read (J1088, J1122); for such a timed-out verb that reading says instead `Recording to <folder as shown>` for a live record where none was, `Recording stopped` for the pressed live record gone (`RECORD_GONE_LINE`; the record is gone, so no amounts), and nothing for a record ended or `ending` (its card or line tells it); a key press while the service's own acknowledgement or settling stop holds the slot, or while a signalled helper's exit is owed, says the toggle's `busy` sentence (J1088, J1122); the refusals. Nothing is drawn for `ending` (J1094). Each ending is told once, by its card or by its line (J1111) | guide text: fixed words, numbers, and the folder as shown. PlainText |
+| The state line (`Model.playbackStateText`, READ model/rewind.mjs:93) | `Recording 12:05, 840 MiB`; `Recording (waiting) 12:05, 840 MiB`; `Recording (no data) 12:05, 840 MiB`; `1:32 behind live, recording 12:05`; the passing lines `Starting recording`, `Recording to <folder as shown>`, `Recording saved: 12 min, 840 MiB`, `Nothing was recorded.` for a record that holds no byte (J1089), and `Recording did not answer. Try again.` for a user's record verb that never starts or answers outside the table, and for one that timed out, whose helper exited with no complete reply and whose one reading shows the same record, or no record where none or an ended one was, or could not be read (J1088, J1122); for such a timed-out verb that reading says instead `Recording to <folder as shown>` for a live record where none was, `Recording stopped` for the pressed live record gone (`RECORD_GONE_LINE`; the record is gone, so no amounts) unless its token is already told, by its card or its line, or acknowledged by the service, when nothing is said (J1125), and nothing for a record ended or `ending` (its card or line tells it); a key press while the service's own acknowledgement or settling stop holds the slot, or while a signalled helper's exit is owed, says the toggle's `busy` sentence (J1088, J1122); the refusals. Nothing is drawn for `ending` (J1094). Each ending is told once, by its card or by its line (J1111), with one exception: an ending that only a timed-out verb's lost reply carried is told by nothing (D-REC-20, open; J1129) | guide text: fixed words, numbers, and the folder as shown. PlainText |
 | The help panel | `Ctrl+R   record this channel, or stop recording`, lower case as its neighbours (J1092, `RECORD_KEY_MEANING`) | the plugin's own string. Footer pairs: none in list mode; the search-mode pair is the second slice's (J976). The help row is lane G's to place; the model's string is built |
 | The bar (`Model.barGlyph`, READ model/view.mjs:122; the tooltip and the accessible name composers; the wheel handler in `BarWidget.qml`) | the record glyph at the head of the chain, above paused (told, not asked, J976); a tooltip line `Recording: 12 min, 840 MiB, in <folder as shown>`, or `Recording (waiting): ...`, or `Recording (no data): ...`; the accessible name gains `, recording`, before the build's words (J1094); the wheel is inert; a right click still stops the player | the tooltip is rendered by the host; the accessible name reaches the accessibility bus. Fixed words, numbers, the folder as shown |
 | Lines on the picture (`show-text`, sent by the keeper, composed by `record_osd_text` in the helper alone) | `Recording`; `Recording saved: 12 min, 840 MiB`; `Nothing was recorded` for a recording that ended before its first byte (J1025); `Recording stopped: <reason>. Saved 12 min, 840 MiB` | the player's on-screen display, which property-expands its argument. `record_osd_text` takes a word and four counts: the seconds, the bytes, and the two bounds in force, which the limit phrases print (the defaults when absent); every argument but the word is read as a count, and the word only picks a row of the reason table; a word the table does not know gives no line. A word whose picture cell below is `-` (`player_quit`, `player_gone`, `start_failed`, `keeper_lost`, `ended`) gives no line at all, also when nothing was recorded; every other word says `Nothing was recorded` for an empty file (J1025). ASCII, no `$`, at most 80 characters: a line that would be longer loses its amounts, never its bound (inside the clamps the longest line is 76 characters: OBSERVED by the build for `file_gone`, the longest phrase; INFERRED for the rest from the phrases' lengths). The amounts: whole MiB rounded down under 1 GiB, from there GiB with one decimal rounded down and no decimal when it is 0 (`5 MiB`, `840 MiB`, `1.5 GiB`, `20 GiB`); whole minutes rounded down, so a recording under a minute reads `0 min`; the bound in force as `4 hour`, `90 minute` or `75 second` (whole hours, else whole minutes, else seconds). J1035; the wording is the build's, and no call words it. Held by a fixture the helper alone runs, `record-osd.json`: the shell never composes this line, so it has no model twin, unlike `rewind_osd_text` (READ bin/helper/08-player-verbs.py:3126 and bin/helper/08-player-verbs.py:3419), which the shell composes too. The amounts inside it come from `record-amounts.json`, which both sides run. No standing sign on the picture |
@@ -3231,3 +3235,19 @@ row is red only under load (D-REC-23); J1114's parsed record is the
 probe vector's alone, in tests/fixtures/player-argv.json, since
 helper-args.json's `parsed` are argv lists. J1124: the order from here (two fix agents,
 this document pass, a verifier, the gate, the push).
+
+**What the last fix round changed (2026-12-29 evening).** Its verifier
+found one ending told twice (VF-1). The lead settled it by J1125 to
+J1130, under the same authority. J1125: the one reading after a
+timed-out verb says no gone line for a pressed record whose token is
+already told, by its card or its line, or acknowledged (2.4, section 6;
+D-REC-25). J1126: D-REC-20 stays open and its fix is chosen (the
+helper's `status` names the last record it replaced or acknowledged),
+built in a round of its own. J1127: a record whose player reports a rate
+while its cache's end stands and `underrun` stays false is ended only by
+its time or size limit (D-REC-26, accepted). J1128: the lane's choices
+for the gone line, `ending` and `Try again` stand as built (section 6).
+J1129: section 6 names D-REC-20 as the one exception to "each ending is
+told once", and 2.9 says the clocks run from a jump only while the
+cache's end climbs again. J1130: the order (this round, a verifier, the
+gate, the push).

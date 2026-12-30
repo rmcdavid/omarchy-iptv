@@ -57983,3 +57983,27 @@ The merge on reci (recm2 into 25c233ed, no conflict): node 4,880 checks, 0 failu
 Findings of this round: D-REC-19 (P4, accepted by J1119), D-REC-20 (P3, open), D-REC-21 to
 D-REC-23 (P4, accepted by J1123), D-REC-24 (P4, open); D-REC-1 to D-REC-6 fixed on dev,
 D-REC-7 narrowed, D-REC-18 accepted by J1123.
+
+### The fix5 round (2026-12-29, the calls J1125 to J1130)
+
+The service (the X-V lane, reci a5b68d7b on 13745804). J1125: the one reading after a
+timed-out record verb says no `Recording stopped` for a pressed record whose token is already
+told or acknowledged. The unit block of tests/Model.test.js read 45 passed and 1 failed on
+13745804's code, the slot rows of tests/service-slot-rows.js 66 and 1; on the fix 46 and 0,
+67 and 0. Three one-decision mutants, each red: the told, carded and acknowledged test made
+false (unit 1 failed, slot rows 1), the told list left out of it (unit 1), the service
+handing the verdict no lists (slot rows 1). The slot row that keeps a busy control slot's own
+reply from being taken for the owed reading is unchanged.
+
+The fuzz (the fix4 verifier's driver, the health tick driven; seeds 7001 to 7300 and 3001 to
+3300, and seed 7108 alone). The driver wrapped the verdict with two arguments and so called it
+as 13745804 did; the copy run here passes the third through, and with it dropped seed 7108
+still read a card and a line. With it passed: card and line for one token 0, 0 and 0 (1 in
+the 7001 run at 13745804, seed 7108); told twice 0; `Try again` said and then changed 0; a
+slot left taken 0; a line of the run's own kind while a user's signalled helper was owed 0;
+told by neither card nor line 3 and 4, every one an ending only a lost reply carried
+(D-REC-20). Every other count is the verifier's at 13745804. Node 4,882 checks, 0 failures;
+`test_record*` 371 tests OK.
+
+Findings of this round: D-REC-25 (P3) fixed on dev by J1125; D-REC-26 (P4) accepted by
+J1127; D-REC-20 open, its fix chosen by J1126.
