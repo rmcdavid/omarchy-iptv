@@ -63,7 +63,7 @@ SITES = [
     ('tests/a11y/host_guide.qml', r'item\.manifest = \{ id: "([^"]+)" \}', 1),
     # What the user binds: the host resolves `omarchy-shell shell toggle <id>`
     # and `omarchy-shell <id> <verb>` by the manifest id. Every occurrence.
-    ('contrib/bindings.lua', r'omarchy-shell (?:shell toggle )?([a-z0-9]+\.[a-z0-9.]+)', 8),
+    ('contrib/bindings.lua', r'omarchy-shell (?:shell toggle )?([a-z0-9]+\.[a-z0-9.]+)', 9),
     ('contrib/omarchy-menu.jsonc', r'omarchy-shell shell toggle ([a-z0-9]+\.[a-z0-9.]+)', 1),
     # The install directory is named after the id, and release.py's check
     # matches the README's helper instruction against this form.

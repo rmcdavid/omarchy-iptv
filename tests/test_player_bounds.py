@@ -429,6 +429,8 @@ def walk_player_verb(verb, survivor_answers=0, lock_at=None, bind_after=None, ol
                            helper.MPV_CURL_PROP: False, "profile-list": [],
                            # O8: the pinned empty stream-record.
                            helper.MPV_STREAM_RECORD_PROP: "",
+                           # J1137: the pinned disk cache unlink, mpv's default.
+                           helper.MPV_CACHE_UNLINK_PROP: helper.MPV_CACHE_UNLINK_PIN,
                            # D-PLY-39: the handshake's version and the
                            # carry's values, so a player that answers every
                            # request slowly answers them as one of this build.

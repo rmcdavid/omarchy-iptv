@@ -891,6 +891,9 @@ bar entry, read by the service through `shell.barConfig`.
 | `mpvArgs` | string | `""` | whitespace-split; each token must match `^--[a-z0-9][a-z0-9-]*(=.*)?$`; reserved names (`--input-ipc-server`, `--wayland-app-id`, `--title`, `--force-media-title`, `--idle`, `--script(s)`, `--config-dir`, `--load-scripts`, `--tls-verify`, `--stream-lavf-o`, and their `--no-` forms) are dropped with a console warning. This list is the M1 set plus the three later entries worth naming here; `MPV_RESERVED` in the model and its python mirror are the current list and `ARCHITECTURE-PLAYER.md` 4.12 is the register of why each name is on it. The two TLS entries are opposites and 4.15 is where that is specified: `--tls-verify` is the one entry the reserved list does not make safe by itself (D-SINK-13), and `--stream-lavf-o` is the one the reserved list is the only way to close (D-SINK-15). A single string was chosen over a JSON array because `omarchy bar set` writes strings by default and users copy examples from the README. **[2026-10-29, lane-p2a, D-SINK-47: the kept tokens reach the player through a 0600 options file named by `--include`, and the helper through the environment; no command line carries one.]** |
 | `showChannelName` | boolean | true | widget-only, `!== false` |
 | `maxRecents` | integer | 10 | `clampInt(1..50)` |
+| `recordDir` | string | `""` | **[2026-12-30, M2-06 (docs/ARCHITECTURE-RECORDING.md 5.1)]** the recordings' base folder; empty is `~/Videos`, the only base ever created. Trimmed by the model and handed to the helper as a private value (`OMARCHY_IPTV_ARGS`, never argv); the helper judges it at each start (absolute after `~/`, at most 1,024 bytes, no control character, an existing folder of root or this account on an allowed local filesystem, outside the plugin's folders) and a refusal echoes no path |
+| `recordMaxMinutes` | integer | 240 | **[2026-12-30, M2-06]** whole minutes, parsed as every integer setting and clamped to 1..1440 (`SETTING_RANGES`, model/build.mjs); the helper's `--max-seconds` clamps to 60 s .. 24 h |
+| `recordMaxGiB` | integer | 20 | **[2026-12-30, M2-06]** whole GiB (powers of 1,024), clamped to 1..1024; the helper's `--max-bytes` clamps to 64 MiB .. 1 TiB |
 
 Credentials caveat: Xtream-style URLs embed username/password. They live in
 `shell.json` (mode 0600 only because the plugin now makes it so before it
@@ -5828,7 +5831,8 @@ The model, `Model.mjs` and `model/*.mjs` (ES modules since D-REL-5,
     the host's own panel loader is observed.]**
 
 **The helper's parts (D-REL-7).** `bin/omarchy-iptv` is a stub that makes the
-process non-dumpable (D-SINK-9) and then compiles `bin/helper/NN-*.py`, in
+process non-dumpable (D-SINK-9) and then compiles `bin/helper/NN-*.py`
+(thirteen since the recording build added `13-record.py`, 2026-12-30), in
 the order its `HELPER_PARTS` tuple lists -- each entry the part's name, its
 length and its CRC-32 -- into its own namespace with
 `exec(compile(source, path, "exec", dont_inherit=True), namespace)`. One

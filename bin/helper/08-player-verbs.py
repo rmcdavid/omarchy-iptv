@@ -864,6 +864,22 @@ def read_stream_record(client: MpvIpc) -> int | None:
     return 0 if value == "" else 1
 
 
+def read_cache_unlink(client: MpvIpc) -> int | None:
+    """J1137 (extending the owner's decision O8): 0 when this player's
+    `demuxer-cache-unlink-files` reads `immediate`, 1 when it reads anything
+    else (`whendone`, or `no`, which mpv answers as false), None when that
+    cannot be read (the caller refuses None). With `cache-on-disk` set, any
+    other value keeps the disk cache file of the next file the player opens,
+    a copy of the stream at a path the plugin never listed. The launch argv
+    pins it (MPV_PIN_BLOCK), so a per-file profile cannot set it on a player
+    of this build; on an adopted older one such a profile is counted by
+    read_profile_threats, as for every pinned option."""
+    ok, value = client.try_command("get_property", MPV_CACHE_UNLINK_PROP)
+    if not ok or not (isinstance(value, str) or value is False):
+        return None
+    return 0 if value == MPV_CACHE_UNLINK_PIN else 1
+
+
 def relay_proxy_held(value: Any, relay_port: Any) -> bool:
     """Whether mpv's `http-proxy` reads as the relay pin for `relay_port`:
     exactly `http://127.0.0.1:<port>` (the launch pin, which mpv restores
@@ -936,6 +952,9 @@ def read_tls_state(client: MpvIpc, relay_port: int | None = None, playing: bool 
     naming a file (read_stream_record). A player that holds one after
     secure_player has cleared it is not fed, and the probe stops it.
 
+    J1137 (extending O8): and an eighth, `demuxer-cache-unlink-files` not
+    reading `immediate` (read_cache_unlink), judged the same way.
+
     D-HOST-24 (2026-12-12; the lead's calls J17 and J19 under the owner's
     standing authority of 2026-11-09): `playing` is the probe's reading
     (migrate_tls), of a player in which a file the helper loaded may be
@@ -979,8 +998,9 @@ def read_tls_state(client: MpvIpc, relay_port: int | None = None, playing: bool 
     proxy_off = (0 if relay_proxy_held(proxy, relay_port) else 1) if ok and isinstance(proxy, str) else None
     # D-SINK-120: and a sixth, mpv 0.42's libcurl backend (read_curl_backend).
     # O8: and a seventh, `stream-record` naming a file (read_stream_record).
+    # J1137: and an eighth, the disk cache file kept (read_cache_unlink).
     parts = (demuxer_unsafe, auto_on, reset_on, threats, proxy_off, read_curl_backend(client),
-             read_stream_record(client))
+             read_stream_record(client), read_cache_unlink(client))
     unpinned = None if any(part is None for part in parts) else sum(parts)
     return verify, count, unpinned
 
@@ -1038,6 +1058,11 @@ def secure_player(client: MpvIpc, playing: bool = False) -> None:
     ok, path = client.try_command("get_property", MPV_STREAM_RECORD_PROP)
     if not ok or path != "":
         client.try_command("set_property", MPV_STREAM_RECORD_PROP, "")
+    # J1137: the same for the disk cache file: written only where it does not
+    # read `immediate`; read_cache_unlink is the judge.
+    ok, unlink = client.try_command("get_property", MPV_CACHE_UNLINK_PROP)
+    if not ok or unlink != MPV_CACHE_UNLINK_PIN:
+        client.try_command("set_property", MPV_CACHE_UNLINK_PROP, MPV_CACHE_UNLINK_PIN)
     # NOT reset-on-next-file (D-SINK-60): mpv backed up the options it names
     # when the CURRENT file started and restores them when that file ends, so
     # emptying it now changes nothing about the next load -- and would make

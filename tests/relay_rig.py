@@ -345,9 +345,36 @@ green):
        while the picture moves 6 s (2 s stood still on a helper from
        before the pin too: the player's writes come in blocks). With a helper from before the pin,
        (ii) leaves a file and (iii)'s file goes on growing.
+  R32  J1137 (the lead's call under the owner's standing authority of
+       2026-11-09, extending the owner's decision O8): mpv's disk cache
+       file does not outlive its file in the plugin's player, whatever the
+       user's own mpv.conf says. The rig's mpv.conf holds
+       `cache-on-disk=yes`, a `demuxer-cache-dir` in this run's scratch
+       (one folder an arm) and `demuxer-cache-unlink-files=no`. (i) The
+       control: mpv started by this rig with that mpv.conf and no plugin
+       argv, for 3 s of the provider's direct stream, leaves a non-empty
+       file in its folder after it exits; red, never skipped, when it does
+       not. (ii) The runtime premise, which says why the helper holds the
+       option over IPC and not on the launch argv alone: mpv started by
+       this rig with the plugin's pin (`--demuxer-cache-unlink-files=
+       immediate`) on its command line and that mpv.conf, idle on this
+       run's scratch socket; another client sets the property to `no` and
+       loads the same stream, and a file is left after it quits: a runtime
+       set beats the launch pin for the next file. (iii) The helper's
+       `player start` on the provider's live HLS channel with that
+       mpv.conf: it plays, the property reads `immediate` over the
+       player's IPC, and its folder holds no file while the picture moves
+       2 s nor after `player stop`. (iv) The plugin's player again: another
+       client of its socket sets the property to `no`, which keeps nothing
+       of the file already playing (its cache was made with `immediate`);
+       the helper's `play`
+       of the same channel sets it back before its load, so it reads
+       `immediate`, and the arm's folder holds no file while the picture
+       moves 2 s nor after `player stop`. With a helper from before the
+       pin, (iii) and (iv) leave a file and read `no`.
 
 usage: relay_rig.py --tree DIR --work DIR --runtime DIR --outer-netns ID
-       [--only R26|R27|R28|R29|R30|R31]   that case alone, for work on it: the
+       [--only R26|R27|R28|R29|R30|R31|R32]   that case alone, for work on it: the
                       scenario never passes it, and its count is far below
                       the gate's floor
 Exit 0 green, 1 red, 2 a refusal, 77 when mpv, ffmpeg, ffprobe, openssl or
@@ -1469,7 +1496,7 @@ def main() -> int:
     ap.add_argument("--work", required=True)
     ap.add_argument("--runtime", required=True)
     ap.add_argument("--outer-netns", default="")
-    ap.add_argument("--only", default="", choices=("", "R26", "R27", "R28", "R29", "R30", "R31"))
+    ap.add_argument("--only", default="", choices=("", "R26", "R27", "R28", "R29", "R30", "R31", "R32"))
     opts = ap.parse_args()
     no_core()
     # A TERM (the scenario's bound) unwinds through main's `finally`, which
@@ -1515,6 +1542,9 @@ def main() -> int:
         elif opts.only == "R31":
             rig.parse("pub")
             r31(rig)
+        elif opts.only == "R32":
+            rig.parse("pub")
+            r32(rig)
         else:
             cases(rig, playlists)
     finally:
@@ -1875,6 +1905,9 @@ def f_gate_37_cases(rig: Rig) -> None:
     # R31 (O8, the owner's decision of 2026-12-28): a stream-record line in
     # the user's own mpv.conf saves nothing in the plugin's player.
     r31(rig)
+    # R32 (J1137, extending O8): mpv's disk cache file does not outlive
+    # its file in the plugin's player.
+    r32(rig)
 
 
 class Account:
@@ -3486,6 +3519,149 @@ def r31(rig: Rig) -> None:
         if os.path.lexists(conf):
             os.unlink(conf)
 
+
+R32_PROP = "demuxer-cache-unlink-files"
+# mpv answers the choice `no` as JSON false over IPC (MEASURED on mpv 0.42.0
+# by this case's first run); `immediate` and `whendone` as strings.
+R32_NO = ("no", False)
+
+
+def cache_files(folder: str) -> list[str]:
+    """R32: the names in `folder` (the arm's demuxer-cache-dir), [] when
+    there is none or it cannot be read."""
+    try:
+        return sorted(os.listdir(folder))
+    except OSError:
+        return []
+
+
+def none_while(rig: Rig, folder: str, by: float, seconds: float) -> tuple[bool, list[str]]:
+    """R32: (whether time-pos moved forward `by` seconds within `seconds`,
+    every name seen in `folder` meanwhile), the folder read at each step."""
+    last, moved, seen = None, 0.0, set()
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        seen.update(cache_files(folder))
+        ok, value = rig.ipc("get_property", "time-pos")
+        if ok and isinstance(value, (int, float)):
+            if last is not None and 0 < value - last < 5:
+                moved += value - last
+            last = value
+            if moved >= by:
+                break
+        time.sleep(0.1)
+    seen.update(cache_files(folder))
+    return moved >= by, sorted(seen)
+
+
+def r32_conf(conf: str, folder: str) -> None:
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    with open(conf, "w") as fh:
+        fh.write("cache-on-disk=yes\ndemuxer-cache-dir=%s\n%s=no\n" % (folder, R32_PROP))
+
+
+def r32(rig: Rig) -> None:
+    label = "R32 disk cache file"
+    base = os.path.join(rig.work, "r32")
+    folders = {arm: os.path.join(base, arm) for arm in ("control", "premise", "start", "zap")}
+    conf = os.path.join(rig.home, ".config", "mpv", "mpv.conf")
+    stream = PUB + "/c1/real.ts"
+    channel = "LIVE public"
+    try:
+        # (i) The control: the mpv.conf lines, read by an mpv this rig
+        # starts without the plugin's argv, leave the cache file behind.
+        r32_conf(conf, folders["control"])
+        done = run(["mpv", "--vo=null", "--ao=null", "--force-window=no", "--no-terminal", "--idle=no",
+                    "--load-scripts=no", "--length=3", stream], timeout=30, env=rig.env())
+        left = cache_files(folders["control"])
+        size = sum(file_size(os.path.join(folders["control"], n)) for n in left)
+        rig.check("%s control: mpv started without the plugin's argv, with the same mpv.conf, leaves a cache"
+                  " file in its folder after it exits" % label, done.returncode == 0 and len(left) >= 1 and size > 0,
+                  "exit %d, %d file(s), %d bytes" % (done.returncode, len(left), size))
+        # (ii) The runtime premise: the launch pin alone does not hold the
+        # next file once another client has set the property.
+        r32_conf(conf, folders["premise"])
+        os.makedirs(os.path.dirname(rig.sock), mode=0o700, exist_ok=True)
+        proc = subprocess.Popen(["mpv", "--vo=null", "--ao=null", "--force-window=no", "--no-terminal", "--idle=yes",
+                                 "--load-scripts=no", "--input-ipc-server=" + rig.sock,
+                                 "--%s=immediate" % R32_PROP],
+                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                env=rig.env(), preexec_fn=no_core)
+        try:
+            up = wait_until(lambda: rig.ipc("get_property", R32_PROP)[0], 10)
+            rig.note_players()
+            _, launched = rig.ipc("get_property", R32_PROP)
+            written, _ = rig.ipc("set_property", R32_PROP, "no")
+            _, set_to = rig.ipc("get_property", R32_PROP)
+            loaded, _ = rig.ipc("loadfile", stream)
+            moved = advanced(rig, 2.0, 15.0)
+            rig.ipc("quit")
+            try:
+                proc.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                pass
+        finally:
+            # This run's own child, still unreaped, signalled through a
+            # pidfd (the rig's teardown would also find it by its socket).
+            if proc.poll() is None:
+                fd = os.pidfd_open(proc.pid)
+                try:
+                    signal.pidfd_send_signal(fd, signal.SIGKILL)
+                finally:
+                    os.close(fd)
+                proc.wait(timeout=10)
+        left = cache_files(folders["premise"])
+        rig.check("%s premise: an mpv launched with the pin, the property set to no at runtime by another client,"
+                  " leaves a cache file for the file it then loads" % label,
+                  up and launched == "immediate" and written and set_to in R32_NO and loaded and moved and len(left) >= 1,
+                  "up %s, launched %r, set %s, reads %r, loaded %s, moved %s, %d file(s)"
+                  % (up, launched, written, set_to, loaded, moved, len(left)))
+        # (iii) The plugin's player started with the mpv.conf lines.
+        r32_conf(conf, folders["start"])
+        reply = rig.start("pub", channel)
+        rig.check("%s: the helper's start with the mpv.conf lines plays" % label, first_state(reply) == "playing",
+                  "got %s/%s" % (code(reply), first_state(reply)))
+        ok, value = rig.ipc("get_property", R32_PROP)
+        rig.check("%s: %s reads immediate on the plugin's player" % (label, R32_PROP), ok and value == "immediate",
+                  "ok %s, %r" % (ok, value))
+        moved, seen = none_while(rig, folders["start"], 2.0, 15.0)
+        rig.check("%s: no cache file in the folder while the picture moves 2 s" % label, moved and not seen,
+                  "moved %s, %d name(s) seen" % (moved, len(seen)))
+        rig.stop()
+        left = cache_files(folders["start"])
+        rig.check("%s: no cache file in the folder after `player stop`" % label, not left,
+                  "%d file(s)" % len(left))
+        # (iv) Another client sets it on the plugin's player; the helper's
+        # next load sets it back first.
+        r32_conf(conf, folders["zap"])
+        reply = rig.start("pub", channel)
+        started = first_state(reply) == "playing"
+        written, _ = rig.ipc("set_property", R32_PROP, "no")
+        _, set_to = rig.ipc("get_property", R32_PROP)
+        rig.check("%s premise: another client sets %s to no on the plugin's player" % (label, R32_PROP),
+                  started and written and set_to in R32_NO, "started %s, set %s, reads %r" % (started, written, set_to))
+        # Observed, not required by the pin: the file already playing made
+        # its cache with `immediate`, so a set during it keeps nothing of it.
+        moved, seen = none_while(rig, folders["zap"], 2.0, 15.0)
+        rig.check("%s: another client's set during a file keeps no cache file of that file" % label,
+                  moved and not seen, "moved %s, %d name(s) seen" % (moved, len(seen)))
+        reply = rig.zap("pub", channel)
+        rig.check("%s: the helper's play after it loads" % label, (reply or {}).get("ok") is True,
+                  "got %s" % code(reply or {}))
+        ok, value = rig.ipc("get_property", R32_PROP)
+        rig.check("%s: the helper's play set %s back to immediate before its load" % (label, R32_PROP),
+                  ok and value == "immediate", "ok %s, %r" % (ok, value))
+        moved, seen = none_while(rig, folders["zap"], 2.0, 15.0)
+        rig.check("%s: no cache file in the folder while the picture moves 2 s after the load" % label,
+                  moved and not seen, "moved %s, %d name(s) seen" % (moved, len(seen)))
+        rig.stop()
+        left = cache_files(folders["zap"])
+        rig.check("%s: no cache file in the folder after `player stop`" % label, not left,
+                  "%d file(s)" % len(left))
+    finally:
+        rig.stop()
+        if os.path.lexists(conf):
+            os.unlink(conf)
 
 if __name__ == "__main__":
     sys.exit(main())

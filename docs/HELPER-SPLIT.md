@@ -195,7 +195,12 @@ Contiguous runs of today's file, cut at its existing banners, by domain:
 | `bin/helper/11-cli.py` | 34,120 | the config shield, the clipboard, the parser, `main` |
 
 The largest part is 70,646 bytes, so each has room to grow about six-fold
-before the ceiling. The parts are mode 100644. The allowlist grows from 31
+before the ceiling. **[2026-12-30: two parts were added after the split,
+each a line in `HELPER_PARTS` and in `ALLOWLIST` together:
+`bin/helper/12-relay.py`, the player's relay (D-SINK-102, released in
+0.20.0), and `bin/helper/13-record.py`, the thirteenth, recording the current
+channel (M2-06, docs/ARCHITECTURE-RECORDING.md; 148,490 bytes on the recording
+build's tree, under the 448 KiB ceiling `release.py check` holds). Not yet released.]** The parts are mode 100644. The allowlist grows from 31
 files to 42.
 
 ## What else changes

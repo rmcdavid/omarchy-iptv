@@ -1410,6 +1410,16 @@ under cage, of a throwaway `TextField` and not of `Guide.qml`, remain the
 attribution of the mechanism and are cited as such in `ARCHITECTURE.md`
 section 6.
 
+### 3.4 Recording the current channel (M2-06, 2026-12-30)
+
+The security cases of recording are not rows of this plan: they are the
+design's own, in docs/ARCHITECTURE-RECORDING.md -- the threat table (section
+7), the unit rows U1 upward (10.4), and the gate's recording scenario
+`scripts/dev-harness/record-scenario.sh` with its rows K1 upward (10.5),
+which runs a real headless player in the relay rig's namespace on a scratch
+socket. Its evidence is in docs/QA-RESULTS.md, from "The recording spike (2026-12-27)" on. The stream-record
+and cache-file pins are held by the relay rig's R31 and R32.
+
 ## 4. Performance gate (PLAN G3, ARCHITECTURE.md section 7, QB4)
 
 Inputs: `https://iptv-org.github.io/iptv/index.m3u` (11,041 entries, 2.5 MB)
@@ -1941,6 +1951,7 @@ omarchy-shell io.github.rmcdavid.iptv next                    # zap ring +1
 omarchy-shell io.github.rmcdavid.iptv previous                # zap ring -1 (R9 name; scaffold has prev, D-QA-04)
 omarchy-shell io.github.rmcdavid.iptv refresh                 # manual refresh -> notification
 omarchy-shell io.github.rmcdavid.iptv stop
+omarchy-shell io.github.rmcdavid.iptv record toggle         # [2026-12-30, M2-06] {"ok":true,"kind":"record","requested":"toggle","state":"applying"}; status then carries "recording" (numbers and booleans, no name or path)
 omarchy-shell io.github.rmcdavid.iptv play 'http://evil.example.test/x'   # "unknown", nothing launched
 omarchy-shell io.github.rmcdavid.iptv play '--script=/tmp/x'              # "unknown"
 qs ipc -n -p /usr/share/omarchy/shell show | grep -A9 'target io.github.rmcdavid.iptv'   # the verb list
@@ -1985,6 +1996,11 @@ rm -rf ~/.cache/omarchy-iptv ~/.local/state/omarchy-iptv /run/user/1000/omarchy-
 diff <(jq -S . /tmp/omarchy-iptv-qa/shell.json.before) <(jq -S . ~/.config/omarchy/shell.json)   # no output
 find ~ -path '*omarchy-iptv*' -not -path '*/omarchy-iptv-qa/*'                                   # no output
 ```
+
+**[2026-12-30, M2-06:** a pass that recorded leaves `~/Videos/omarchy-iptv/` (or
+the `omarchy-iptv` folder of the `recordDir` it set), which the `find` above
+names: the plugin removes no recording, and the README says removal leaves
+them. A pass removes the folder it made by hand, after listing it.**]**
 
 Then remove by hand the `bindings.lua` line and the `omarchy-menu.jsonc`
 entry added in 5.3, and delete `/tmp/omarchy-iptv-qa` once the report is

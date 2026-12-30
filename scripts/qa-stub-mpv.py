@@ -400,6 +400,11 @@ OPTIONS = {
     # (observed by the relay rig's case R31, where any other answer would
     # refuse the load it plays). The helper reads it before every load.
     "stream-record": ("string", ""),
+    # J1137 (extending O8): mpv's default, `immediate`; the pin block names
+    # it too. A runtime set beats the launch pin for the next file, and `no`
+    # reads back as the boolean False (both measured on mpv 0.42.0 by the
+    # relay rig's R32). The helper reads it before every load.
+    "demuxer-cache-unlink-files": ("choice", "immediate"),
     # lane-p1c (2026-10-29): the rest of what the tree's
     # read-back asks set-from-commandline of (every option the pin block
     # holds), and what the adoption writes, at mpv 0.41.0's own defaults --
@@ -433,8 +438,11 @@ OPTIONS = {
 # boolean False (CHOICE_FALSE); its other three words are mpv's own list, not
 # measured one by one.
 CHOICES = {"osd-playlist-entry": ("title", "filename", "both"),
-           "drag-and-drop": ("no", "auto", "replace", "append", "insert-next")}
-CHOICE_FALSE = {"drag-and-drop": "no"}
+           "drag-and-drop": ("no", "auto", "replace", "append", "insert-next"),
+           # J1137: `immediate` and `no` measured (R32); `whendone` is mpv's
+           # own list, not measured.
+           "demuxer-cache-unlink-files": ("immediate", "whendone", "no")}
+CHOICE_FALSE = {"drag-and-drop": "no", "demuxer-cache-unlink-files": "no"}
 # An option mpv takes on the command line and does NOT have as a property:
 # `player-operation-mode` is `property not found` for a read and for a write,
 # while its option-info answers set-from-commandline (measured, lane-p1c).

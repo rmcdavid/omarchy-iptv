@@ -13,6 +13,7 @@
   "in bulk carry none. An alias takes its target's class. ASCII only.",
   "D-SINK-102 (2026-11-14): --http-proxy moves from warned to pinned, its pin the relay pin `--http-proxy=http://127.0.0.1:{relayPort}` beside the resume folder at the head of the pin block, {relayPort} the port of the listener the helper's spawn bound; --demuxer-lavf-o no longer warns.",
   "O8 (the owner's decision of 2026-12-28): --stream-record moves from reserved to pinned, its pin --stream-record= (empty) after --log-file=; the helper also clears the property and reads it back before every load and at the probe.",
+  "J1137 (the lead's call of 2026-12-30, extending O8): --demuxer-cache-unlink-files moves from reserved to pinned, its pin --demuxer-cache-unlink-files=immediate after --stream-record=; the helper also sets the property back and reads it back before every load and at the probe.",
   "D-SINK-120 (2026-12-08): re-read against mpv 0.42.0. --curl-enabled and --playlist-inherit-options are reserved; --curl-enabled is not in the pin block (an older mpv refuses an option it lacks on its command line): the helper sets it off over IPC before every load and reads it back."
  ],
  "mpv": {
@@ -31,8 +32,8 @@
  "counts": {
   "allowed": 856,
   "base": 8,
-  "pinned": 27,
-  "reserved": 40,
+  "pinned": 28,
+  "reserved": 39,
   "warned": 5
  },
  "pinBlock": [
@@ -52,6 +53,7 @@
   "--save-watch-history=no",
   "--log-file=",
   "--stream-record=",
+  "--demuxer-cache-unlink-files=immediate",
   "--reset-on-next-file-clr",
   "--osd-playlist-entry=title",
   "--drag-and-drop=no",
@@ -865,12 +867,13 @@
    "type": "String",
    "file": true,
    "class": "allowed",
-   "why": "the cache file is unlinked at creation (--demuxer-cache-unlink-files is reserved)"
+   "why": "the cache file is unlinked at creation (--demuxer-cache-unlink-files is pinned to immediate)"
   },
   "--demuxer-cache-unlink-files": {
    "type": "Choices",
-   "class": "reserved",
-   "why": "keeps the on-disk cache file after the player exits (M5-01 D3)"
+   "class": "pinned",
+   "pin": "--demuxer-cache-unlink-files=immediate",
+   "why": "whendone or no keeps the on-disk cache file, a copy of the stream, at a path the plugin never listed (M5-01 D3); pinned to immediate by the lead's call J1137 (2026-12-30, extending the owner's decision O8), so a line in the user's own mpv.conf, a profile or another client cannot set it, and read back before every load"
   },
   "--demuxer-cache-wait": {
    "type": "Flag",

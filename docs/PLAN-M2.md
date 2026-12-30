@@ -62,7 +62,9 @@ recording the current channel, was deferred here too until the owner's
 order of 2026-12-26; it is built through the service (2026-12-29: the
 helper, the rig, the model and `Service-record.js`), with the guide, the
 bar, the README and O8's pin to come, and its plan is
-docs/ARCHITECTURE-RECORDING.md section 10.
+docs/ARCHITECTURE-RECORDING.md section 10. **[2026-12-30: the guide's key,
+the bar and O8's pin landed in round og (2026-12-29), J1137's cache-file pin
+and the README in round fin; not yet released.]**
 
 ## 3. Assumptions (explicit; override via the STATUS.md decisions log)
 

@@ -29,6 +29,10 @@ ignore Hyprland/Omarchy conventions.
 
 - No bundled content, channel lists, or provider accounts. Bring your own playlist.
 - No DVR/recording, catch-up, VOD library, or multi-view. Backlog.
+  **[2026-12-26, the owner's order "Then let's start on recording the current
+  channel": overturned for the channel that is playing and nothing else. No
+  schedule, no second channel, no library. Built as M2-06 below
+  (docs/ARCHITECTURE-RECORDING.md); not yet released.]**
 - No custom video renderer. mpv is the player; we drive it, we do not replace it.
 - No bespoke settings GUI beyond what Omarchy's plugin settings schema gives us.
 
@@ -96,7 +100,8 @@ ignore Hyprland/Omarchy conventions.
 
 Xtream Codes URL helper, multiple playlists, channel numbers and numeric zap,
 channel logos, catch-up, picture-in-picture mode via hyprctl float + pin,
-recording via ffmpeg, first-class layout on vertical bars.
+recording via ffmpeg, first-class layout on vertical bars. **[2026-12-30:
+recording is not via ffmpeg; see M2-06.]**
 
 **Most of that list has shipped. See the roadmap below, which replaces it.**
 
@@ -169,6 +174,13 @@ Four open rungs, and the calibration that unblocked them is done:
 - **M2-06 recording via ffmpeg.** Large. A second long-lived child process with
   a different lifecycle from the player, files of unbounded size outside the
   cache, and its own failure surface.
+  **[2026-12-30: superseded by the design built from the owner's order of
+  2026-12-26 (docs/ARCHITECTURE-RECORDING.md). None of the three holds: the
+  player that plays the channel writes the file itself, so no ffmpeg runs and
+  no second connection is made; a small keeper process holds the recording and
+  ends with it; every file is bounded (4 hours and 20 GiB by default, a 2 GiB
+  free-space floor). The current channel only, by hand, Ctrl+R or the `record`
+  IPC verb. Not yet released.]**
 - **M2-07 catch-up and timeshift.** BLOCKED, and not on effort. Not one of the
   5,221 channels available here advertises catch-up, so not a single acceptance
   case could be verified against real data. Building it against fixtures alone
@@ -235,7 +247,7 @@ screenshot; prefer cheap items that become cheap only after a dependency lands.
 | 3 | M2-05 picture in picture | Cheap once the player is detached: a Hyprland float/pin/resize rule applied over IPC to a window we no longer own as a child. Ships as a keybinding and a guide action. | Works with the detached player; no second window. |
 | 4 | M2-04 channel logos | Real polish, but it is the first feature that fetches third-party images. Needs a disk cache, a size cap, a per-source directory, and a decision about contacting logo hosts at all (a privacy question, since logo URLs sit on the provider's CDN). Ships behind a setting, default on. | Cache under the source's cache dir, capped; no request without a configured playlist; guide stays inside the open budget. |
 | 5 | M2-08 first-class vertical bar layout | Small, self-contained, and the only place the bar widget is knowingly degraded (glyph only). | Renders correctly in all four bar positions. |
-| 6 | M2-06 recording, M2-07 catch-up and timeshift | Deferred out of v0.3.0. Both are large: recording needs storage management, naming, disk-full handling and a library surface; catch-up is provider-specific and cannot be tested without a provider that supports it. Revisit once 1 to 5 have shipped and real usage says which one matters. | Not scheduled. |
+| 6 | M2-06 recording, M2-07 catch-up and timeshift | Deferred out of v0.3.0. Both are large: recording needs storage management, naming, disk-full handling and a library surface; catch-up is provider-specific and cannot be tested without a provider that supports it. Revisit once 1 to 5 have shipped and real usage says which one matters. **[2026-12-30: recording of the current channel is built on the owner's order of 2026-12-26, with no library surface (docs/ARCHITECTURE-RECORDING.md); catch-up stays as written.]** | Not scheduled. |
 
 v0.3.0 is ranks 1 to 3. Ranks 4 and 5 ship in v0.4.0 unless a lane finishes
 early. Ranks 6 stay in the backlog with no date.
