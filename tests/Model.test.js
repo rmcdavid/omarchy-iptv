@@ -39431,7 +39431,7 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
             r(JSON.stringify({ ok: true, kind: "player-record", record: null })), r(JSON.stringify({ ok: false, kind: "player", previous: null })), r("zz"), r(null)]
   }, [["ended", "no_data", 9, true], ["ended", "no_data", 9, true], ["ended", "no_data", 9, true], ["ended", "no_data", 9, true], null, null, null, null])
   // ---- the settle round's S-M (J1111, J1112): one rule tells every ending once; "Try again" only when nothing changed
-  checkCall("Recording (S-M, J1111): recordFollowUp tells every ending with no card once -- `stopped`, `player_stopped` and `player_quit` each owe the saved line (`Nothing was recorded.` at no byte) at the reading that finds them, in the record or as a start's `previous`, and are acknowledged as before; a token already told, or already acknowledged, owes nothing; a word with a card never owes a line; `told` keeps only the tokens of the ended records the reading still shows", () => {
+  checkCall("Recording (S-M, J1111): recordFollowUp tells every ending with no card once -- `stopped`, `player_stopped` and `player_quit` each owe the saved line (`Nothing was recorded.` at no byte) at the reading that finds them, in the record or as a start's `previous`, and are acknowledged as before; a token already told, or already acknowledged, owes nothing; a word with a card never owes a line; `told` keeps every token told, none dropped when its record is acknowledged or gone (J1122)", () => {
     const B = Model.recordBounds({})
     const T2 = "fedcba9876543210fedcba9876543210"
     const f = (v, prev, memo) => { const r = Model.recordFollowUp(v, prev || null, memo || {}, B); return [r.said, r.told.map(t => t === TOKEN ? "T" : t), r.ack === TOKEN ? "ack" : r.ack, r.cards.length] }
@@ -39445,8 +39445,18 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
       [[], ["T"], "ack", 0], [[], [], "", 0],
       [[], [], "ack", 1], [[], [], "ack", 1],
       [["Recording saved: 12 min, 840 MiB"], ["T"], "", 0], [[], ["T"], "", 0],
-      [[], [], "", 0], [[], [], "", 0], [[], [], "", 0],
+      [[], ["T"], "", 0], [[], ["T"], "", 0], [[], ["T"], "", 0],
       [[], [], "", 0]])
+  checkCall("Recording (X-M, J1122): the told list keeps the last 16 tokens and drops none earlier -- a reading that shows no record keeps all 16; a 17th token told drops only the oldest; a token told and then gone is still told when a later reading finds it ended (a reading that lands after the acknowledgement tells nothing twice)", () => {
+    const B = Model.recordBounds({})
+    const tok = n => (n.toString(16).padStart(4, "0")).repeat(8)
+    const sixteen = Array.from({ length: 16 }, (_, i) => tok(i + 1))
+    const kept = Model.recordFollowUp(null, null, { told: sixteen }, B).told
+    const more = Model.recordFollowUp(ended({ reason: "stopped", token: tok(17) }), null, { told: sixteen }, B)
+    const gone = Model.recordFollowUp(null, null, { told: [TOKEN] }, B).told
+    const later = Model.recordFollowUp(ended({ reason: "stopped" }), null, { told: gone }, B)
+    return [kept.length, kept[0] === tok(1), more.said.length, more.told.length, more.told[0] === tok(2), more.told[15] === tok(17), later.said, later.told.length]
+  }, [16, true, 1, 16, true, true, [], 1])
   checkCall("Recording (S-M, J1111): recordToldAfterReply -- a reply of the user's stop or toggle whose own line is the saved line of the ended record it shows puts that token in the told list; a start's reply (which says no saved line), a reply showing the record `ending` or ended with a word that has a card or a word the user's stop did not give, and a refusal leave the list as it was", () => {
     const T2 = "fedcba9876543210fedcba9876543210"
     const ok = rec => ({ ok: true, kind: "player-record", record: rec })
@@ -39456,7 +39466,7 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
             t("toggle", ok(ended({ reason: "channel_changed" }))), t("toggle", ok(ended({ reason: "player_quit" }))),
             t("toggle", { ok: false, error: { code: "busy" }, record: ended({ reason: "stopped" }) }, [T2]), t("ack", ok(ended({ reason: "stopped" }))), t("toggle", null, [T2])]
   }, [["T"], ["T"], ["T2", "T"], [], [], [], [], ["T2"], [], ["T2"]])
-  checkCall("Recording (S-M, J1112): recordChangeKey compares a record by its token and whether it is live, `ending` or ended (moving amounts are no change); recordNoAnswerVerdict, at the one reading after a user's verb that timed out: no record carried, or the same record as before the press, says `Recording did not answer. Try again.`; a start or a toggle that left another, live record says `Recording to <folder>`; any other change says nothing here (its ending is told by the reading, its card by the card); the service's own verbs say nothing", () => {
+  checkCall("Recording (S-M, J1112; X-M, J1122): recordChangeKey compares a record by its token and whether it is live, `ending` or ended (moving amounts are no change); recordNoAnswerVerdict, at the one reading after a user's verb that timed out and exited with no complete reply, compared with the record held at the press: live where none was live (or another record live) says `Recording to <folder>`, whatever the verb; ended (another record, or this one ended) says nothing here (the reading tells it, by its card or its line); gone where one was live says `Recording stopped`, no amounts; the same, or no reading, says `Recording did not answer. Try again.`; `ending` says nothing; none where an ended record was is the same; the service's own verbs say nothing", () => {
     const T2 = "fedcba9876543210fedcba9876543210"
     const k = Model.recordChangeKey
     const rd = rec => JSON.stringify({ ok: true, kind: "status", running: true, record: rec })
@@ -39464,15 +39474,36 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
     const LIVE = k(live())
     return [k(null), k(live()) === k(live({ seconds: 900, bytes: 1 })), k(live()) === k(Model.recordView({ state: "starting", token: TOKEN })),
             k(live()) === k(Model.recordView({ state: "ending", token: TOKEN })), k(live()) === k(ended()), k(ended()) === k(ended({ reason: "player_quit" })), k(live()) === k(live({ token: T2 })),
-            v("toggle", "", rd(live())), v("start", k(ended()), rd(live({ token: T2 }))), v("toggle", "", rd(null)), v("toggle", LIVE, rd(live({ seconds: 900 }))),
-            v("toggle", LIVE, rd(Model.recordView({ state: "ending", token: TOKEN }))), v("toggle", LIVE, rd(ended({ reason: "stopped" }))),
+            v("toggle", "", rd(live())), v("start", k(ended()), rd(live({ token: T2 }))), v("toggle", LIVE, rd(live({ token: T2 }))), v("stop", "", rd(live())),
+            v("toggle", "", rd(null)), v("toggle", LIVE, rd(live({ seconds: 900 }))), v("toggle", k(ended()), rd(ended({ reason: "player_quit" }))),
+            v("toggle", LIVE, rd(Model.recordView({ state: "ending", token: TOKEN }))), v("toggle", LIVE, rd(ended({ reason: "stopped" }))), v("toggle", "", rd(ended({ reason: "stream_ended" }))),
+            v("toggle", LIVE, rd(null)), v("stop", LIVE, rd(null)), v("toggle", k(ended()), rd(null)),
             v("toggle", LIVE, JSON.stringify({ ok: false, kind: "status", error: { code: "ipc_error", message: "x" } })),
-            v("stop", "", rd(live())), v("ack", "", rd(null)), v("toggle", "", Model.parseHelperStatus(rd(live()), "status")), v("toggle", "", "zz")]
+            v("ack", "", rd(live())), v("settle", LIVE, rd(null)), v("toggle", "", Model.parseHelperStatus(rd(live()), "status")), v("toggle", "", "zz"), Model.RECORD_GONE_LINE]
   }, ["", true, true, false, false, true, false,
-      "Recording to ~/Videos/omarchy-iptv", "Recording to ~/Videos/omarchy-iptv", "Recording did not answer. Try again.", "Recording did not answer. Try again.",
-      "", "",
+      "Recording to ~/Videos/omarchy-iptv", "Recording to ~/Videos/omarchy-iptv", "Recording to ~/Videos/omarchy-iptv", "Recording to ~/Videos/omarchy-iptv",
+      "Recording did not answer. Try again.", "Recording did not answer. Try again.", "Recording did not answer. Try again.",
+      "", "", "",
+      "Recording stopped", "Recording stopped", "Recording did not answer. Try again.",
       "Recording did not answer. Try again.",
-      "", "", "Recording to ~/Videos/omarchy-iptv", "Recording did not answer. Try again."])
+      "", "", "Recording to ~/Videos/omarchy-iptv", "Recording did not answer. Try again.", "Recording stopped"])
+  checkCall("Recording (X-M, J1122): recordReplyComplete -- what a helper signalled at its watchdog's bound printed whole: an answer, or a refusal whose code the tables hold (`busy` among them), as text or as parseHelperStatus made it; no output, text that is not JSON (a reply cut off), and a code no table names are not", () => {
+    const P = t => Model.parseHelperStatus(t, "player-record")
+    const okT = JSON.stringify({ ok: true, kind: "player-record", action: "toggle", record: null })
+    const ref = c => JSON.stringify({ ok: false, kind: "player", error: { code: c, message: "x" } })
+    return [Model.recordReplyComplete(okT), Model.recordReplyComplete(P(okT)), Model.recordReplyComplete(P(ref("busy"))), Model.recordReplyComplete(P(ref("disk_low"))),
+            Model.recordReplyComplete(P(ref("not_playing"))), Model.recordReplyComplete(P("")), Model.recordReplyComplete(P(okT.slice(0, 20))), Model.recordReplyComplete(okT.slice(0, 20)),
+            Model.recordReplyComplete(P(ref("helper_damaged"))), Model.recordReplyComplete(P(ref("error"))), Model.recordReplyComplete(P(ref("__proto__"))), Model.recordReplyComplete(null)]
+  }, [true, true, true, true, true, false, false, false, false, false, false, false])
+  checkCall("Recording (X-M, J1122): recordReplyLineOnce -- a reply's own line, less the saved line of an ended record whose token a reading already told; a live record's line, a refusal's sentence and a token not yet told are said as recordReplyLine says them", () => {
+    const T2 = "fedcba9876543210fedcba9876543210"
+    const ok = rec => ({ ok: true, kind: "player-record", record: rec })
+    const o = (verb, reply, told) => Model.recordReplyLineOnce(verb, reply, told)
+    const S = x => ended(Object.assign({ reason: "stopped" }, x || {}))
+    return [o("toggle", ok(S()), []), o("toggle", ok(S()), [TOKEN]), o("stop", ok(S({ bytes: 0, file: "" })), [TOKEN]), o("toggle", ok(S()), [T2]),
+            o("toggle", ok(live()), [TOKEN]), o("toggle", { ok: false, error: { code: "busy" }, record: S() }, [TOKEN]), o("toggle", ok(ended({ reason: "stream_ended" })), [TOKEN]), o("toggle", null, [TOKEN])]
+  }, ["Recording saved: 12 min, 840 MiB", "", "", "Recording saved: 12 min, 840 MiB",
+      "Recording to ~/Videos/omarchy-iptv", "The last recording is still being finished. Try again.", "", "Recording did not answer. Try again."])
   checkCall("Recording (m4a, J1087): recordEndingView shows a live record with a token in form as `ending`, amounts kept, and nothing else; recordHeldEnding puts a held record back to live only on a reading asked at or after the stop, keeps it `ending` (with the reading's amounts) on one asked before it or of unknown age, and lets the hold go on any other value", () => {
     const hold = { token: TOKEN, seq: 7 }
     const T2 = "fedcba9876543210fedcba9876543210"
@@ -39499,9 +39530,11 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
        ["toggle", Array(4).fill("Recording did not answer. Try again."), "Recording did not answer. Try again."],
        ["ack", ["", "", "", ""], ""], ["settle", ["", "", "", ""], ""]],
       "Not enough free space to record.", "The recording could not be stopped yet.", "", "", ""])
-  checkCall("Recording (m4b, J1088): recordKeyBusyLine -- the key says the toggle's `busy` sentence while the service's own `ack` or settling stop holds the slot, and nothing while a run of the user's own does", () =>
-    ["ack", "settle", "toggle", "start", "stop", "", "__proto__"].map(v => Model.recordKeyBusyLine(v)),
-    ["The last recording is still being finished. Try again.", "The last recording is still being finished. Try again.", "", "", "", "", ""])
+  checkCall("Recording (m4b, J1088; X-M, J1122): recordKeyBusyLine -- the key says the toggle's `busy` sentence while the service's own `ack` or settling stop holds the slot, and while any run whose helper was signalled at its bound has not exited (`owed`); nothing while a run of the user's own is inside its bound", () =>
+    [["ack", "settle", "toggle", "start", "stop", "", "__proto__"].map(v => Model.recordKeyBusyLine(v)),
+     ["ack", "toggle", "start", "stop", ""].map(v => Model.recordKeyBusyLine(v, true)), ["toggle", "stop"].map(v => Model.recordKeyBusyLine(v, false)), Model.recordKeyBusyLine("toggle", "true")],
+    [["The last recording is still being finished. Try again.", "The last recording is still being finished. Try again.", "", "", "", "", ""],
+     Array(5).fill("The last recording is still being finished. Try again."), ["", ""], ""])
   checkCall("Recording (m4b, J1089): the user's stop owed at a later reading says `Nothing was recorded.` for a record that ended with no byte, as the stop's own reply does", () => {
     const B = Model.recordBounds({})
     const emptied = ended({ reason: "stopped", seconds: 4, bytes: 0, file: "" })

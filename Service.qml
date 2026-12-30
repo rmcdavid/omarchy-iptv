@@ -779,7 +779,9 @@ Item {
   // (recordGaveUp).
   property bool recordInFlight: false
   // The watchdog signalled a helper still running: its exit is owed, the
-  // slot stays taken until it arrives, and it is read as nothing.
+  // slot stays taken until it arrives (a key press says the busy sentence),
+  // and the verb is judged only then (J1122): a complete reply is read as
+  // its own, late; with none, a user's verb asks one reading.
   property bool recordExitOwed: false
   // The verb in the slot ("start", "stop", "toggle", and the service's own
   // "ack" and "settle"; "" for none): the watchdog's bound and the line the
@@ -802,15 +804,16 @@ Item {
   property var recordStaleAsked: []
   // J1111: the tokens whose ending has been told (by the user's stop's own
   // reply, or by the reading that found the record ended with a word that
-  // has no card), so each is told once; a token is dropped once its record
-  // is acknowledged or gone (Model.recordFollowUp). In memory only.
+  // has no card), so each is told once: the last 16, none dropped earlier
+  // (J1122; Model.recordFollowUp). In memory only.
   property var recordTold: []
-  // J1112: a run of the user's record verb that reached its watchdog says
-  // nothing yet; this holds what its one reading is compared with
-  // ({ verb, before, phase }: `before` Model.recordChangeKey of the record
-  // kept when the key was pressed; `phase` "wait" until the owed exit or the
-  // look timer, "ask" until the reading goes out, "asked" until it answers),
-  // or null. recordPressKey is that key, taken at every press of the user's.
+  // J1112, J1122: a run of the user's record verb that reached its watchdog
+  // says nothing until its helper has gone; this holds what its one reading
+  // is compared with ({ verb, before, phase }: `before` Model.recordChangeKey
+  // of the record kept when the key was pressed; `phase` "owed" until the
+  // owed exit, "ask" until the reading goes out, "asked" until it answers),
+  // or null; an owed exit with a complete reply asks no reading.
+  // recordPressKey is that key, taken at every press of the user's.
   property var recordNoAnswer: null
   property string recordPressKey: ""
   // J1087: the record this shell shows `ending` after a stop it sent itself
@@ -825,10 +828,11 @@ Item {
   // sentence or a passing line, emitted once at the slot's exit; or the line
   // owed to an ending with no card at the reading that finds it (J1111),
   // `Recording did not answer. Try again.` for a user's verb that never
-  // started, or that timed out and whose one reading after shows nothing
-  // changed (J1112) -- `Recording to <folder>` when it shows a start --
-  // and the key's `busy` sentence while the service's own verb holds the
-  // slot (J1088). The guide shows it as a passing line; the service never
+  // started, or that timed out, exited with no complete reply and whose one
+  // reading shows nothing changed (J1112, J1122) -- `Recording to <folder>`
+  // when it shows a start, `Recording stopped` when it shows a live record
+  // gone -- and the key's `busy` sentence while the service's own verb, or
+  // a signalled helper's owed exit, holds the slot (J1088, J1122). The guide shows it as a passing line; the service never
   // notifies with it.
   signal recordSaid(string text)
   function readRecord(reply, askedSeq) { return ServiceRecord.readRecord(reply, askedSeq) }
@@ -4484,9 +4488,8 @@ Item {
   Timer {
     // J1087: one reading about 2 s after a stop the service sent itself,
     // whose reply is never read, so the record it shows `ending` is read
-    // again soon; armed by recordStopSent. J1112: the same reading 2 s after
-    // the watchdog's bound of a user's record verb whose owed exit has not
-    // come by then; armed by recordGaveUp. Acting in a turn of its own
+    // again soon; armed by recordStopSent (J1122 withdrew its use after a
+    // record verb's watchdog). Acting in a turn of its own
     // (F-HARNESS-176). The watch runs on as built.
     id: recordLookTimer
     interval: Model.RECORD_LOOK_MS
