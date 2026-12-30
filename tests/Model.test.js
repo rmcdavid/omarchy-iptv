@@ -39487,6 +39487,22 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
       "Recording stopped", "Recording stopped", "Recording did not answer. Try again.",
       "Recording did not answer. Try again.",
       "", "", "Recording to ~/Videos/omarchy-iptv", "Recording did not answer. Try again.", "Recording stopped"])
+  checkCall("Recording (fix5, J1125; VF-1, D-REC-25): recordNoAnswerVerdict's gone line is said only for a pressed live record whose ending is not already told -- the token held at the press in the service's told list (a card or a line), its carded list or its acknowledged list says nothing; another token in those lists, empty or absent lists, and lists that are not arrays leave `Recording stopped`; the other verdicts do not read the lists (the same record, a live record, the service's own verbs); red on 13745804, whose verdict took no lists", () => {
+    const T2 = "fedcba9876543210fedcba9876543210"
+    const k = Model.recordChangeKey
+    const rd = rec => JSON.stringify({ ok: true, kind: "status", running: true, record: rec })
+    const LIVE = k(live())
+    const v = (verb, before, reply, memos) => Model.recordNoAnswerVerdict({ verb, before }, reply, memos)
+    return [v("toggle", LIVE, rd(null), { told: [TOKEN] }), v("toggle", LIVE, rd(null), { carded: [T2, TOKEN] }), v("stop", LIVE, rd(null), { acked: [TOKEN] }),
+            v("toggle", LIVE, rd(null), { told: [T2], carded: [T2], acked: [T2] }), v("toggle", LIVE, rd(null), { told: [], carded: [], acked: [] }),
+            v("toggle", LIVE, rd(null), {}), v("toggle", LIVE, rd(null)), v("toggle", LIVE, rd(null), { told: TOKEN, carded: "x", acked: null }),
+            v("toggle", LIVE, rd(live({ seconds: 900 })), { told: [TOKEN] }), v("toggle", "", rd(live()), { told: [TOKEN] }), v("toggle", k(ended()), rd(null), { told: [TOKEN] }),
+            v("ack", LIVE, rd(null), {}), v("settle", LIVE, rd(null), { told: [] })]
+  }, ["", "", "",
+      "Recording stopped", "Recording stopped",
+      "Recording stopped", "Recording stopped", "Recording stopped",
+      "Recording did not answer. Try again.", "Recording to ~/Videos/omarchy-iptv", "Recording did not answer. Try again.",
+      "", ""])
   checkCall("Recording (X-M, J1122): recordReplyComplete -- what a helper signalled at its watchdog's bound printed whole: an answer, or a refusal whose code the tables hold (`busy` among them), as text or as parseHelperStatus made it; no output, text that is not JSON (a reply cut off), and a code no table names are not", () => {
     const P = t => Model.parseHelperStatus(t, "player-record")
     const okT = JSON.stringify({ ok: true, kind: "player-record", action: "toggle", record: null })

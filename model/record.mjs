@@ -557,13 +557,16 @@ var RECORD_GONE_LINE = RECORD_CARD_TITLE
 //     `Recording to <folder>`;
 //   ended, where it was not this ended record: "" -- told by the reading
 //     itself, its card or its line (J1111);
-//   gone where one was live: RECORD_GONE_LINE, no amounts;
+//   gone where one was live: RECORD_GONE_LINE, no amounts -- unless that
+//     record's ending was already told, by its card or its line, or the
+//     service acknowledged it (J1125: `memos` is { told, carded, acked },
+//     the service's lists, read for the token held at the press); then "";
 //   the same, or no reading at all: `Recording did not answer. Try again.`
 // Anything else (a record now `ending`, told when it ends; no record where
 // an ended or no record was, which is the same to the user) follows these:
 // `ending` says nothing, and none where none was live is the same. The
 // service's own verbs say nothing.
-function recordNoAnswerVerdict(pending, reply) {
+function recordNoAnswerVerdict(pending, reply, memos) {
   var p = pending && typeof pending === "object" ? pending : {}
   var verb = str(p.verb)
   var noAnswer = recordNoAnswerLine(verb)
@@ -577,7 +580,13 @@ function recordNoAnswerVerdict(pending, reply) {
   var bar = before.indexOf("|")
   var wasLive = bar !== -1 && before.slice(bar + 1) === "live"
   if (recordLive(after)) return recordToLine(after)
-  if (after === null) return wasLive ? RECORD_GONE_LINE : noAnswer
+  if (after === null) {
+    if (!wasLive) return noAnswer
+    var m = memos && typeof memos === "object" ? memos : {}
+    var token = before.slice(0, bar)
+    if (recordMemoHas(m.told, token) || recordMemoHas(m.carded, token) || recordMemoHas(m.acked, token)) return ""
+    return RECORD_GONE_LINE
+  }
   return ""
 }
 

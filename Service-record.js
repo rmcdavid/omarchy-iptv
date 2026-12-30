@@ -309,7 +309,9 @@
   // reading asked for a user's verb that timed out, what it owes is said
   // (Model.recordNoAnswerVerdict, compared with the record held at the
   // press: the start's line, nothing for an ending the reading tells itself,
-  // `Recording stopped` for a live record gone, `Recording did not answer.
+  // `Recording stopped` for a live record gone whose ending was not already
+  // told or acknowledged (J1125: the told, carded and acknowledged lists are
+  // handed to it), `Recording did not answer.
   // Try again.` for the same or no reading) and the wait is over; while that
   // reading is due and could not go out, it goes out now, in a turn of its
   // own.
@@ -322,7 +324,7 @@
     }
     if (p.phase !== "asked" || kind !== Model.RECORD_WATCH_KIND) return false
     root.recordNoAnswer = null
-    var line = Model.recordNoAnswerVerdict(p, reply)
+    var line = Model.recordNoAnswerVerdict(p, reply, { told: root.recordTold, carded: root.recordCarded, acked: root.recordAcked })
     if (line !== "") root.recordSaid(line)
     return true
   }

@@ -1062,6 +1062,27 @@ module.exports = function slotRows(t) {
   }, { atBound: AT_BOUND, dueWhileBusy: "ask", afterBusy: { said: [], phase: "asked" }, asked: true, said: ["Recording to ~/Videos/omarchy-iptv"],
        noStart: { said: [NO_ANS], pending: null, asked: false }, pressAgain: { again: "", settled: true, said: [], pending: null } })
 
+  checkCall("Recording (fix5, J1125; VF-1, D-REC-25): an ending already told is not told again by the gone line -- a toggle over a live record times out; the watch's own reading holds the control slot when its owed exit (no complete reply) makes the one reading due; that busy reading shows the pressed record ended: a carded word posts its card (a word with no card says its saved line, J1111) and the service acknowledges it; the owed reading then finds no record: nothing more is said (no `Recording stopped`), and the wait is over; red on 13745804, which said `Recording stopped` for the same token (seed 7108)", () => {
+    const one = reason => {
+      const h = playingBoot()
+      h.root.recording = Model.recordView(live())
+      const atBound = timedOut(h)
+      h.root.runControl(W, ["status", "--socket", h.root.socketPath])
+      owedExit(h, "")
+      const due = h.root.recordNoAnswer.phase
+      h.ids.controlProc.running = false
+      h.root.handleControlResult(JSON.stringify({ ok: true, kind: "status", running: true, record: ended({ reason }) }) + "\n")
+      h.drain()
+      const ack = recRun(h)
+      h.recordExit(0, recReply("ack", ended({ reason }), { acked: true }))
+      h.drain()
+      const asked = answerLook(h, { ok: true, kind: "status", running: true, record: null })
+      return { atBound, due, ack: [ack.verb, ack.token === TOKEN], asked, said: said(h), cards: cards(h), pending: h.root.recordNoAnswer, recording: h.root.recording }
+    }
+    return { carded: one("stream_ended"), lined: one("player_stopped") }
+  }, { carded: { atBound: AT_BOUND, due: "ask", ack: ["ack", true], asked: true, said: [], cards: ["The stream ended. Saved 2 min (5 MiB)."], pending: null, recording: null },
+       lined: { atBound: AT_BOUND, due: "ask", ack: ["ack", true], asked: true, said: [SAVED], cards: [], pending: null, recording: null } })
+
   const lookRuns = h => h.root.controlKind === W && h.ids.controlProc.running
   checkCall("Recording (J1087): the service's own stop is seen at once -- at the user's stop of the player the live record reads `ending` in the same turn, nothing asked yet; one `status` goes out about 2 s later under the watch's kind; the ended record it shows is the record (no card for `player_stopped`, acknowledged); red on 9ce09cfa, where the view stayed live until the next interval", () => {
     const h = playingBoot()
