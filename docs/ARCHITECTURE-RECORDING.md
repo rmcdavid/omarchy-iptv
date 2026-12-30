@@ -642,8 +642,9 @@ own `status` is the reading, so there is one `status` an interval
 (`RECORD_LOOK_MS`, J1087). A user's record verb that reaches its
 watchdog is judged when its helper has gone, never before (J1122, which
 withdraws J1112's look 2 s after the bound): while the signalled helper
-has not exited nothing is asked and nothing is said, and a key press
-says the toggle's `busy` sentence; at that exit a complete reply (an
+has not exited nothing is asked or said for that run (the watch and
+the health tick go on, and what their readings show is told as ever),
+and a key press says the toggle's `busy` sentence; at that exit a complete reply (an
 answer, or a refusal the tables hold) is read late as the verb's own --
 its line, its `previous` card, its record -- and with none the service
 asks one reading and compares it with the record it held at the press
