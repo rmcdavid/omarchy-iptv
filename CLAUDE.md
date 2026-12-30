@@ -523,6 +523,12 @@ requests and raise the batch.
    usage error names options, never values; no journal line names a
    channel id. A new reply field that can carry such text goes in the
    table, or it prints raw.]**
+   **[2026-12-30, the recording (docs/ARCHITECTURE-RECORDING.md): a third
+   status file, the record file `mpv.sock.rec.json`, and the intent files
+   `mpv.sock.rec.intent.<token>` join them. The record's `file`, `folder`
+   and channel name print through their `REPLY_READINGS` readings; it holds
+   no id of the channel, raw or read, only a SHA-256 over the recording's
+   token and the id (J1015); an intent holds the token and one fixed word.]**
    The accessibility bus was missing from
    this list for the life of the project and D-A11Y-1 is the result. Two things
    publish there and both were missed:
@@ -1011,7 +1017,19 @@ requests and raise the batch.
      player. Observed at the sink by the relay rig's R31. Between loads
      another client of the socket, or a key binding in the user's own
      input.conf, can still set it until the next load or probe clears it
-     (D-REC-28, open).]**, and an adopted older
+     (D-REC-28, accepted by the lead's call J1136).]**
+     **[2026-12-30, J1137 (the lead's call under the owner's standing
+     authority of 2026-11-09, extending the owner's O8, so the owner can
+     overturn it; built in round fin): and `demuxer-cache-unlink-files`,
+     pinned to `immediate` (mpv's default) after `--stream-record=`, still
+     refused as a token, set back and read back over IPC before every load
+     and at the probe (the eighth reading of `unpinned`; mpv answers `no` as
+     false). With `cache-on-disk` any other value keeps the disk cache file,
+     a copy of the stream, silently; mpv reads it as it makes a file's cache
+     and a runtime set beats the launch pin for the next file (measured on
+     mpv 0.42.0), so the IPC hold is not optional. The cost, told to the
+     owner: a user's own line keeping those files no longer applies.
+     Observed at the sink by the relay rig's R32.]**, and an adopted older
      player whose per-file profile touches any
      pinned option is stopped rather than fed. A bare `--` would make
      everything after it a filename, which would defeat a trailing token, but
@@ -2153,11 +2171,45 @@ requests and raise the batch.
      TLS gets no key log from the plugin's player. The lesson: an
      environment variable a LIBRARY reads is a file sink the program never
      opened; ask what each inherited name makes a library write.
+   - **The recording** (M2-06, built through round fin, 2026-12-26 to
+     2026-12-30; the lead's calls J961 to J1141 under the owner's standing
+     authority of 2026-11-09, and the owner's O7 and O8). The player that
+     plays the channel writes the file itself (`dump-cache`, which the
+     manual calls experimental); a keeper, an exec of the stub, holds the
+     connection, so its death ends the dump. What each new surface may
+     carry: the state line, the bar's tooltip and the passing line fixed
+     words, numbers and the folder as shown; the accessible name
+     `, recording`, never the folder; the card fixed words and numbers, no
+     channel, file or path; the picture `record_osd_text`'s word and counts,
+     no `$`; the IPC verb numbers, booleans and fixed words; the file name a
+     channel part the redactor's reading passes whole, letters, digits,
+     spaces, `-` and `+`; the keeper's argv and environment nothing private
+     and no `OMARCHY_IPTV_` name. The two pins, O8's and J1137's, are the
+     TLS peer entry's brackets. Open or accepted: D-REC-28 (J1136), D-REC-20
+     and D-REC-27 (fixes chosen, J1126 and J1131), a same-account swap of
+     the path between the last check and the player's open (J1052), and the
+     journal's open-file list naming a crashed player's recording. The
+     lessons. J1108 made "the cache's end moved" mean "passed the highest
+     end seen", so jitter stopped counting, and with it every clock after a
+     provider restarted its clock: the recording read `recording` for good
+     until a real player showed it (J1119). A rule that ignores movement the
+     wrong way must say what ends the case where the stream only goes that
+     way. And J1111 to J1125: each ending is told once, by the tokens
+     already told, never by a memory a refusal can clear; a verb past its
+     watchdog is judged when its helper has gone, its late reply read as
+     its own; and the one ending told by nothing is named by id (D-REC-20).
    When you add a sink, add it here.
 6. Files the plugin writes: cache under `~/.cache/omarchy-iptv/sources/<key>/`,
    state at `~/.local/state/omarchy-iptv/state.json`, socket (and, since
    D-SINK-102, the player's relay's control socket `mpv.sock.relay`) under
    `$XDG_RUNTIME_DIR/omarchy-iptv/`. Modes 0700 for directories, 0600 for files.
+   **[2026-12-30, the recording: a fourth root, the recordings folder
+   `<base>/omarchy-iptv/` (the base `recordDir`, default `~/Videos`, the
+   only base ever created), each recording made empty 0600 with `O_EXCL`
+   and `O_NOFOLLOW` through the folder's descriptor before mpv hears its
+   path; and three runtime files beside the socket, the record lock
+   `mpv.sock.rec`, the record file and the intent files. A file that holds
+   a byte is never removed or moved (J1003).]**
    **[2026-11-14, D-SINK-103: a file is made private BEFORE a write that can
    carry a credential, never repaired after it. The service's FileView
    (`atomicWrites`, Qt's QSaveFile) gives the new `state.json` the mode the
