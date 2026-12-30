@@ -8,7 +8,7 @@ Not built: the guide and the bar (lane G), the README and lane D's other
 documents, and O8's pin (section 9).** Not released. It is the
 specification the build works from, and it says what the build does
 where the build settled a silence or a wrong number (the lead's calls
-J1026 to J1061 and J1073 to J1118, section 12).
+J1026 to J1061 and J1073 to J1123, section 12).
 
 - **What started it.** The owner's order of 2026-12-26: "Then let's start on
   recording the current channel." That order overturns docs/PRODUCT.md's
@@ -26,8 +26,8 @@ J1026 to J1061 and J1073 to J1118, section 12).
   J1017, then a second walk of the interleavings and the lead's calls
   J1018 to J1024, which this text applies; then the helper's build and its
   fix rounds (J1025 to J1061), the rig and the model and the service
-  (lanes R and M, J1073 to J1098), and a check-and-fix round (J1102 to
-  J1118). Every call is the lead's under the owner's standing authority
+  (lanes R and M, J1073 to J1098), a check-and-fix round (J1102 to
+  J1118), and a settle round (J1119 to J1124). Every call is the lead's under the owner's standing authority
   of 2026-11-09, recorded in docs/STATUS.md's decisions log, and the owner
   can overturn any of them.
 - **What the owner decided.** O7 and O8 (section 9), on 2026-12-28, by
@@ -639,9 +639,18 @@ health tick's conditions do NOT hold; while they hold, the health tick's
 own `status` is the reading, so there is one `status` an interval
 (`recordWatchStep`). A stop the service sends for itself shows the record
 `ending` in the same turn (rule 9) and asks one reading about 2 s later
-(`RECORD_LOOK_MS`, J1087); a user's record verb that reaches its
-watchdog asks the same reading when its owed exit arrives, or 2 s after
-the bound (J1112). Held by service-harness rows; K40 observes the card's
+(`RECORD_LOOK_MS`, J1087). A user's record verb that reaches its
+watchdog is judged when its helper has gone, never before (J1122, which
+withdraws J1112's look 2 s after the bound): while the signalled helper
+has not exited nothing is asked and nothing is said, and a key press
+says the toggle's `busy` sentence; at that exit a complete reply (an
+answer, or a refusal the tables hold) is read late as the verb's own --
+its line, its `previous` card, its record -- and with none the service
+asks one reading and compares it with the record it held at the press
+(section 6 has the lines). The endings already told are the last 16
+tokens, none dropped earlier, so a reading that lands after an
+acknowledgement, or a reply after a reading, tells nothing twice
+(`recordMemoAdd`, `RECORD_MEMO_MAX`). Held by service-harness rows; K40 observes the card's
 trigger with a rig reader in the shell's place, and the service's own
 timer is NOT REACHED in the rig.
 
@@ -1099,7 +1108,10 @@ The keeper, in order:
    1.08), which is why the second branch exists. A refusal of the dump
    (`error running command`) before the recording has started is the
    start's, whenever its line arrives: `channel_changed` when the entry
-   changed, else `start_failed`, detail `dump_refused` (J1077, J1103);
+   changed, else `start_failed`, detail `dump_refused` (J1077, J1103).
+   The refusal line can arrive after `keeper:started`, so the start has
+   answered `recording` and the picture's line can show `Recording` for
+   a moment before that word (accepted, J1123; D-REC-18);
 6. once the dump has started, which is its first exchange after the
    send, reads `playlist/0/id` AGAIN and looks for an intent again. A
    changed id, or a load's event since step 4: it stops the dump and
@@ -1150,7 +1162,8 @@ details and their sentences are this document's wording of J1013's
 table and of J1023's seventh row. OBSERVED at the real player and the
 stub (K44), each detail with its sentence and no file left; `no_bytes`
 at the player by K33 once J1078 read no data from the cache (126.7 s and
-126.5 s), and not reached again since J1108 (D-REC-1).
+126.5 s), not reached while J1108 stood (D-REC-1), and reached again
+after J1119 (K33, 126.5 s from before the verb, 200,408 bytes kept).
 
 **A start that never records** (J1003, J1023). When no first bytes
 arrive inside the first-bytes bound (section 4) the keeper stops the
@@ -1237,9 +1250,11 @@ been recorded under the old channel's name.
   the one whose reply came first held only the old (K51, 1 of 37; K7's
   holder, 5 of 5). The record and the keeper's path checks follow the new
   name; a rename that cannot be made leaves the name and marks the
-  record `renameFailed`, which the shell reads nowhere (D-REC-11,
-  D-REC-12). A same-channel load whose `start-file` comes first renames
-  too: the order alone decides, and the id read only picks the word.
+  record `renameFailed`, which the shell reads nowhere (D-REC-12). A
+  same-channel load whose `start-file` comes first renames too: the
+  order alone decides, and the id read only picks the word, so a reload
+  of the same channel inside the start's window renames a file that
+  holds the named channel (accepted, J1123; D-REC-21).
 
 The zap's own `apply_channel` reads the record as live from `creating`
 on, so it also writes the intent `channel_changed`, which the keeper's
@@ -1471,14 +1486,20 @@ jitter (23.984 and 23.88 by turns) is no data and never a stall. No data
 is read from the cache, not from the rate (J1078): mpv 0.42 holds its
 last `raw-input-rate` through a provider's stall (one value for 170 s,
 OBSERVED by the rig), so the rate alone never says it. **After a jump of
-the cache's end BACK (an encoder restart, a looped channel, a PTS wrap)
-the end does not count as moved again on that entry until it passes the
-old highest, which a loop never does, so the stall and first-bytes
-clocks never run again. With a rate reported and `underrun` false no
-clock runs at all: the recording stands and never ends (OBSERVED four
-times, K19 and K33; D-REC-1, open). With no rate reported, or `underrun`
-true, the tick reads no data, and the recording ends `no_data` at
-120 s.**
+the cache's end BACK by more than one tick's length (`RECORD_TICK_S`,
+5 s; an encoder restart, a looped channel, a PTS wrap) the end is taken
+as the highest again and counts as moved (J1119), so the stall and
+first-bytes clocks run from the jump as they did before J1108: mpv
+0.42's dump stands for good after such a jump (OBSERVED four times, K19
+and K33, the file at 23 MB from 36 s to 180 s), and the recording ends
+`write_failed` at the stall's bound, `start_failed`/`no_bytes` at the
+first-bytes bound before a first byte, the file kept as far as the jump
+(OBSERVED after J1119, K19 at the player: the jump 36.0 s in,
+`write_failed` at 96.1 s; K33: `no_bytes` at 126.5 s, 200,408 bytes
+kept). A jump back of less than a tick moves nothing, so the jitter
+above is still no data. That a recording does not go on across such a
+jump is a limit (D-REC-19, accepted): no second file is started, and
+whether a new dump could go on is unmeasured.**
 
 **Reads that are answered but cannot be used (J1029).** When `pause` or
 `demuxer-cache-state` answers with an error, or the cache state answers
@@ -1555,9 +1576,16 @@ rate reported at that tick, in bytes a second:
 - at the stall's bound the keeper reads `aid` once: `no` ends
   `tracks_changed` ("The tracks changed."), anything else `write_failed`
   (J1105). Its premise, that a recording whose audio is switched off
-  stands, does not hold at mpv 0.42.0: the file stood about 8 to 12 s and
-  then grew on (OBSERVED twice, K19), so that case never reaches the bound
-  by itself (D-REC-3, open; the stub holds the dump and is kinder).
+  stands, does not hold at mpv 0.42.0: the file stands about 10 s and
+  then grows on (OBSERVED twice, K19), so the recording goes on, and the
+  `aid` read is reached only where something else stalls the dump while
+  `aid` reads `no` (OBSERVED after J1119, K19 at the player: across a
+  jump of the timestamps, `tracks_changed` at 96.1 s). The stub answers
+  as measured, a 10 s stand and then growth (`STUB_AID_STAND_S`); its
+  older answer, a dump that stands until a track is selected, is the
+  lever `aid-hold`, marked UNMEASURED, and the keeper's row for J1105
+  pulls it, so that ending is UNVERIFIED at the player as a stall of its
+  own (J1120; D-REC-3).
 
 INFERRED, arithmetic: three steps are 786,432 bytes. At 4 Mbit/s that
 is 1.6 s, so the floors stand, 20 s and 60 s. At 64 kbit/s it is 98 s
@@ -1587,7 +1615,9 @@ never that it has one.
 
 **No data (J997, J1078, J1107).** With `pause` false, neither the cache's
 end nor the file moving, and no input rate reported or the cache
-reading `underrun` true, the provider has stopped sending. Once that has
+reading `underrun` true, the provider has stopped sending (mpv reads
+`underrun` true only 4 to 5 s after a provider stops, and the stub after
+5 s, `STUB_UNDERRUN_AFTER_S`, J1120). Once that has
 lasted `RECORD_NO_DATA_MARK_S` (15 s, three ticks) the record carries the
 mark and the state line says `Recording (no data)` (J1107). After
 `RECORD_NO_DATA_S` (120 s), counted from its first tick, the keeper stops
@@ -1596,7 +1626,9 @@ the dump and ends the recording as `no_data`, with the card. OBSERVED
 MPEG-TS, the mark at 6.0 s and then mpv's own end of file at 60.3 s, so
 `stream_ended`; whichever the keeper reads first names the ending. On an
 HLS channel of 10 s segments at the live edge the mark was never set in
-120 s: `underrun` read true at the first two ticks only (OBSERVED, K29).
+120 s: `underrun` read true at the first two ticks only (OBSERVED, K29);
+a cadence longer than 10 s at the live edge is unmeasured (accepted,
+J1123; D-REC-22).
 
 **A write that BLOCKS holds the whole player.** OBSERVED, S3 (iii)
 (SP2-1; a FIFO whose reader was stopped, as the stand-in for a disk that
@@ -1716,7 +1748,7 @@ marked UNVERIFIED describes a behaviour the spike did not see; section
 | The stream ends | reply `success` once the forward cache has played out (5.6 s after the server ended HLS, 3.1 s raw MPEG-TS), then `end-file` reason `eof`; under `--idle=once` the player quits (OBSERVED, S2 (c), once each) | `end-file` `eof` | `stream_ended` | the card; the picture's line when the player still answers | the file. Nothing starts again |
 | The stream fails (the provider drops the connection, a segment cannot be fetched) | OBSERVED at mpv 0.42.0 (K27): a reset connection, a 404 at the reset and a playlist whose segments all 404 give `end-file` `eof`; an HLS channel whose segments 404 gives no `end-file` at all | `end-file` `eof`; for the 404 segments, the no-data rule | `stream_ended`; `no_data` at about 126 s for the 404 segments. `stream_failed` (reason `error`) is the stub's only (J1080, D-REC-9) | the card. Whatever the service does next (its own reload) reads a record that is `ending` or `ended`, so it writes no intent and is not a second ending (J1009) | the file |
 | The provider sends nothing while the channel plays | nothing: no reply, no event; the cache's end and the file stand; mpv holds its last input rate (OBSERVED, K29) | the no-data rule (2.9): `pause` false, nothing moving, no rate or `underrun` true; the mark at 15 s, the ending at 120 s | `no_data` (OBSERVED, HLS, 126.1 s); `stream_ended` when mpv ends the file itself first (OBSERVED, raw MPEG-TS, 60.3 s); none when the data comes back first | `Recording (no data)` on the state line once the mark is set; the card: `No data arrived.` | the file |
-| The provider restarts the stream (timestamps go BACK) | every packet refused, in silence; no reply, no event; the file stands still until the new timestamps pass the old maximum (OBSERVED, SP3-1, 2 of 2) | none for a stall, as built: after the cache's end jumps back it does not count as moved again on that entry (J1108; 2.9); the no-data clock still runs while no rate is reported or `underrun` reads true | **with a rate reported and `underrun` false, none: the recording stands and never ends until the user stops it (OBSERVED four times, K19 and K33; D-REC-1, open); otherwise `no_data` at 120 s**; when the timestamps catch up the file goes on with a hole nothing marks | nothing, while the state line keeps saying `Recording` | the file up to the splice (and after it, when it went on) |
+| The provider restarts the stream (timestamps go BACK) | every packet refused, in silence; no reply, no event; the file stands still until the new timestamps pass the old maximum (OBSERVED, SP3-1, 2 of 2) | the stall rule, as built: an end more than one tick below the highest is taken as the highest again and counts as moved (J1119; 2.9), so the stall clock runs from the jump, and the first-bytes clock before a first byte | **`write_failed` at the stall's bound (OBSERVED after J1119, K19 at the player: the jump 36.0 s in, the ending at 96.1 s), or `start_failed`/`no_bytes` before a first byte (K33); the recording does not go on across the jump (a limit, D-REC-19, accepted)**; where the timestamps catch up inside the bound the file goes on with a hole nothing marks | the card: `The player could not write the file.` (or the start's) | the file up to the splice (and after it, when it went on) |
 | The stream jumps FORWARD | the dump goes on; the file carries the step (OBSERVED, SP3-1, 2 of 2: one 200 s step, opens, 0 errors) | none: not an ending | - | nothing | the file, with the step |
 | The player goes idle (mpv's own `stop` command, a playlist another client cleared) | `end-file` reason `stop` and no new entry (READ man:13175); not measured | `end-file` `stop` with no `start-file` and an unchanged entry id inside the wait | `player_idle`. OBSERVED (K28; under `--idle=once` the player then quits) | the card: `Playback stopped.` | the file |
 | The player is killed or crashes (SIGKILL, a crash, the relay's death, which kills its player) | no reply; the socket closes (OBSERVED, S5: 9 of 9 files cut by SIGKILL open, errors only in the last 2 s, the file ends 16 to 132 bytes past a whole packet in 8 of 9 read, and at most the last 262,144-byte block is lost) | the socket closes with no event and no intent | `player_gone` | the card | the file, short by at most one block of 262,144 bytes: about 0.5 s at 4 Mbit/s and about 33 s at 64 kbit/s (INFERRED, arithmetic; J998) |
@@ -1740,7 +1772,7 @@ marked UNVERIFIED describes a behaviour the spike did not see; section
 | The time bound (4 h, CLOCK_BOOTTIME) | the stop message | the keeper's own stop | `limit_time` | the card: `It reached the 4 hour limit.` | the file |
 | The size bound (20 GiB) | the stop message | its own stop | `limit_size` | the card: `It reached the 20 GiB limit.` | the file |
 | Free space under the floor (2 GiB) | the stop message | its own stop | `disk_low` | the card | the file |
-| No first bytes inside the first-bytes bound | - | its own stop, judged only at a tick that ran the first-bytes clock (J1045); a player that reports no rate, is not paused and moves nothing runs the no-data clock instead and ends `no_data` at 120 s, the empty file removed (C4-3) | `start_failed`, detail `no_bytes` (J1023). OBSERVED at the player (K33, 126.7 s and 126.5 s) before J1108; not reached since, where the cause was a jump back (D-REC-1) | the card: `This channel cannot be recorded.` | the file is removed if it is still empty, once the player holds no descriptor on it (J1014): the plugin's one removal (J1003); a file that holds a byte is kept, the bytes the stop flushes included, so a short file can be left beside this card (J1104; OBSERVED, K33: 221,464 and 200,408 bytes) |
+| No first bytes inside the first-bytes bound | - | its own stop, judged only at a tick that ran the first-bytes clock (J1045); a player that reports no rate, is not paused and moves nothing runs the no-data clock instead and ends `no_data` at 120 s, the empty file removed (C4-3) | `start_failed`, detail `no_bytes` (J1023). OBSERVED at the player (K33, 126.7 s and 126.5 s) before J1108, and again after J1119 (126.5 s from before the verb); not reached while J1108 stood, where the cause was a jump back (D-REC-1) | the card: `This channel cannot be recorded.` | the file is removed if it is still empty, once the player holds no descriptor on it (J1014): the plugin's one removal (J1003); a file that holds a byte is kept, the bytes the stop flushes included, so a short file can be left beside this card (J1104; OBSERVED, K33: 221,464 and 200,408 bytes) |
 | A start that fails after its record exists: the keeper cannot reach the player, the build gate refuses it, no seekable range at its read, the file cannot be created, the dump is refused at once, the keeper does not report or dies before it does (J1023) | for the refused dump: `error running command` at once, and no file is made by mpv (OBSERVED, S2 (c), (e)); the rest not measured | the keeper's own steps, or the start verb's (2.7) | `start_failed`, with a `detail` from the fixed table of 2.7 (J1013); a refused dump whose entry changed reads `channel_changed` (J1077, J1103). OBSERVED (K44; `no_bytes` by K33) | the card, with the detail's sentence | nothing: the empty file is removed |
 | A start crossed by a zap, or by a reload of the channel being recorded | the load makes a new entry (OBSERVED, 13 of 13 ids) | the keeper's read of `playlist/0/id` before the dump, or once the dump has started, is not the id the start verb handed it, or a load's event comes between; each id test ends with a look, and an intent that carries the token stands over the word (J1008, J1042, 2.7) | `channel_changed` with no intent; the intent's word with one: our reload's `reloaded` (J1042 withdraws J1023's half that a reload during a start reads `channel_changed`), the user's stop that came before the load `stopped`. OBSERVED (K38, K51) | the card; it names the file when one is kept | before the dump: nothing, the empty file is removed. After it: the file, when it holds a byte. It loses its channel part when the new entry's `start-file` reached the keeper while its dump's reply was owed, and then holds only the new channel; it keeps its name, and only the old channel, when the reply came first (J1102; 2.7) |
 | A stop that lands before the dump is sent (a record stop, a zap, a stop of the player, while the record reads `creating` or `starting`) | the stop message ends nothing: there is no dump yet | the keeper's first look for an intent, before it sends the dump: it starts nothing (J1007); one that lands after that look and before a load is found by the look that ends the id test (J1042); one with no load after it, by the look directly before the send, after the path check (J1050); one that lands after that last look is found by step 6's look and ends with the intent's word, the dump started (J1050; D3-5: a record stop `stopped`, a zap `channel_changed`, a stop of the player `player_stopped`, a reload `reloaded`). A record stop meanwhile waits on the held lock and prints the ended record (J1018) | the intent's word. OBSERVED (K35, K46: 9 of 9 no dump, the empty file removed) | by that word: no card for `stopped` and `player_stopped`, the card for the rest | nothing: the empty file is removed; after step 6's look, the file when it holds a byte (J1050) |
@@ -1792,12 +1824,12 @@ sums in `tests/fixtures/player-bounds.json`, which both mirrors hold
 | A start's wait for a lock it may wait for | `RECORD_LOCK_WAIT_S`, 3 s, and its 0.05 s poll | - | the start verb, the toggle and the acknowledge verb, over a lock that is held while the record does not read `creating`, `starting` or `recording` (a keeper that settles, a verb at its settle); when it runs out: `busy` (J1020) | J966, J996, J1009, J1020; OBSERVED (K39, K48) |
 | Stop wait (`RECORD_STOP_WAIT_S`) | 3 s | - | the stop verb's wait for the lock's holder, a keeper or a start in flight, to finish (J1018); on expiry it prints what the record shows, and only then, on a stale stamp, goes on to the stale path | J996, J1018 |
 | First bytes | clamp(3 x 262,144 / rate, 20 s, 300 s) | `rate` is the input rate the player reports at that tick, in bytes a second; the clock does not run while `pause` is true or on a read that answered usably and reports no rate (J1052; reads answered but not usable run it at 300 s, J1029); it runs, and the bound is judged, only at a tick read `stall`, never at one at which the file grew, the size as last read directly before the judgement, after the tick's asks of the player (J1045, J1051, J1055) | the keeper: `start_failed`, detail `no_bytes` (J1023); a file the stop flushes bytes into is kept (J1104) | J984, J998; the step OBSERVED SP3-7; a low-bitrate audio channel not ended for standing still between steps, OBSERVED (K20) |
-| Stall | clamp(3 x 262,144 / rate, 60 s, 900 s) of no growth while the cache's end moves | the same `rate`, the same two conditions (reads answered but not usable run it at 900 s, J1029), and judged only at a tick that ran the clock, the size as last read directly before the judgement, after the tick's asks of the player (J1045, J1055); growth is counted from the size the last answered tick saw, so bytes that land during a tick whose asks go unanswered are growth at the next answered one (J1059) | the keeper: `write_failed`, or `tracks_changed` when `aid` reads `no` at the bound (J1105; D-REC-3). "Moves" is past the highest end seen since the dump began (J1108; after a jump back the end does not count as moved, so this clock never runs again on that entry, D-REC-1) | J984, J998; OBSERVED (K20) |
+| Stall | clamp(3 x 262,144 / rate, 60 s, 900 s) of no growth while the cache's end moves | the same `rate`, the same two conditions (reads answered but not usable run it at 900 s, J1029), and judged only at a tick that ran the clock, the size as last read directly before the judgement, after the tick's asks of the player (J1045, J1055); growth is counted from the size the last answered tick saw, so bytes that land during a tick whose asks go unanswered are growth at the next answered one (J1059) | the keeper: `write_failed`, or `tracks_changed` when `aid` reads `no` at the bound (J1105; D-REC-3). "Moves" is past the highest end seen since the dump began (J1108); an end more than one tick below the highest is taken as the highest again and counts as moved, so this clock runs from a jump back (J1119) | J984, J998; OBSERVED (K20) |
 | No data (`RECORD_NO_DATA_S`) | 120 s, counted from the first such tick; the mark (`RECORD_NO_DATA_MARK_S`) at 15 s | `pause` false, neither the cache's end nor the file moving, and no rate reported or `underrun` true (J1078) | the keeper: `no_data`; the mark `noData` and `Recording (no data)` from 15 s | J997, J1078, J1107; OBSERVED (K29: HLS, the mark at 11.0 s, `no_data` at 126.1 s) |
 | Wait for an event after an unasked `success` (`RECORD_EVENT_WAIT_S`) | 0.5 s | the event followed the reply by 0 to 85 ms (OBSERVED) | the keeper | J983, J997 |
 | Final size (`RECORD_SIZE_WAIT_S`) | 2 s for the whole step: the size is read once the player holds no descriptor on the file, or once the player is gone; when the descriptor list cannot be read, the fallback is two equal reads 0.1 s apart, inside the same 2 s. When the 2 s run out, the size as last read is written and the record is marked `unsettled` (J1020). When the descriptor list cannot be read, the two equal reads settle the size and nothing is removed, so an empty file is kept (J1035) | - | the keeper, before it writes `ended`; a verb that settles a record without its keeper; and whoever makes the one removal, before it removes (nothing is removed when the 2 s run out) | J983, J998, J1014, J1020; OBSERVED (K45, the descriptor reading by stand-ins; the `unsettled` mark after 2.3 s with the descriptor held). Two equal reads were seen only after the dump had stopped, never while a writer held the file |
 | The lock's release | before the line on the picture | - | the keeper: `ended`, the intent removed, the lock released, and only then `show-text`, best effort | J1020; OBSERVED (K48) |
-| The service's record timer | `healthCheckMs`, 10 s; one look `RECORD_LOOK_MS`, 2 s, after a stop the service sends itself (J1087) and after a user's record verb reaches its watchdog (J1112) | - | the service, while its last reading shows a record that is live or not acknowledged; it asks `status` only while the health tick's conditions do not hold, whose own `status` is otherwise the reading (J1022, J1085) | J1022, J1085; service-harness rows (K40's service half NOT REACHED in the rig) |
+| The service's record timer | `healthCheckMs`, 10 s; one look `RECORD_LOOK_MS`, 2 s, after a stop the service sends itself (J1087) | - | the service, while its last reading shows a record that is live or not acknowledged; it asks `status` only while the health tick's conditions do not hold, whose own `status` is otherwise the reading (J1022, J1085) | J1022, J1085; service-harness rows (K40's service half NOT REACHED in the rig) |
 | Stale stamp (`RECORD_STALE_S`) | 30 s | CLOCK_MONOTONIC | the shell, reading `status`; then the stop verb's stale path, after its own 3 s wait (J1025). For a keeper that is alive and stopped answering only: a DEAD keeper does not wait for it, because `status` says at once that the recorded keeper is not alive | J965, J966, J1002, J1012 |
 | The lock after the stale path's kill (`RECORD_KILL_WAIT_S`) | 2 s | - | the stop verb: with the lock it settles the record by its state, `keeper_lost` for one that was recording (J1019); without it it answers `busy` and leaves the record | J1012; OBSERVED (K43, with the kill withheld); a keeper that does not die in 2 s because it is blocked in the kernel NOT REACHED |
 | One line from the player | 65,536 bytes; a longer line is dropped to its newline | - | the keeper's reader | J992 |
@@ -2044,7 +2076,7 @@ Each is named against the sink list of CLAUDE.md rule 5.
 |---|---|---|
 | The key: Ctrl+R in the guide's list, search and wall, in `handleSharedKey` beside Ctrl+G (READ Guide.qml:1946 and Guide.qml:1979). The only other Ctrl+R is the Sources form's reveal (READ Guide.qml:3093), in another mode. No key in the tracks, detail, help, confirm or Sources modes | - | - |
 | The IPC verb `record start`, `record stop`, `record toggle`: always with its argument, as `pip toggle` and `back <seconds>` are. `record toggle` and the record key run the helper's `player record toggle`, where the choice between start and stop is made from the record as it is then (J1009). Whether a one-parameter IPC function can be called bare is UNVERIFIED, so no bare form is promised | as `pip` does (J1090, `recordIpcAsk`): `{"ok":true,"kind":"record","requested":"<mode>","state":"applying"}`, or `{"ok":false,"kind":"record","requested":"<mode>","error":"busy"}` while the slot holds a run, or `{"ok":false,"kind":"record","error":"bad_mode"}`, through `Model.ipcJson`; the outcome is read in `status`'s `"recording": {seconds, bytes, waiting, noData}`, null when no record is live (`ipcRecording`). A `record stop` over no record, or over an ended record whose word is not `stopped`, says nothing (D-REC-15, accepted) | IPC output: numbers, booleans and fixed words. No name, no path |
-| The state line (`Model.playbackStateText`, READ model/rewind.mjs:93) | `Recording 12:05, 840 MiB`; `Recording (waiting) 12:05, 840 MiB`; `Recording (no data) 12:05, 840 MiB`; `1:32 behind live, recording 12:05`; the passing lines `Starting recording`, `Recording to <folder as shown>`, `Recording saved: 12 min, 840 MiB`, `Nothing was recorded.` for a record that holds no byte (J1089), and `Recording did not answer. Try again.` for a user's record verb that times out, never starts or answers outside the table and a reading shows nothing changed (J1088, J1112); a key press while the service's own acknowledgement or settling stop holds the slot says the `busy` sentence (J1088); the refusals. Nothing is drawn for `ending` (J1094). Each ending is told once, by its card or by its line (J1111) | guide text: fixed words, numbers, and the folder as shown. PlainText |
+| The state line (`Model.playbackStateText`, READ model/rewind.mjs:93) | `Recording 12:05, 840 MiB`; `Recording (waiting) 12:05, 840 MiB`; `Recording (no data) 12:05, 840 MiB`; `1:32 behind live, recording 12:05`; the passing lines `Starting recording`, `Recording to <folder as shown>`, `Recording saved: 12 min, 840 MiB`, `Nothing was recorded.` for a record that holds no byte (J1089), and `Recording did not answer. Try again.` for a user's record verb that never starts or answers outside the table, and for one that timed out, whose helper exited with no complete reply and whose one reading shows the same record, or no record where none or an ended one was, or could not be read (J1088, J1122); for such a timed-out verb that reading says instead `Recording to <folder as shown>` for a live record where none was, `Recording stopped` for the pressed live record gone (`RECORD_GONE_LINE`; the record is gone, so no amounts), and nothing for a record ended or `ending` (its card or line tells it); a key press while the service's own acknowledgement or settling stop holds the slot, or while a signalled helper's exit is owed, says the toggle's `busy` sentence (J1088, J1122); the refusals. Nothing is drawn for `ending` (J1094). Each ending is told once, by its card or by its line (J1111) | guide text: fixed words, numbers, and the folder as shown. PlainText |
 | The help panel | `Ctrl+R   record this channel, or stop recording`, lower case as its neighbours (J1092, `RECORD_KEY_MEANING`) | the plugin's own string. Footer pairs: none in list mode; the search-mode pair is the second slice's (J976). The help row is lane G's to place; the model's string is built |
 | The bar (`Model.barGlyph`, READ model/view.mjs:122; the tooltip and the accessible name composers; the wheel handler in `BarWidget.qml`) | the record glyph at the head of the chain, above paused (told, not asked, J976); a tooltip line `Recording: 12 min, 840 MiB, in <folder as shown>`, or `Recording (waiting): ...`, or `Recording (no data): ...`; the accessible name gains `, recording`, before the build's words (J1094); the wheel is inert; a right click still stops the player | the tooltip is rendered by the host; the accessible name reaches the accessibility bus. Fixed words, numbers, the folder as shown |
 | Lines on the picture (`show-text`, sent by the keeper, composed by `record_osd_text` in the helper alone) | `Recording`; `Recording saved: 12 min, 840 MiB`; `Nothing was recorded` for a recording that ended before its first byte (J1025); `Recording stopped: <reason>. Saved 12 min, 840 MiB` | the player's on-screen display, which property-expands its argument. `record_osd_text` takes a word and four counts: the seconds, the bytes, and the two bounds in force, which the limit phrases print (the defaults when absent); every argument but the word is read as a count, and the word only picks a row of the reason table; a word the table does not know gives no line. A word whose picture cell below is `-` (`player_quit`, `player_gone`, `start_failed`, `keeper_lost`, `ended`) gives no line at all, also when nothing was recorded; every other word says `Nothing was recorded` for an empty file (J1025). ASCII, no `$`, at most 80 characters: a line that would be longer loses its amounts, never its bound (inside the clamps the longest line is 76 characters: OBSERVED by the build for `file_gone`, the longest phrase; INFERRED for the rest from the phrases' lengths). The amounts: whole MiB rounded down under 1 GiB, from there GiB with one decimal rounded down and no decimal when it is 0 (`5 MiB`, `840 MiB`, `1.5 GiB`, `20 GiB`); whole minutes rounded down, so a recording under a minute reads `0 min`; the bound in force as `4 hour`, `90 minute` or `75 second` (whole hours, else whole minutes, else seconds). J1035; the wording is the build's, and no call words it. Held by a fixture the helper alone runs, `record-osd.json`: the shell never composes this line, so it has no model twin, unlike `rewind_osd_text` (READ bin/helper/08-player-verbs.py:3126 and bin/helper/08-player-verbs.py:3419), which the shell composes too. The amounts inside it come from `record-amounts.json`, which both sides run. No standing sign on the picture |
@@ -2399,8 +2431,10 @@ ALLOWLIST held 47 entries before the build and holds 50 with them,
 - **The helper part.** A row `("13-record.py", 1, 0x00000000),` in the
   stub's `HELPER_PARTS` and a row in `ALLOWLIST`, together; then
   `scripts/split-helper.py --seal`. No build stamp: `BUILD_FILES` holds
-  the files Qt loads (READ model/build.mjs:127: three QML files,
-  `Model.mjs`, four code-behinds and seventeen model parts), and no
+  the files Qt loads (READ model/build.mjs before the build: three QML
+  files, `Model.mjs`, four code-behinds and seventeen model parts; with
+  the build's rows five code-behinds and eighteen model parts, READ
+  model/build.mjs:130), and no
   helper part is among them. No top-level name of the new part may be
   bound in another helper file (F-GATE-50).
 - **The model part.** Its first declaration is its build stamp; a
@@ -2423,8 +2457,9 @@ ALLOWLIST held 47 entries before the build and holds 50 with them,
 - Its watchdog's bound is the verb's own sum from the bounds fixture. At
   the bound, a pending run whose Process reads not running never started
   (the no-start path); a running one is signalled, and its exit is owed
-  and read as nothing (`recordExitOwed`, the shape of
-  `logoSurveyExitOwed`).
+  (`recordExitOwed`). Unlike `logoSurveyExitOwed`'s, that exit is not
+  read as nothing (J1122): a complete reply is read late as the verb's
+  own; with none, a user's verb asks one reading (2.4, section 6).
 - Its stream handlers start nothing, read no `running` and write no root
   property. No state change answers a change handler inside that handler
   (F-HARNESS-176).
@@ -2571,7 +2606,9 @@ is sent. Each ends as section 3 says.
 `scripts/dev-harness/record-scenario.sh` starting `tests/record_rig.py`,
 on the relay rig's model: a namespace with no network, a scratch HOME and
 scratch XDG folders, a scratch socket, the player under gdb with no core,
-headless. `check.sh` runs `record-scenario.sh check-tree`, which holds
+headless. A bare `record-scenario.sh`, given no mode, runs `check-tree`
+(J1121), so an empty PATH reaches its SKIP line and exit 77. `check.sh`
+runs `record-scenario.sh check-tree`, which holds
 the row ids to a literal list (K1 to K51 but K24 and K32, HOLD, N1, N2,
 N4, N5, N6) and is red on 77 unless
 `RECORD_PREFLIGHT_SKIP_OK=1`, and a missing rig file is red whatever that
@@ -2620,7 +2657,7 @@ error count) and SV-18 (the chain's comma split).
 | K16 | the server ends the stream, HLS and raw MPEG-TS, three runs each: `stream_ended` | S2 (c) (J994, SV-3) | OBSERVED |
 | K17 | a base with a group-writable ancestor, a base on a memory-backed mount, a subfolder that is a link, a base through another owner's link: each refused, no file made | J963, J975 | OBSERVED |
 | K18 | the path: folders named with `:`, `%41`, `#`, `?`, a space, `\|`, `,` and `subfile,x` give exactly the named file | S4 (d); J963 | OBSERVED |
-| K19 | a track newly selected: `tracks_changed`; a track deselected: goes on. **DVB subtitles, teletext, audio renditions as separate HLS playlists; a zap while a dump that began on a chosen track runs: whether the helper's `auto` written before the load ends it first (the stub's reading, J1034)** | SP3-2; J994 | OBSERVED for a jump back and its no-ending (D-REC-1); audio switched off RED at the player (D-REC-3); the chosen-track zap, DVB, teletext and renditions NOT REACHED (D-REC-16) |
+| K19 | a track newly selected: `tracks_changed`; a track deselected: goes on. **DVB subtitles, teletext, audio renditions as separate HLS playlists; a zap while a dump that began on a chosen track runs: whether the helper's `auto` written before the load ends it first (the stub's reading, J1034)** | SP3-2; J994 | OBSERVED after J1119 and J1120 at the player and the stub: a jump back ends `write_failed` 60.1 s after it (real: the jump at 36.0 s, the ending at 96.1 s, 21,148,872 bytes kept; stub: `ts-jump` at 33.0 s, `write_failed` at 96.1 s, the file kept); audio switched off, the file stands about 10 s and grows on, no ending until a jump, then `tracks_changed` (real, 96.1 s) or none in 180 s (stub); the chosen-track zap, DVB, teletext and renditions NOT REACHED (D-REC-16) |
 | K20 | timestamps that go back: `write_failed` by the stall rule, or a file that goes on; a forward jump recorded; **a low-bitrate audio channel: not ended for standing still between two steps, its first-bytes and stall bounds as the formulas give them** | SP3-1; J984, J998 | back and audio OBSERVED; forward OBSERVED at the real player, NOT REACHED at the stub (D-REC-16) |
 | K21 | the runtime folder removed under a running keeper: it stops the dump and exits | J970 | OBSERVED |
 | K22 | **an event during a long hold**: a pause, a seek and another client's message on a held dump | J994 (SV-7) | OBSERVED |
@@ -2634,7 +2671,7 @@ error count) and SV-18 (the chain's comma split).
 | K30 | **a same-channel reload**: `play` and `player start` on the channel already playing: `reloaded`, never `channel_changed`, although the keeper reads a load; told from a zap by the hash | J996, J1007, J1015 | OBSERVED |
 | K31 | **a restart**: `player restart` from `term` and from `quit`, and `player start` replacing a running player for the channel being recorded: `restarted` in each, whether the keeper reads the quit or only the close, the kill rung included; the stop message's cost on a player that no longer answers | J996, J1007, J1011, J1023 | OBSERVED |
 | K32 | (now K42's: a quit nobody of ours sent, and the ladder's words) | - | - |
-| K33 | **a start that never records**: no first bytes inside the bound: `start_failed`, detail `no_bytes`, its sentence on the card, the empty file removed and nothing else; the same with a byte in the file: kept. Which wins (J1045): a rate reported with the cache's end moving is the first-bytes wait; no rate, no pause and nothing moving is `no_data` at 120 s, the empty file removed; a pause ends neither | J1003, J1023, J1045 | OBSERVED: no data first, `no_data` at 126.5 to 131.5 s; paused, no ending; `no_bytes` reached before J1108 (126.5 s, 126.7 s, the flushed file kept), not since (D-REC-1) |
+| K33 | **a start that never records**: no first bytes inside the bound: `start_failed`, detail `no_bytes`, its sentence on the card, the empty file removed and nothing else; the same with a byte in the file: kept. Which wins (J1045): a rate reported with the cache's end moving is the first-bytes wait; no rate, no pause and nothing moving is `no_data` at 120 s, the empty file removed; a pause ends neither | J1003, J1023, J1045 | OBSERVED: no data first, `no_data` at 126.5 to 131.5 s; paused, no ending; `no_bytes` reached before J1108 (126.5 s, 126.7 s, the flushed file kept), not while J1108 stood (D-REC-1), and again after J1119 inside the first-bytes bound (real 126.5 s, 200,408 bytes kept; stub 126.5 s, the empty file removed) |
 | K34 | **the intent's corners**: an intent of another start on disk when a writer comes: it is another name, the writer writes its own, and the keeper never reads the other (J1028); two writers of one start: the first stands and the second leaves it; the runtime folder made unwritable before a zap: the load goes on and the ending reads `channel_changed` from the keeper's own evidence (by `play`: `player start` makes the folder private again first and writes its intent); an intent written by a process that is not the plugin's ends the recording with its word (stated, section 7); a stop message held back (a stand-in) until the next recording runs ends it as `stopped_elsewhere` (stated and accepted) | J1007, J1021 | OBSERVED |
 | K35 | **a stop that lands before the dump**: `player record stop`, a zap and `player stop`, each sent while the record reads `creating` or `starting` (the start held there by a hook): the keeper sends no dump, the record ends with the intent's word, the empty file is removed, the line on the picture and the verb's reply say that nothing was recorded (J1025), no later ending is renamed by a leftover | J1007, J1025 | OBSERVED |
 | K36 | **an order the player never heard**: the writer's stop message withheld (a hook), and a writer killed after its intent: the keeper finds the intent at its next tick, sends the stop itself, and the record reads the intent's word within one tick; the user's stop reads `stopped` and never `stopped_elsewhere` | J1007 | OBSERVED |
@@ -2656,12 +2693,23 @@ error count) and SV-18 (the chain's comma split).
 
 **The stub's unmeasured answers, and the row that measures each
 (J1034).** The stub player's fixture, `tests/fixtures/stub-mpv-ipc.json`,
-marks sixteen answers under `dumpCache.unmeasured` as its own, never
+marked sixteen answers under `dumpCache.unmeasured` as its own, never
 measured on mpv: thirteen from the stub's build, two that J1029's
-levers added and one that J1039 moved there from a measured transcript. Each stays marked there until its row has measured it on
-the real player and the stub is corrected; the release of recording
-waits for them. A keeper row that leans on one of them proves the keeper
-against the stub's reading only.
+levers added and one that J1039 moved there from a measured transcript. Each stayed marked there until its row had measured it on
+the real player and the stub was corrected. The rig's rounds measured
+fourteen of them, which are transcripts of the fixture now; two are
+still marked, `the-error-ending` (never produced at mpv 0.42, D-REC-9)
+and `the-cache-state-that-is-no-object` (K50 NOT REACHED, D-REC-16), and
+J1120 added a third, `a-deselected-audio-track-held-until-selected` (the
+lever `aid-hold`, the stub's older answer, kept for J1105's keeper row).
+A keeper row that leans on one of them proves the keeper against the
+stub's reading only. J1119 and J1120 added the measured levers `ts-jump
+<seconds>` (the cache's end, the floor and the picture go back and climb
+again, and a running dump stands for good, as fix3's K19 wrap control
+measured) and `aid-stand` (the measured answer back after `aid-hold`),
+and two timings: a deselected track's stand (`STUB_AID_STAND_S`, 10 s)
+and the delay before `provider-stop` reads `underrun` true
+(`STUB_UNDERRUN_AFTER_S`, 5 s).
 
 | The stub's answer (its fixture name) | Measured by |
 |---|---|
@@ -2855,7 +2903,7 @@ rig's.
 | `player record stop` acknowledges only a record whose word is `stopped` (J1022) | U23; K8 | OBSERVED |
 | the ladder's words by its caller: `player_stopped` only when the user asked, `player_ended` otherwise, `restarted`; `player start` over a running player: `restarted` or `channel_changed` by the channel's hash (J1011, J1023) | U16, U24; K31, K42; service-harness rows | OBSERVED |
 | the keeper's pid on the report pipe before its exec; `status`'s keeper-alive check; a dead keeper settled at the next reply (J1012) | U25; K4, K43 | OBSERVED |
-| `start_failed` and its seven details, `no_bytes` among them; a keeper that dies before it reports, or finds its pipe closed (J1013, J1023) | U25, U26; K33, K41, K44 | OBSERVED; `no_bytes` per K33 (D-REC-1) |
+| `start_failed` and its seven details, `no_bytes` among them; a keeper that dies before it reports, or finds its pipe closed (J1013, J1023) | U25, U26; K33, K41, K44 | OBSERVED; `no_bytes` per K33 (after J1119) |
 | the final size once the player holds no descriptor on the file; reading the player's descriptor list from the keeper; the whole step inside 2 s, and the `unsettled` mark when they run out (J1014, J1020) | U27, U31; K45 | OBSERVED with stand-ins for the descriptor reading |
 | the stop verb's path by the lock alone: the intent and the stop message first, the wait on a held lock, the settle over a free one (J1018) | U29; K35, K43, K46 | OBSERVED |
 | a stop message sent while no dump runs is harmless on mpv 0.42 (J1018) | K46 | OBSERVED |
@@ -2982,8 +3030,8 @@ The third settle's readings, the same way:
   call names.
 - J1022's timer runs at the health tick's 10 s, as built
   (`recordWatchTimer`), with one look 2 s after a stop of the service's
-  own (J1087) and after a user's record verb reaches its watchdog
-  (J1112); the reading at a shell's start is the probe's reply or a
+  own (J1087); a user's record verb that reaches its watchdog is judged
+  at its helper's exit (J1122); the reading at a shell's start is the probe's reply or a
   `status`; a `player record stop` that the SHELL ran for a dead or
   stale keeper leaves the `keeper_lost` record for the card, by the
   same rule as any other word.
@@ -3145,12 +3193,40 @@ J1104: a `no_bytes` ending whose stop flushes bytes keeps the file
 fails at the player, D-REC-3). J1106: the start verb asks again while
 the cache state reads unavailable (2.7). J1107: the no-data mark at 15 s
 (2.9). J1108: the cache's end moves only past the highest end seen
-(2.9); after a jump back no stall clock runs again, and with a rate
-reported and `underrun` false no clock at all, which leaves a recording
-that never ends (D-REC-1, open, the first item before a release).
+(2.9); after a jump back no stall clock ran again, and with a rate
+reported and `underrun` false no clock at all, which left a recording
+that never ended (D-REC-1, fixed by J1119 below).
 J1109 and J1110: test plumbing. J1111: every ending is told once.
 J1112: the no-answer line only when a reading shows nothing changed.
 J1113: as built, said (D-REC-10 to D-REC-15). J1114 to J1118: the merge,
 the ids D-REC-1 upward, this document pass, the gate, and the order from
 here: O8's round, lane G, lane D. Recording's open findings are on the
 board as D-REC-1 upward.
+
+**What the settle round changed (2026-12-29 evening).** The settle round
+(fix3) merged the two trees, wrote this document level with them and ran
+the gate, red on one check (D-REC-2). The lead settled what it found by
+J1119 to J1124, under the same authority. J1119: an end more than one
+tick's length below the highest seen is taken as the highest again and
+counts as moved (2.9), so after a provider restarts its stream's clock
+the stall and first-bytes clocks run as before J1108 and the recording
+ends `write_failed` (`no_bytes` before a first byte), the file kept as
+far as the jump; jitter smaller than a tick still moves nothing; that a
+recording does not go on across such a jump is a limit (D-REC-19,
+accepted). J1120: the stub answers a deselected track and a provider's
+stop as mpv 0.42 was measured, its older hold behind the UNMEASURED
+lever `aid-hold`; K19's audio-off case expects the recording to go on
+(2.9, 10.5; D-REC-3). J1121: a bare `record-scenario.sh` runs
+`check-tree` (10.5; D-REC-2). J1122: a record verb that reached its
+watchdog is judged when its helper has gone, never before; a complete
+late reply is read as the verb's own, else one reading is compared with
+the record held at the press; the told tokens are the last 16 (2.4,
+10.2, section 6; D-REC-4 to D-REC-7). J1123: accepted and said here: a
+reload of the same channel inside the start's window renames a file that
+holds the named channel (2.7; D-REC-21); a segment cadence past 10 s at
+the live edge is unmeasured (2.9; D-REC-22); `Recording` can show for a
+moment before a refused dump fails the start (2.7; D-REC-18); J1109's
+row is red only under load (D-REC-23); J1114's parsed record is the
+probe vector's alone, in tests/fixtures/player-argv.json, since
+helper-args.json's `parsed` are argv lists. J1124: the order from here (two fix agents,
+this document pass, a verifier, the gate, the push).

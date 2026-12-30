@@ -57923,3 +57923,63 @@ failed (D-REC-2).
 17. **D-REC-17: K38's transcripts hold no keeper-socket lines.** P4, open.
 18. **D-REC-18: a late dump refusal ends as the start's word after `Recording` was shown.** P4,
     open.
+
+### The last fix round (2026-12-29, the calls J1119 to J1124)
+
+The helper (the X-H lane, reci 25c233ed). J1119 (`record_end_passed`): the rows of
+TimestampJumpTest and NoDataMarkTest, 7, read 4 failures on 0376e23c's rule and 0 after;
+three one-decision mutants red (the old rule 4 of 7, any end below the highest 5, taken again
+but not counted as moved 2). J1120 (the stub): self-test 80 to 84 rows, all OK; its measured
+step count 359 to 394 and its unmeasured 15 to 32; five stub mutants each red in the self-test.
+Two rows moved, none loosened: the provider-stop row now reads `underrun` false at the lever
+(the 15 s mark and the 120 to 130 s ending unchanged), and J1105's row pulls `aid-hold`
+first. J1121: `env -i PATH= bash record-scenario.sh` answers its SKIP line and rc 77;
+`scripts/qa-lib-test.sh` 935 passed, 0 failed (934 and 1 on 0376e23c). `test_record*` 371
+tests OK; `test_record_rig` 44 OK, inside `bwrap` too; `test_relay` 78 OK; `test_player`
+185 OK.
+
+The jump sequences over the stub (the X-H lane's driver, before 0376e23c and after J1119):
+the same in every sequence but the wrap, where 0376e23c read 40 ticks of `recording` with no
+mark and no ending in 200 s, and J1119 ends it `write_failed` at 75 s (the jump at 20 s plus
+the 60 s stall bound).
+
+The rig at the real player and the stub (tree 25c233ed; crash journal 7 before and after each
+run):
+
+| Run | Rows | Passed | Failed | Not reached | Wall |
+|---|---|---|---|---|---|
+| x1 | K19 K33 K29 K27 K38 | 129 | 0 | 1 | 3,209 s |
+| x2 | K51 (80 runs) K1 K3 | 187 | 0 | 15 | 1,176 s |
+
+- K19 at the player, wrap control: the cache's end went back 36.0 s in; `write_failed` at
+  96.1 s, 60.1 s after the jump, the file kept, 21,148,872 bytes (it read `recording` for
+  ever before J1119). At the stub (`ts-jump`, now reached): the jump at 33.0 s,
+  `write_failed` at 96.1 s, 22,342,332 bytes kept.
+- K19 audio off: at the player the file stood at 6,553,600 bytes after the set, then grew to
+  17,563,648 before the jump; the keeper's `aid` read gave `tracks_changed` at 96.1 s, across
+  the jump, 22,494,200 bytes kept. At the stub it stood at 6,291,456, grew to 90,701,824,
+  and no ending came in 180 s.
+- K33 no bytes: at the player `start_failed`/`no_bytes` at 126.5 s from before the verb
+  (owed 112 s at the median rate, the verb's lag 8.4 s), 200,408 bytes kept (J1104); at the
+  stub 126.5 s, the empty file removed. No data first: the mark at 21.4 s (player) and 16.4 s
+  (stub), `no_data` at 126.5 and 121.5 s.
+- K51 at the player: 0 failed (2 in the fix3 round's g7); its one not reached as before.
+- Not reached, each as in the fix3 round's runs: K29 at the stub (no segments served), K3's
+  live edge for HLS, raw MPEG-TS and rtmp at the player (five), K3's ffprobe tags at the stub
+  (nine).
+
+The service (the X-M lane, recm2 1e8e759f). J1122's unit rows read 39 passed and 6 failed on
+0376e23c's code, its slot rows 54 and 12; on the fix 45 and 0, 66 and 0; 18 one-decision
+mutants, each red in at least one row. The fuzz (two runs of 300, seeds 5001 to 5300 and 9001
+to 9300), this tree against 0376e23c: told by neither card nor line 6 and 5 against 29 and 27,
+every one an ending only a lost reply carried (D-REC-20); Try again said and then changed by
+that run's exit 0 and 0 against 13 and 17; a line other than the busy sentence while a
+signalled helper was owed 0 and 0 against 24 and 29; two lines for one token 0; a slot left
+taken 0. Node 4,880 checks, 0 failures.
+
+The merge on reci (recm2 into 25c233ed, no conflict): node 4,880 checks, 0 failures;
+`test_record*` 371 tests OK.
+
+Findings of this round: D-REC-19 (P4, accepted by J1119), D-REC-20 (P3, open), D-REC-21 to
+D-REC-23 (P4, accepted by J1123), D-REC-24 (P4, open); D-REC-1 to D-REC-6 fixed on dev,
+D-REC-7 narrowed, D-REC-18 accepted by J1123.
