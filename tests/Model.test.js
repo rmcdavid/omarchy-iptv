@@ -39605,6 +39605,188 @@ checkCall("F-HARNESS-130 (rule 10): the harness's Qt.callLater as Qt 6.12.0 was 
       [false, false, false, true, false, false]])
 })()
 
+// ---- Recording in the guide (M2-06, lane G: round og, LG) ----
+//
+// Guide.qml's own key dispatch, its record-key function, its Stop, its
+// passing-line handler and the bindings the state line and the tracks panel
+// read are compiled from its text (the D-LOGO-28 block's way) and run in a
+// root that resolves unqualified names as QML does. The host's
+// PanelKeyCatcher is stood in for by the one branch a Ctrl+R takes there,
+// read in the host's Ui/PanelKeyCatcher.qml: an event whose text is one
+// character (Ctrl+R's is U+0012) is handed to onTextKey and NOT accepted, so
+// the same event goes on to keyHost. The host's Util.editsFilter is stood in
+// for by its own two rules (read in the host's Commons/Util.qml): Ctrl+U and
+// Backspace edit a non-empty query, nothing else does. IPTV_GUIDE_QML points
+// the block at another Guide.qml (the red-first runs on a mutant).
+;(function () {
+  const fs = require("fs"), path = require("path")
+  const H = require("./service-harness.js")
+  const gText = fs.readFileSync(process.env.IPTV_GUIDE_QML || path.join(__dirname, "../Guide.qml"), "utf8")
+  const gFns = H.rootFunctions(gText), gProps = H.rootProperties(gText)
+  const Qt = { Key_Escape: 0x01000000, Key_Tab: 0x01000001, Key_Backtab: 0x01000002, Key_Backspace: 0x01000003, Key_Return: 0x01000004,
+               Key_Enter: 0x01000005, Key_Delete: 0x01000007, Key_Home: 0x01000010, Key_End: 0x01000011, Key_Left: 0x01000012,
+               Key_Up: 0x01000013, Key_Right: 0x01000014, Key_Down: 0x01000015, Key_PageUp: 0x01000016, Key_PageDown: 0x01000017,
+               Key_G: 0x47, Key_R: 0x52, Key_U: 0x55, NoModifier: 0, ShiftModifier: 0x02000000, ControlModifier: 0x04000000,
+               AltModifier: 0x08000000, MetaModifier: 0x10000000 }
+  const Util = { editsFilter(event, text) {
+    if (!text) return false
+    if (event.modifiers & (Qt.AltModifier | Qt.MetaModifier)) return false
+    if (event.key === Qt.Key_U) return event.modifiers === Qt.ControlModifier
+    return event.key === Qt.Key_Backspace
+  }, editedFilter() { return "" } }
+  const block = (marker, from) => {
+    const at = gText.indexOf(marker, from || 0)
+    if (at === -1) return null
+    const open = gText.indexOf("{", at + marker.length - 1)
+    return gText.slice(open + 1, H.matchBrace(gText, open))
+  }
+  const keyHostAt = gText.indexOf("id: keyHost")
+  const keyHostBody = block("Keys.onPressed: function(event) {", keyHostAt)
+  const textKeyBody = block("onTextKey: function(text) {", keyHostAt)
+  const recordSaidLine = (gText.match(/^    function onRecordSaid\(text\) \{(.*)\}$/m) || [])[1] || ""
+  const BOUND = ["mode", "searchMode", "listMode", "inSources", "formActive", "confirmOpen", "confirmKind", "inTracks", "inDetail", "inHelp",
+                 "inPanel", "catcherLive", "serviceReady", "hasQuery", "numberEntryActive", "playingId", "pausedNow", "behindLiveS",
+                 "recordingView", "recordingLive", "playbackStateText", "trackMessage"]
+  const FNS = ["handleKeyHostKey", "handlePanelKey", "handleSharedKey", "handleSearchKey", "handleFormKey", "toggleRecording", "stopPlayback"]
+  // A guide in `mode`, over `service`. `seen` records every act the rows ask
+  // about; everything else a branch might reach is a recorded no-op.
+  const makeGuide = (mode, service, o) => {
+    const opts = o || {}
+    const seen = { acts: [], transient: [], records: 0, reveals: [], stops: [] }
+    const root = { guide: { mode: mode }, wallView: opts.wall === true, query: opts.query || "", numberEntry: null, swallowKey: false,
+                   opened: opts.opened !== false, service: service === undefined ? null : service, transientText: "", sourcesNotice: "",
+                   form: { probing: false }, formFocus: "url", trackRows: [], copy: { transientStopped: "Stopped" } }
+    // The host's ConfirmDialog.handleKey, by its own rules (read in the
+    // host's Ui/ConfirmDialog.qml): nothing while closed; Esc, the two
+    // arrows, h, l, Tab, Backtab, Return and Enter taken; anything else not.
+    const removeDialog = { handleKey(event) {
+      if (!root.confirmOpen) return false
+      const k = event.key
+      return k === Qt.Key_Escape || k === Qt.Key_Left || k === Qt.Key_Right || event.text === "h" || event.text === "l" ||
+             k === Qt.Key_Tab || k === Qt.Key_Backtab || k === Qt.Key_Return || k === Qt.Key_Enter
+    } }
+    const transientTimer = { restart() {} }
+    const model = Object.assign({}, Model, { isFormField: () => true })
+    const compile = (args, body) => new Function("root", "Model", "Qt", "Util", "removeDialog", "transientTimer", "StandardKey",
+      "return function (" + args + ") { with (root) {\n" + body + "\n} }")(root, model, Qt, Util, removeDialog, transientTimer, { Paste: "paste", Cut: "cut" })
+    for (const name of BOUND) {
+      const p = gProps.filter(q => q.name === name)
+      if (p.length !== 1 || p[0].expr === null) {
+        // A Guide.qml from before this round has no recording bindings.
+        if (name === "recordingView" || name === "recordingLive") continue
+        throw new Error("Guide.qml declares " + p.length + " bound `" + name + "`")
+      }
+      Object.defineProperty(root, name, { get: compile("", p[0].block ? p[0].expr : "return (" + p[0].expr + ")"), enumerable: true })
+    }
+    for (const name of FNS) if (gFns[name]) root[name] = compile(gFns[name].args, gFns[name].body)
+    const act = name => function () { seen.acts.push(name); return false }
+    for (const name of ["toggleWall", "moveCursorBy", "moveWallCursorBy", "selectAbsolute", "setScope", "removeAt", "handleEscape", "applyArrow",
+                        "activate", "switchMode", "saveCurrentSearch", "openHelp", "setQuery", "moveSourceCursorBy", "selectSourceAbsolute",
+                        "startRemove", "closeTracks", "closePanel", "handleListLetter", "activateFormFocus", "setFieldValue", "pasteInto",
+                        "setGuide", "rebuildDisplay", "handleSourcesLetter", "scrollPanelPage", "setPanelScroll"]) root[name] = act(name)
+    root.handleNumberKey = () => false
+    root.endNumberEntry = () => {}
+    root.pageSize = () => 10
+    root.sourcePageSize = () => 10
+    root.focusOpts = () => ({})
+    root.fieldMasked = () => true
+    root.fieldMaskable = () => true
+    root.fieldItem = () => null
+    root.toggleRevealField = f => { seen.reveals.push(f) }
+    root.showTransient = text => { seen.transient.push(text); root.transientText = text }
+    const onPressed = compile("event", keyHostBody)
+    const onTextKey = compile("text", textKeyBody)
+    const onRecordSaid = compile("text", recordSaidLine)
+    // One key press through the guide: the catcher's branch, then keyHost;
+    // a form's keys reach handleFormKey (Keys.forwardTo, or keyHost's own).
+    const press = (key, modifiers, text) => {
+      const event = { key, modifiers, text: text === undefined ? "" : text, accepted: false, matches: () => false }
+      if (root.catcherLive && event.text.length === 1) onTextKey(event.text)
+      if (root.swallowKey) { root.swallowKey = false; return "swallowed" }
+      onPressed(event)
+      return event.accepted
+    }
+    return { root, seen, press, ctrlR: () => press(Qt.Key_R, Qt.ControlModifier, String.fromCharCode(18)), said: text => onRecordSaid(text) }
+  }
+  const recSvc = (extra) => {
+    const svc = Object.assign({ playing: true, nowPlaying: { id: "t:bbc1.uk", name: "BBC One" }, paused: false, behindLive: null, tracksState: "ready",
+      calls: [], recording: null }, extra || {})
+    svc.toggleRecording = function () { svc.calls.push("toggleRecording"); return svc.toggleAnswer || "" }
+    svc.stop = function () { svc.calls.push("stop(" + Array.prototype.map.call(arguments, a => JSON.stringify(a)).join(",") + ")") }
+    return svc
+  }
+  const T = "0123456789abcdef0123456789abcdef"
+  const liveView = Model.recordView({ state: "recording", token: T, seconds: 7, bytes: 5 * 1048576, folder: "~/Videos/omarchy-iptv", keeperAlive: true })
+
+  checkCall("Recording (LG, item 1): Ctrl+R calls the service's toggleRecording once, accepted, in the list, in search (empty and typed), and on the wall from both", () => {
+    return [["list"], ["search"], ["search", { query: "bbc" }], ["list", { wall: true }], ["search", { wall: true }]].map(([mode, o]) => {
+      const svc = recSvc()
+      const g = makeGuide(mode, svc, o)
+      const accepted = g.ctrlR()
+      return [mode + (o && o.wall ? "+wall" : "") + (o && o.query ? "+query" : ""), accepted, svc.calls, g.seen.acts]
+    })
+  }, [["list", true, ["toggleRecording"], []], ["search", true, ["toggleRecording"], []], ["search+query", true, ["toggleRecording"], []],
+      ["list+wall", true, ["toggleRecording"], []], ["search+wall", true, ["toggleRecording"], []]])
+  checkCall("Recording (LG, item 1): Ctrl+R records nothing in the tracks picker, the detail panel, the help panel, both confirm dialogs and Sources -- not taken, and the service is never asked", () => {
+    return ["tracks", "detail", "help", "confirmRemove", "confirmLogos", "sources"].map(mode => {
+      const svc = recSvc()
+      const g = makeGuide(mode, svc)
+      return [mode, g.ctrlR(), svc.calls]
+    })
+  }, [["tracks", false, []], ["detail", false, []], ["help", false, []], ["confirmRemove", false, []], ["confirmLogos", false, []], ["sources", false, []]])
+  checkCall("Recording (LG, item 1): the same Ctrl+R reveals the focused field in the Sources form, as before, and records nothing there -- and in the list it records and reveals nothing", () => {
+    const form = ["sourceEdit", "sourceXtream"].map(mode => {
+      const svc = recSvc()
+      const g = makeGuide(mode, svc)
+      return [mode, g.ctrlR(), g.seen.reveals, svc.calls]
+    })
+    const svc = recSvc()
+    const g = makeGuide("list", svc)
+    return [form, [g.ctrlR(), g.seen.reveals, svc.calls]]
+  }, [[["sourceEdit", true, ["url"], []], ["sourceXtream", true, ["url"], []]], [true, [], ["toggleRecording"]]])
+  checkCall("Recording (LG, item 1): Ctrl+G still turns the wall, a bare r is not the record key, and the record key does nothing (and throws nothing) against a service without toggleRecording or without a service", () => {
+    const svc = recSvc()
+    const g = makeGuide("list", svc)
+    g.press(Qt.Key_G, Qt.ControlModifier, String.fromCharCode(7))
+    g.press(Qt.Key_R, Qt.NoModifier, "r")
+    const old = recSvc(); delete old.toggleRecording
+    const g2 = makeGuide("list", old)
+    const g3 = makeGuide("list", null)
+    return [g.seen.acts, svc.calls, g2.ctrlR(), old.calls, g3.ctrlR()]
+  }, [["toggleWall", "handleListLetter"], [], true, [], true])
+  checkCall("Recording (LG, item 2, J1133, J1134): recordSaid is the guide's passing line while it is open -- a second line in the same turn replaces the first; with the guide closed it shows nothing; a `busy` answer of the key shows nothing of the guide's own", () => {
+    const g = makeGuide("list", recSvc())
+    g.said("Recording to ~/Videos/omarchy-iptv")
+    g.said("Recording saved: 0 min, 5 MiB")
+    const shut = makeGuide("list", recSvc(), { opened: false })
+    shut.said("Recording to ~/Videos/omarchy-iptv")
+    const busy = recSvc({ toggleAnswer: "busy" })
+    const gb = makeGuide("list", busy)
+    gb.ctrlR()
+    return [g.root.transientText, g.seen.transient.length, shut.root.transientText, shut.seen.transient, busy.calls, gb.seen.transient]
+  }, ["Recording saved: 0 min, 5 MiB", 2, "", [], ["toggleRecording"], []])
+  checkCall("Recording (LG, item 3): the state line hands the service's recording to Model.playbackStateText -- `Recording 0:07, 5 MiB` at live, `, recording 0:07` behind live, nothing for none or an ending record, and nothing when nothing plays", () => {
+    const at = extra => makeGuide("list", recSvc(extra)).root.playbackStateText
+    return [at({ recording: liveView }), at({ recording: liveView, behindLive: 92 }), at({ recording: null }),
+            at({ recording: Model.recordView({ state: "ending", token: T, seconds: 7, bytes: 9 }) }),
+            at({ recording: Model.recordView({ state: "starting", token: T }) }), at({ recording: liveView, playing: false })]
+  }, ["Recording 0:07, 5 MiB", "1:32 behind live, recording 0:07", "", "", "Starting recording", ""])
+  checkCall("Recording (LG, item 4, J987): while a recording is live the tracks panel's line is the refusal sentence -- listed or refused -- and asking and idle keep their words; with no live recording the panel reads as before", () => {
+    const msg = extra => makeGuide("tracks", recSvc(extra)).root.trackMessage
+    const ending = Model.recordView({ state: "ending", token: T })
+    return [msg({ recording: liveView, tracksState: "ready" }), msg({ recording: liveView, tracksState: "failed" }),
+            msg({ recording: liveView, tracksState: "asking" }), msg({ recording: liveView, tracksState: "idle" }),
+            msg({ recording: null, tracksState: "ready" }), msg({ recording: null, tracksState: "failed" }), msg({ recording: ending, tracksState: "ready" }),
+            makeGuide("list", recSvc({ recording: liveView })).root.trackMessage]
+  }, [Model.RECORD_TRACKS_REFUSAL, Model.RECORD_TRACKS_REFUSAL, Model.trackPanelMessage("asking", []), "Nothing is playing", "", "The player did not answer", "", ""])
+  checkCall("Recording (LG, item 6, J1095): the guide's Stop tells the service the user asked -- stop(true) -- and every service.stop( call in Guide.qml passes true", () => {
+    const svc = recSvc()
+    makeGuide("list", svc).root.stopPlayback()
+    const sites = (gText.match(/service\.stop\(([^)]*)\)/g) || [])
+    return [svc.calls, sites.length > 0, sites.filter(s => s !== "service.stop(true)")]
+  }, [["stop(true)"], true, []])
+})()
+
 // ---- The helper-slot round (D-STATE-18, D-SRC-103, F-HARNESS-183; 2026-12-25) ----
 //
 // Rows over the harness's measured Process (tests/service-slot-rows.js).

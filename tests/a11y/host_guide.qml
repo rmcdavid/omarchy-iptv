@@ -401,8 +401,14 @@ Window {
     function reportBuildStamp(file, stamp) { fakeService.reportedStamps = Model.withReportedStamp(fakeService.reportedStamps, file, stamp) }
     readonly property string buildNotice: Model.buildVerdict({ reported: fakeService.reportedStamps,
                                                                loadedDisk: Model.PLUGIN_VERSION, onDisk: Model.PLUGIN_VERSION }).notice
+    // M2-06 (rule 10): Service.qml's recording surface as the guide reads
+    // it -- the live view (null: none), the passing-line signal, the record
+    // key's verb (its "" when it ran) and the stop that says the user asked.
+    property var recording: null
+    signal recordSaid(string text)
+    function toggleRecording() { return "" }
     function play() {}
-    function stop() {}
+    function stop(asked) {}
     function refresh() {}
     function toggleFavorite() {}
     function togglePip() {}
