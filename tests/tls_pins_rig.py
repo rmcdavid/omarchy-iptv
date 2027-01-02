@@ -239,7 +239,14 @@ SETUP is streamed, a UDP one answered with the client's own ports), and:
       attacker gets nothing -- FFmpeg n9.0.1's own tls_verify default is true
       -- with the same case's control, a pre-pin player loaded by the pre-pin
       tree with a demuxer tls_verify=0 past the filter, reaching the attacker
-      (the rig can see a bypass in this shape)
+      (the rig can see a bypass in this shape). F-HARNESS-184: on an mpv that
+      has a libcurl backend (0.42) the control also carries
+      `--curl-enabled=no` (own_stack_tokens). The pre-pin tree never turns
+      that backend off, a libcurl transfer reads no demuxer option, and so
+      the control's segment open was refused by mpv's own tls-verify and the
+      check was red whatever its subject did. The subject's segment open is
+      FFmpeg's, because the tree's adoption turns the backend off, so the
+      control is held to the same stack.
   W29 the user's tokens (D-SINK-47) -- one carrying the secret, one with
       `,`, quotes, `#` and a trailing backslash -- take effect in a real
       player whose /proc/<pid>/cmdline holds none of them, only the name of
@@ -1528,6 +1535,29 @@ def lab_headers(result: dict, path: str) -> list[list[list[str]]]:
     return [r.get("headers", []) for r in result["requests"] if r["server"] == "lab" and r["path"] == path]
 
 
+def own_stack_tokens(run=subprocess.run) -> list[str]:
+    """F-HARNESS-184: the launch token that makes a player of a tree from
+    before D-SINK-120 open http and https with FFmpeg's own stack, where the
+    installed mpv has a libcurl backend (mpv 0.42: on by default, and it
+    reads nothing `--demuxer-lavf-o` or `--stream-lavf-o` carries). An mpv
+    without the option refuses to start over it on its command line, so the
+    installed mpv is asked for its option list first: [] when it names no
+    such option, and [] when it cannot be asked, which leaves the control as
+    it was."""
+    try:
+        listed = run(["mpv", "--no-config", "--list-options"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                     stderr=subprocess.DEVNULL, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if listed.returncode != 0:
+        return []
+    for line in listed.stdout.decode("utf-8", "replace").splitlines():
+        words = line.split()
+        if words and words[0] == "--curl-enabled":
+            return ["--curl-enabled=no"]
+    return []
+
+
 def got(result: dict, server: str) -> int:
     return len([r for r in result["requests"] if r["server"] == server])
 
@@ -1984,12 +2014,14 @@ def main(argv: list[str]) -> int:
         if pre is not None:
             off = probe(work, "W28a", pre, tree, hls, user=[ca], conf="demuxer-lavf-propagate-opts=no\n", migrate=True,
                         seconds=5, watch=("demuxer-lavf-propagate-opts",))
-            ctl = probe(work, "W28b", pre, pre, hls, user=[ca], raw=["--demuxer-lavf-o=tls_verify=0"], seconds=5)
+            own_stack = own_stack_tokens()
+            ctl = probe(work, "W28b", pre, pre, hls, user=[ca], raw=["--demuxer-lavf-o=tls_verify=0"] + own_stack, seconds=5)
             held, how = tls_held(off)
             check("W28 an adopted pre-pin player whose plain mpv.conf turns propagation off: the attacker's HLS segment gets nothing (control: the pre-pin tree's own load with tls_verify=0 reaches it)",
                   off["props"].get("demuxer-lavf-propagate-opts") is False and held and got(ctl, "attacker") > 0,
-                  "propagate %s; %s; control %d request(s)" % (off["props"].get("demuxer-lavf-propagate-opts"), how,
-                                                               got(ctl, "attacker")))
+                  "propagate %s; %s; control %d request(s), started with %s" % (
+                      off["props"].get("demuxer-lavf-propagate-opts"), how, got(ctl, "attacker"),
+                      " ".join(own_stack) or "no libcurl switch, this mpv has none"))
         # D-SINK-47: the user's tokens reach the player through the private
         # options file, and only there.
         tok = ["--volume=37", "--script-opts=rigkey=%s" % SECRET, '--sub-font=a,b "c" #d e\\']

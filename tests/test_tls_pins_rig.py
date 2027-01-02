@@ -125,5 +125,56 @@ class ProbeEndsEarlyTest(unittest.TestCase):
         self.assertEqual(self.player.finished, 1)
 
 
+class Listed:
+    """What subprocess.run answers for `mpv --list-options`, by shape."""
+
+    def __init__(self, text, returncode=0):
+        self.stdout = text.encode()
+        self.returncode = returncode
+
+
+class OwnStackTokensTest(unittest.TestCase):
+    """F-HARNESS-184: W28's control runs FFmpeg's own network stack on an mpv
+    that has a libcurl backend, and is left alone on one that has none."""
+
+    MPV_042 = (" --cover-art-whitelist           String (default: )\n"
+               " --curl-buffer-size               ByteSize (32768 to 4.6e+18) (default: 4.000 MiB)\n"
+               " --curl-enabled                   Flag (default: yes)\n"
+               " --cursor-autohide                Choices: no always (or an integer) (default: 1000)\n")
+    MPV_041 = (" --cover-art-whitelist           String (default: )\n"
+               " --cursor-autohide                Choices: no always (or an integer) (default: 1000)\n")
+
+    def ask(self, answer):
+        asked = []
+
+        def run(argv, **kw):
+            asked.append(argv)
+            if isinstance(answer, BaseException):
+                raise answer
+            return answer
+
+        return rig.own_stack_tokens(run), asked
+
+    def test_an_mpv_with_the_backend_gets_the_switch(self):
+        tokens, asked = self.ask(Listed(self.MPV_042))
+        self.assertEqual(tokens, ["--curl-enabled=no"])
+        # Its own option list, with no configuration of the account's read.
+        self.assertEqual(asked, [["mpv", "--no-config", "--list-options"]])
+
+    def test_an_mpv_without_the_option_is_handed_nothing(self):
+        # It would refuse to start over a name it does not know.
+        self.assertEqual(self.ask(Listed(self.MPV_041))[0], [])
+
+    def test_only_the_option_itself_counts(self):
+        # A longer name, or the name inside another option's description.
+        text = " --curl-enabled-x                 Flag (default: yes)\n --other  String (see --curl-enabled )\n"
+        self.assertEqual(self.ask(Listed(text))[0], [])
+
+    def test_an_mpv_that_cannot_be_asked_is_handed_nothing(self):
+        self.assertEqual(self.ask(Listed(self.MPV_042, returncode=1))[0], [])
+        self.assertEqual(self.ask(FileNotFoundError("mpv"))[0], [])
+        self.assertEqual(self.ask(rig.subprocess.TimeoutExpired("mpv", 20))[0], [])
+
+
 if __name__ == "__main__":
     unittest.main()

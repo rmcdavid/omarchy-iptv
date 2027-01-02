@@ -302,6 +302,12 @@
 # W22 appends carries a token of the rig's own, so it reaches the lab
 # server through the relay and the header's absence is measured. 45 passed,
 # 0 failed again; `--baseline v0.19.1` 43 and 0.
+# F-HARNESS-184 (2027-01-02): on mpv 0.42 the arm read 44 and 1, W28 red,
+# because its control's player (the --pre-pin tree's own) fetched through
+# mpv's libcurl backend, which reads no demuxer option. The control now
+# starts with --curl-enabled=no where the installed mpv lists that option,
+# so it runs FFmpeg's stack as its subject does: 45 passed, 0 failed on mpv
+# 0.42.0 over FFmpeg n9.1.
 #
 #   ./scripts/dev-harness/tls-scenario.sh --rig-only
 #   ./scripts/dev-harness/tls-scenario.sh --windowless [--baseline <ref>] [--pre-pin <ref>]
